@@ -53,7 +53,10 @@ export function stepKart(k, input, track, dt) {
     ? (k.driftDir * C.DRIFT_BASE + k.steer * (1 - C.DRIFT_BASE)) * C.DRIFT_TURN_MULT
     : k.steer;
   const steerScale = clamp(k.speed / C.TURN_FULL_SPEED, -1, 1); // negative in reverse, so steering flips like a real car
-  k.heading -= turn * C.TURN_RATE * steerScale * dt;
+  // Harder to turn the faster you go. Drifting is exempt: it is the way to corner at speed.
+  const speedFade = k.driftDir ? 1
+    : 1 - (1 - C.TURN_AT_TOP_SPEED) * Math.max(0, (Math.abs(k.speed) - C.TURN_FADE_FROM) / (C.MAX_SPEED - C.TURN_FADE_FROM));
+  k.heading -= turn * C.TURN_RATE * steerScale * speedFade * dt;
 
   // Slide: the direction of travel chases the heading; slowly while drifting.
   const slip = Math.atan2(Math.sin(k.heading - k.travel), Math.cos(k.heading - k.travel)); // angle between pointing and moving, wrapped to -pi..pi
