@@ -74,14 +74,15 @@ function loadModel(id) {
   }).catch(() => { templates[id] = null; });
 }
 
-// Returns a copy of a loaded model scaled so its extent along axis ('x', 'y' or 'z') is target metres,
+// Returns a copy of a loaded model scaled so its extent along axis ('x', 'y', 'z' or 'max') is target metres,
 // or null if the model is not loaded.
 function getModel(id, target, axis = 'y') {
   const template = templates[id];
   if (!template) return null;
   const copy = new THREE.Group();
   copy.add(template.object.clone());
-  copy.scale.setScalar(target / template.size[axis]);
+  const extent = axis === 'max' ? Math.max(template.size.x, template.size.y, template.size.z) : template.size[axis]; // 'max' = the longest side, so flat or lying models do not come out huge
+  copy.scale.setScalar(target / extent);
   return copy;
 }
 
@@ -213,7 +214,7 @@ function showTrack(id) {
     // Swap the shape for this track's themed model once it has loaded, if this track is still showing.
     const modelId = `prop-${propIds[i % propIds.length]}`;
     loadModel(modelId).then(() => {
-      const model = getModel(modelId, size * C.PROP_SCALE);
+      const model = getModel(modelId, size * C.PROP_SCALE, 'max');
       if (!model || trackId !== id) return;
       model.position.set(x, 0, z);
       model.rotation.y = prop.rotation.y;
@@ -282,7 +283,7 @@ function makeKart(driver) {
     if (!model) return;
     const kartModel = templates[`kart-${kart.id}`]; // null if only the cat loaded
     const kartHeight = kartModel ? kartModel.size.y * (l + C.KART_LENGTH_PAD) / kartModel.size.z : top; // height of the kart on screen (m)
-    model.position.y = kartHeight * (1 - C.CAT_SINK);
+    model.position.y = Math.min(kartHeight * (1 - C.CAT_SINK), top); // never above the physics body's top, so tall trim (a tap, a lid) does not lift the cat
     body.remove(catShape);
     body.add(model);
   });
@@ -394,7 +395,7 @@ function startRace(id, drivers, me, authority) {
   clear(itemGroup);
   objectModels.clear();
   bagModels = race.bags.map((bag) => {
-    const mesh = getModel('prop-treatbag', 2.4) ?? toon(new THREE.BoxGeometry(1.6, 1.6, 1.6), '#ffd23f');
+    const mesh = getModel('prop-treatbag', 2.4, 'max') ?? toon(new THREE.BoxGeometry(1.6, 1.6, 1.6), '#ffd23f');
     mesh.position.set(bag.x, 0.8, bag.z);
     itemGroup.add(mesh);
     return mesh;
@@ -525,7 +526,7 @@ function drawRace(dt) {
   });
   for (const o of race.objects) {
     if (!objectModels.has(o.id)) {
-      const model = getModel(`prop-${o.type}`, 2.2); // the item's model, or null if it has not loaded
+      const model = getModel(`prop-${o.type}`, 2.2, 'max'); // the item's model, or null if it has not loaded
       const mesh = model ?? toon(...OBJECT_LOOKS[o.type]);
       if (!model && o.type === 'cucumber') mesh.rotation.z = Math.PI / 2; // lying on its side
       itemGroup.add(mesh);
@@ -636,7 +637,7 @@ if (location.hash === '#models') {
   const sheet = new THREE.Group(); // holds the grid of models
   scene.add(sheet);
   ids.forEach((id, i) => loadModel(id).then(() => {
-    const model = getModel(id, 3) ?? toon(new THREE.BoxGeometry(1, 1, 1), '#ff00ff'); // magenta cube = missing model
+    const model = getModel(id, 3, 'max') ?? toon(new THREE.BoxGeometry(1, 1, 1), '#ff00ff'); // magenta cube = missing model
     model.position.set((i % 9 - 4) * 5, 0, Math.floor(i / 9) * 6);
     const front = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 8), dotMat);
     front.position.set(model.position.x, 0.3, model.position.z + 2.4);
