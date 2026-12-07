@@ -2,7 +2,7 @@
 // touching game code. Units: metres, seconds, radians unless stated.
 
 // ---- Kart physics (src/kart.js) ----
-export const MAX_SPEED = 40; // top speed on the road with no boost (m/s)
+export const MAX_SPEED = 44; // top speed on the road with no boost (m/s)
 export const ACCEL = 14; // forward acceleration from a standstill; it fades as the kart nears top speed (m/s^2)
 export const ACCEL_MIN_SHARE = 0.2; // acceleration never fades below this share of ACCEL, so top speed is actually reached (0-1)
 export const BOOST_ACCEL = 40; // acceleration while a boost is active, so boosts kick in at once (m/s^2)

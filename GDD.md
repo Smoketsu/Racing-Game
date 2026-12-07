@@ -153,9 +153,9 @@ touching game code.
 
 | Variable | Start value | Meaning |
 |---|---|---|
-| `MAX_SPEED` | 40 m/s | Top speed of a Speed-3 kart on road. |
+| `MAX_SPEED` | 44 m/s | Top speed of a Speed-3 kart on road. |
 | `SPEED_PER_STAT` | 1.5 m/s | Top speed added or removed per Speed point above/below 3. |
-| `ACCEL` | 14 m/s² | Acceleration of an Accel-3 kart from a standstill. It fades toward top speed, down to a floor of `ACCEL_MIN_SHARE` (0.2), so launch is quick but top speed takes about 7.5 s. |
+| `ACCEL` | 14 m/s² | Acceleration of an Accel-3 kart from a standstill. It fades toward top speed, down to a floor of `ACCEL_MIN_SHARE` (0.2), so launch is quick but top speed takes about 8 s. |
 | `TURN_RATE` | 1.6 rad/s | Steering rate of a Handling-3 kart at full lock. |
 | `TURN_AT_TOP_SPEED` | 0.5 | Share of `TURN_RATE` left at top speed. Normal steering weakens from 12 m/s upward; drifts are exempt, so drifting is how you corner at speed. |
 | `GRIP` / `DRIFT_GRIP` | 7 / 2.2 per s | How fast the direction of travel catches up with where the kart points, normally and while drifting. Lower = more slide. |
