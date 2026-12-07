@@ -29,7 +29,7 @@ flipping or damage, and falling off respawns you on the track.
 | Accelerate | Automatic. The kart always drives forward. |
 | Steer | Left thumb on the steering pad (left half of the screen): its left part steers left, its right part steers right, and the thumb can slide between them. |
 | Brake / reverse | Hold the Brake button. |
-| Drift | Hold the Drift button while steering: tighter turn, slides sideways. |
+| Drift | Hold the Drift button while steering: the kart slides sideways through a long sweeping arc. Steer into it to tighten the arc, against it to widen. |
 | Purr Boost | Release a drift held long enough for a short speed boost. Two charge levels. |
 | Treat Strips | Narrow boost pads painted on the track, a quarter of the road wide and placed left, right or centre, so racers have to pick a line to hit one. |
 | Off-road | Carpet, grass, spilled litter: caps speed until back on track. |
@@ -158,7 +158,7 @@ touching game code.
 | `ACCEL` | 14 m/s² | Forward acceleration of an Accel-3 kart. |
 | `TURN_RATE` | 1.6 rad/s | Steering rate of a Handling-3 kart at full lock. |
 | `GRIP` / `DRIFT_GRIP` | 7 / 2.2 per s | How fast the direction of travel catches up with where the kart points, normally and while drifting. Lower = more slide. |
-| `DRIFT_TURN_MULT` | 1.4 | Steering multiplier while drifting. |
+| `DRIFT_TURN_MULT` | 0.7 | Turn rate at full lock into a drift, as a share of normal full lock. Below 1: drifts are sweeping arcs, not tight spins. |
 | `DRIFT_CHARGE_TIMES` | 0.8 s, 1.8 s | Drift time needed for Purr Boost level 1 and 2. |
 | `PURR_BOOST_TIME` | 0.7 s, 1.4 s | Boost duration for level 1 and 2. |
 | `BOOST_SPEED_MULT` | 1.35 | Top-speed multiplier during any boost. |

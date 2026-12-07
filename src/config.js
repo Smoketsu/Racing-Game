@@ -19,8 +19,8 @@ export const DRIFT_GRIP = 2.2; // the same while drifting, so the tail swings ou
 
 // ---- Drift and boosts ----
 export const DRIFT_MIN_SPEED = 12; // a drift cannot start, and ends, below this speed (m/s)
-export const DRIFT_TURN_MULT = 1.4; // steering multiplier while drifting
-export const DRIFT_BASE = 0.5; // share of the drift turn that happens with no steering held; the rest follows the steering (0-1)
+export const DRIFT_TURN_MULT = 0.7; // turn rate at full lock into a drift, as a share of normal full lock; below 1 so drifts are long sweeping arcs that fit this track's corners
+export const DRIFT_BASE = 0.6; // share of the drift turn that happens with no steering held; the rest follows the steering (0-1)
 export const DRIFT_CHARGE_TIMES = [0.8, 1.8]; // drift time needed for Purr Boost level 1 and level 2 (s)
 export const PURR_BOOST_TIME = [0.7, 1.4]; // boost duration granted by level 1 and level 2 (s)
 export const BOOST_SPEED_MULT = 1.35; // top-speed multiplier during any boost
