@@ -42,9 +42,15 @@ export const TRACK = {
   // Treat Strips. at = where it starts, as a fraction of one lap (0-1);
   // offset = how far its middle sits from the centre line (m, + is left).
   pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
+  jumps: [0.275, 0.935], // where each jump ramp starts, as a fraction of one lap; a strip of sink water follows each
+  bags: [0.1, 0.45, 0.76], // where each row of Treat Bags sits, as a fraction of one lap
 };
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
+export const RAMP_SAMPLES = 2; // length of a jump ramp, in track samples
+export const WATER_SAMPLES = 6; // length of the water after a ramp, in track samples; karts that land in it are slowed like off-road
+export const JUMP_SPEED = 9; // upward speed a ramp gives a kart at top speed; slower karts get less, so they fall short (m/s)
+export const GRAVITY = 25; // how fast airborne karts are pulled back down (m/s^2)
 export const LOCATE_WINDOW = 12; // how many samples either side of the kart's last position are searched each frame
 
 // ---- Race rules and bots (src/race.js) ----
@@ -71,6 +77,40 @@ export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
 export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
 export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
 export const BOT_LANE_SPREAD = 7; // bots' preferred lanes are spread this far either side of the centre line (m)
+
+// ---- Items (src/race.js) ----
+// Each item: icon shown on the Item button, and from/to = which part of the field can
+// be given it, as a share of the running order (0 = first place, 1 = last place).
+export const ITEMS = {
+  catnip: { icon: '🌿', from: 0, to: 1 }, // short speed boost
+  yarn: { icon: '🧶', from: 0, to: 1 }, // rolls ahead, bounces off walls, spins out the first kart it hits
+  boxfort: { icon: '📦', from: 0, to: 1 }, // shield that blocks the next hit
+  hairball: { icon: '🤢', from: 0, to: 0.5 }, // dropped behind; spins out a kart that drives over it
+  cucumber: { icon: '🥒', from: 0, to: 0.5 }, // dropped behind; a cat that reaches it jumps in fright and is slowed
+  laser: { icon: '🔦', from: 0.5, to: 1 }, // drags the steering of the kart one place ahead
+  spray: { icon: '💦', from: 0.5, to: 1 }, // slows every kart ahead within range
+  zoomies: { icon: '⚡', from: 0.8, to: 1 }, // long boost, ignores off-road, spins out karts it touches
+};
+export const BAG_LATERALS = [-7.5, -2.5, 2.5, 7.5]; // where the Treat Bags in a row sit, metres left of the centre line
+export const BAG_RADIUS = 2.5; // a kart this close to a Treat Bag collects it (m)
+export const ITEM_BOX_RESPAWN = 5; // time before a collected Treat Bag reappears (s)
+export const BOT_ITEM_DELAY = [1, 4]; // a bot uses its item after a random wait between these (s)
+export const CATNIP_TIME = 1.5; // Catnip boost duration (s)
+export const ZOOMIES_TIME = 4; // Zoomies duration (s)
+export const SHIELD_TIME = 8; // how long a Box Fort lasts if nothing hits it (s)
+export const HIT_STUN_TIME = 1.0; // how long a spun-out kart cannot steer and is slowed (s)
+export const STUN_SPEED_MULT = 0.35; // top-speed multiplier while spun out
+export const SLOW_TIME = 1.5; // how long Spray Bottle and Cucumber slow a kart (s)
+export const SLOW_SPEED_MULT = 0.6; // top-speed multiplier while slowed
+export const LASER_TIME = 2; // how long the Laser Pointer drags a kart's steering (s)
+export const LASER_PULL = 0.8; // how much steering the Laser Pointer adds toward one side (0-1)
+export const SPRAY_RANGE = 80; // Spray Bottle reaches karts ahead within this distance (m)
+export const YARN_SPEED = 65; // Yarn Ball speed, faster than a boosting kart (m/s)
+export const YARN_LIFE = 6; // Yarn Ball disappears after this long (s)
+export const TRAP_LIFE = 30; // Hairballs and Cucumbers disappear after this long (s)
+export const HAZARD_RADIUS = 2.2; // a kart this close to a Yarn Ball, Hairball or Cucumber is hit (m)
+export const DROP_DISTANCE = 4; // how far in front of or behind the kart an item appears (m)
+export const STARTLE_JUMP = 6; // upward speed of the fright jump a Cucumber causes (m/s)
 
 // ---- Camera and visuals (src/main.js) ----
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)

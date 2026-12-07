@@ -14,13 +14,14 @@ import { locate } from './track.js';
 //   trackIndex - nearest track sample, also used as the next search hint
 //   lateral    - signed distance from the track centre line (m, + is left)
 //   offroad    - true while outside the road width
+//   y, vy      - height above the ground (m) and upward speed (m/s); both 0 when driving
 //   speedMult  - this kart's top-speed multiplier (driver skill and catch-up); 1 = normal
 // index and lateral place it on the track: which sample, and metres left of the centre line.
 export function createKart(track, index = 0, lateral = 0) {
   const s = track.samples[index];
   return {
     x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, speedMult: 1,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1,
   };
 }
 
@@ -62,7 +63,7 @@ export function stepKart(k, input, track, dt) {
 
   // Slide: the direction of travel chases the heading; slowly while drifting.
   const slip = Math.atan2(Math.sin(k.heading - k.travel), Math.cos(k.heading - k.travel)); // angle between pointing and moving, wrapped to -pi..pi
-  k.travel += slip * (1 - Math.exp(-(k.driftDir ? C.DRIFT_GRIP : C.GRIP) * dt));
+  if (k.y === 0) k.travel += slip * (1 - Math.exp(-(k.driftDir ? C.DRIFT_GRIP : C.GRIP) * dt)); // no grip in the air
 
   // Speed. maxSpeed is the top speed allowed right now.
   const boosting = k.boostTime > 0;
@@ -84,7 +85,7 @@ export function stepKart(k, input, track, dt) {
   k.trackIndex = loc.index;
   k.lateral = loc.lateral;
   const half = track.width / 2; // distance from centre line to road edge
-  k.offroad = Math.abs(k.lateral) > half;
+  k.offroad = k.y === 0 && Math.abs(k.lateral) > half;
 
   // Wall: push the kart back inside and cut its speed.
   const limit = half + C.OFFROAD_MARGIN; // distance from centre line to wall
@@ -97,9 +98,22 @@ export function stepKart(k, input, track, dt) {
     k.speed = clamp(k.speed, -C.WALL_SPEED_CAP, C.WALL_SPEED_CAP);
   }
 
-  // Treat Strips.
   const n = track.samples.length;
-  if (track.pads.some((p) => (k.trackIndex - p.index + n) % n < C.PAD_SAMPLES && Math.abs(k.lateral - p.offset) < C.PAD_WIDTH / 2)) {
+  const inZone = (start, length) => (k.trackIndex - start + n) % n < length; // is the kart within length samples after start?
+
+  // Jumps: fly if airborne, otherwise a ramp launches the kart and the water after it slows it.
+  if (k.y > 0 || k.vy > 0) {
+    k.y += k.vy * dt;
+    k.vy -= C.GRAVITY * dt;
+    if (k.y <= 0) k.y = k.vy = 0; // landed
+  } else if (!k.offroad && track.jumps.some((j) => inZone(j, C.RAMP_SAMPLES))) {
+    k.vy = C.JUMP_SPEED * Math.max(0, Math.min(1.2, k.speed / C.MAX_SPEED)); // slow karts barely leave the ground
+  } else if (track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES, C.WATER_SAMPLES))) {
+    k.offroad = true; // splashed down in the water
+  }
+
+  // Treat Strips.
+  if (k.y === 0 && track.pads.some((p) => inZone(p.index, C.PAD_SAMPLES) && Math.abs(k.lateral - p.offset) < C.PAD_WIDTH / 2)) {
     k.boostTime = Math.max(k.boostTime, C.PAD_BOOST_TIME);
   }
 }

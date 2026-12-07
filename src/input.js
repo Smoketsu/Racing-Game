@@ -3,10 +3,11 @@
 // input.steer - -1 left, 0 straight, +1 right
 // input.brake - true while Brake is held
 // input.drift - true while Drift is held
-export const input = { steer: 0, brake: false, drift: false };
+// input.item  - true while the Item button is held (the race uses the item on the press)
+export const input = { steer: 0, brake: false, drift: false, item: false };
 
 const keys = new Set(); // keyboard keys currently down, by KeyboardEvent.code
-const touch = { steer: 0, brake: false, drift: false }; // same shape as input, from touch only
+const touch = { steer: 0, brake: false, drift: false, item: false }; // same shape as input, from touch only
 
 function refresh() {
   const has = (...codes) => codes.some((c) => keys.has(c));
@@ -14,6 +15,7 @@ function refresh() {
   input.steer = keySteer || touch.steer;
   input.brake = has('ArrowDown', 'KeyS') || touch.brake;
   input.drift = has('Space') || touch.drift;
+  input.item = has('KeyE', 'ShiftLeft', 'ShiftRight') || touch.item;
 }
 
 addEventListener('keydown', (e) => { keys.add(e.code); refresh(); });
@@ -35,7 +37,7 @@ for (const type of ['pointerup', 'pointercancel']) {
 }
 
 // Hold buttons: the element with this id sets touch[name] while pressed.
-for (const name of ['drift', 'brake']) {
+for (const name of ['drift', 'brake', 'item']) {
   const el = document.getElementById(name);
   const set = (down) => (e) => {
     if (down) el.setPointerCapture(e.pointerId);

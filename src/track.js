@@ -10,7 +10,9 @@ import { LOCATE_WINDOW } from './config.js';
 //   length  - lap length in metres.
 //   pads    - Treat Strips as { index, offset }: the sample each starts at, and
 //             how far its middle sits from the centre line (m, + is left).
-export function buildTrack({ points, width, sampleCount, pads }) {
+//   jumps   - sample index where each jump ramp starts.
+//   bags    - sample index of each row of Treat Bags.
+export function buildTrack({ points, width, sampleCount, pads, jumps = [], bags = [] }) {
   const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
   const pts = curve.getSpacedPoints(sampleCount); // sampleCount + 1 points; last equals first
   const samples = [];
@@ -20,7 +22,11 @@ export function buildTrack({ points, width, sampleCount, pads }) {
     const tx = (b.x - a.x) / len, tz = (b.z - a.z) / len;
     samples.push({ x: a.x, z: a.z, tx, tz, nx: tz, nz: -tx });
   }
-  return { samples, width, length: curve.getLength(), pads: pads.map((p) => ({ index: Math.floor(p.at * sampleCount), offset: p.offset })) };
+  const at = (fraction) => Math.floor(fraction * sampleCount); // lap fraction to sample index
+  return {
+    samples, width, length: curve.getLength(),
+    pads: pads.map((p) => ({ index: at(p.at), offset: p.offset })), jumps: jumps.map(at), bags: bags.map(at),
+  };
 }
 
 // Finds where a point is relative to the track.

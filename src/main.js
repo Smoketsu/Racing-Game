@@ -75,6 +75,19 @@ for (const side of [-1, 1]) {
   ribbon([side * wall, 1.2], [side * (wall + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
 }
 ribbon([-half, 0.045], [half, 0.045], '#ffffff', 0, 1); // start / finish line
+for (const j of track.jumps) {
+  // Ramp: one sloped panel across the road, from the ground up to rampTop.
+  const a = track.samples[j], b = track.samples[(j + C.RAMP_SAMPLES) % track.samples.length]; // ramp foot and ramp lip
+  const rampTop = 1.2; // height of the ramp lip (m)
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    a.x - a.nx * half, 0.06, a.z - a.nz * half, a.x + a.nx * half, 0.06, a.z + a.nz * half,
+    b.x - b.nx * half, rampTop, b.z - b.nz * half, b.x + b.nx * half, rampTop, b.z + b.nz * half,
+  ], 3));
+  geo.setIndex([0, 1, 2, 1, 3, 2]);
+  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ff9d3c', side: THREE.DoubleSide })));
+  ribbon([-half, 0.05], [half, 0.05], '#4fc3f7', j + C.RAMP_SAMPLES, C.WATER_SAMPLES); // sink water to jump over
+}
 for (const p of track.pads) {
   ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
 }
@@ -116,12 +129,17 @@ for (let i = 0; i < 60; i++) {
 const SPARK_COLORS = ['#ffffff', '#4fc3f7', '#ff7043']; // drift spark colour for charge level 0, 1, 2
 const eyeMat = new THREE.MeshBasicMaterial({ color: '#3a2a1a' });
 const shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25 });
+const shieldMat = new THREE.MeshBasicMaterial({ color: '#c9995c', transparent: true, opacity: 0.35, depthWrite: false });
+const dotMat = new THREE.MeshBasicMaterial({ color: '#ff1744' });
 
 // Builds one cat-in-a-box for a driver from C.DRIVERS. Returns:
 //   group  - moves and turns with the kart; +Z is forward
 //   body   - everything but the shadow; leans, hops and pitches
 //   sparks - the two drift sparks at the rear wheels
 //   flame  - the boost flame
+//   shadow - the blob shadow, kept on the ground during jumps
+//   shield - Box Fort bubble, shown while shielded
+//   dot    - Laser Pointer dot in front of the kart, shown while it is being lasered
 //   hop    - time left in this kart's drift-start hop (s)
 //   wasDrifting - whether it was drifting last frame, to spot a drift starting
 function makeKart(driver) {
@@ -145,11 +163,29 @@ function makeKart(driver) {
     part(new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial()), x, 0.3, -1.4));
   const flame = part(new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.8, 8), new THREE.MeshBasicMaterial({ color: '#ffd23f' })), 0, 0.9, -2.1);
   flame.rotation.x = -Math.PI / 2; // points backwards
-  part(new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), shadowMat), 0, 0.06, 0, group).rotation.x = -Math.PI / 2; // blob shadow instead of real shadows, for phone performance
+  const shadow = part(new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), shadowMat), 0, 0.06, 0, group); // blob shadow instead of real shadows, for phone performance
+  shadow.rotation.x = -Math.PI / 2;
+  const shield = part(new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 12), shieldMat), 0, 1.4, 0, group);
+  const dot = part(new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), dotMat), 0, 0.3, 5, group);
   scene.add(group);
-  return { group, body, sparks, flame, hop: 0, wasDrifting: false };
+  return { group, body, sparks, flame, shadow, shield, dot, hop: 0, wasDrifting: false };
 }
 const models = C.DRIVERS.map(makeKart); // models[i] draws race.karts[i]
+
+// ---- Treat Bags and loose items ----
+const bagModels = race.bags.map((bag) => { // bagModels[i] draws race.bags[i]; bags sit in the same places every race
+  const mesh = toon(new THREE.BoxGeometry(1.6, 1.6, 1.6), '#ffd23f');
+  mesh.position.set(bag.x, 1.5, bag.z);
+  scene.add(mesh);
+  return mesh;
+});
+// How each loose item looks: its shape and colour.
+const OBJECT_LOOKS = {
+  yarn: [new THREE.SphereGeometry(1, 12, 10), '#ff5d8f'],
+  hairball: [new THREE.SphereGeometry(0.9, 10, 8), '#7a5c3a'],
+  cucumber: [new THREE.CapsuleGeometry(0.45, 1.6, 4, 10), '#4caf50'],
+};
+const objectModels = new Map(); // loose item (from race.objects) -> its mesh
 
 // ---- HUD ----
 const hud = document.getElementById('hud'); // place, lap and time, top left
@@ -157,6 +193,8 @@ const big = document.getElementById('big'); // countdown numbers and GO!
 const results = document.getElementById('results'); // finish panel
 const standings = document.getElementById('standings'); // the list inside the finish panel
 const lines = document.getElementById('lines'); // full-screen anime speed-line overlay
+const itemButton = document.getElementById('item'); // shows the held item's icon
+let shownItem = null; // item currently shown on the button, so it is only updated on change
 const ordinal = (place) => ['1st', '2nd', '3rd'][place - 1] ?? `${place}th`;
 let shownFinishers = -1; // how many finishers the results list currently shows, so it is only rebuilt when that changes
 
@@ -179,7 +217,11 @@ function frame(now) {
 
   race.karts.forEach((k, i) => {
     const m = models[i];
-    m.group.position.set(k.x, 0, k.z);
+    m.group.position.set(k.x, k.y, k.z);
+    m.shadow.position.y = 0.06 - k.y; // stays on the ground while the kart jumps
+    m.body.rotation.y = k.stunTime > 0 ? k.stunTime * 14 : 0; // spin while spun out
+    m.shield.visible = k.shieldTime > 0;
+    m.dot.visible = k.laserTime > 0;
     m.group.rotation.y = k.heading;
     m.body.rotation.z = k.steer * C.BODY_ROLL;
     m.body.rotation.x += ((k.boostTime > 0 ? -C.BOOST_PITCH : 0) - m.body.rotation.x) * ease(8);
@@ -195,6 +237,23 @@ function frame(now) {
     m.flame.visible = k.boostTime > 0;
   });
 
+  race.bags.forEach((bag, i) => {
+    bagModels[i].visible = bag.respawn === 0;
+    bagModels[i].rotation.y += dt * 2;
+  });
+  for (const o of race.objects) {
+    if (!objectModels.has(o)) {
+      const mesh = toon(...OBJECT_LOOKS[o.type]);
+      if (o.type === 'cucumber') mesh.rotation.z = Math.PI / 2; // lying on its side
+      scene.add(mesh);
+      objectModels.set(o, mesh);
+    }
+    objectModels.get(o).position.set(o.x, 1, o.z);
+  }
+  for (const [o, mesh] of objectModels) {
+    if (!race.objects.includes(o)) { scene.remove(mesh); objectModels.delete(o); }
+  }
+
   const fx = Math.sin(kart.travel), fz = Math.cos(kart.travel); // unit direction of travel; the camera sits behind this, so slides show the kart's side
   camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT, kart.z - fz * C.CAM_DISTANCE);
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
@@ -209,7 +268,13 @@ function frame(now) {
   firstFrame = false;
 
   const lap = Math.max(1, Math.min(C.LAPS, Math.floor(kart.progress / track.samples.length) + 1)); // lap the player is on
-  hud.textContent = `${ordinal(kart.place)} / ${race.karts.length} · Lap ${lap}/${C.LAPS} · ${race.time.toFixed(1)}s`;
+  const icon = kart.item ? C.ITEMS[kart.item].icon : ''; // the held item's icon, or nothing
+  hud.textContent = `${ordinal(kart.place)} / ${race.karts.length} · Lap ${lap}/${C.LAPS} · ${race.time.toFixed(1)}s ${icon}`;
+  if (kart.item !== shownItem) {
+    shownItem = kart.item;
+    itemButton.textContent = icon;
+    itemButton.setAttribute('aria-label', kart.item ? `Use item: ${kart.item}` : 'Item (none held)');
+  }
   big.textContent = race.phase === 'countdown' ? Math.ceil(race.countdown) : race.time < 1 ? 'GO!' : '';
 
   results.hidden = race.phase !== 'finished';

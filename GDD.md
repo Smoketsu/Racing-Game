@@ -32,6 +32,7 @@ flipping or damage, and falling off respawns you on the track.
 | Drift | Hold the Drift button while steering: the kart slides sideways through a long sweeping arc. Steer into it to tighten the arc, against it to widen. |
 | Purr Boost | Release a drift held long enough for a short speed boost. Two charge levels. |
 | Treat Strips | Narrow boost pads painted on the track, a quarter of the road wide and placed left, right or centre, so racers have to pick a line to hit one. |
+| Jumps | A ramp launches the kart over a strip of sink water. Launch height scales with speed, so a kart that was just hit falls short and splashes down, which slows it like off-road. No steering grip in the air. |
 | Off-road | Carpet, grass, spilled litter: caps speed until back on track. |
 | Catch-up | Racers further back get slightly higher top speed and better items. |
 
@@ -178,7 +179,7 @@ touching game code.
 |---|---|---|
 | 1 | Drive | One box kart drives, drifts and boosts around the Kitchen track on a phone at 60 fps. |
 | 2 | Race | Laps, checkpoints, position, countdown, finish screen, 7 bot cats. |
-| 3 | Multiplayer | Two phones in one room see each other and finish a race together. |
+| 3 | Multiplayer (not built yet; milestone 4 was done first) | Two phones in one room see each other and finish a race together. |
 | 4 | Items | Treat Bags and all 8 items, synced across players. |
 | 5 | Cats and karts | Real models for 6 karts and the cat, selection screen. |
 | 6 | Juice | Sound, particles, animations, minimap, second track. |

@@ -1,22 +1,36 @@
-// Race rules: starting grid, countdown, laps, positions, bot drivers, bumping.
+// Race rules: starting grid, countdown, laps, positions, bot drivers, bumping, items.
 // Plain data and maths only, so it runs in tests and later on the server.
 import * as C from './config.js';
 import { createKart, stepKart } from './kart.js';
+import { locate } from './track.js';
 
 // Creates a race. Returns:
 //   track     - the track being raced
 //   karts     - all karts; karts[0] is the player. Each kart (see kart.js) also gets:
-//                 name       - driver name shown in the results
-//                 bot        - true if the computer drives it
-//                 lane       - where a bot likes to drive, metres left of the centre line
-//                 skill      - the driver's share of full top speed (0-1)
-//                 progress   - track samples covered since the start line; negative on the grid
-//                 finishTime - race time when it finished (s), or null while still racing
-//                 place      - current position, 1 = first
-//   order     - the same karts sorted first to last
+//                 name        - driver name shown in the results
+//                 bot         - true if the computer drives it
+//                 lane        - where a bot likes to drive, metres left of the centre line
+//                 skill       - the driver's share of full top speed (0-1)
+//                 progress    - track samples covered since the start line; negative on the grid
+//                 finishTime  - race time when it finished (s), or null while still racing
+//                 place       - current position, 1 = first
+//                 item        - name of the held item (a key of C.ITEMS), or null
+//                 itemTimer   - bots only: seconds until the held item is used
+//                 stunTime    - seconds left spun out (no steering, slowed)
+//                 slowTime    - seconds left slowed by Spray Bottle or Cucumber
+//                 shieldTime  - seconds left on a Box Fort shield
+//                 laserTime   - seconds left chasing a Laser Pointer
+//                 laserDir    - which way the laser drags the steering: -1 left, +1 right
+//                 zoomiesTime - seconds left of Zoomies
+//   bags      - Treat Bags as { x, z, respawn }: position, and seconds until it reappears (0 = there now)
+//   objects   - loose items on the track as { type, x, z, vx, vz, trackIndex, life, owner, age }:
+//               type is 'yarn', 'hairball' or 'cucumber'; vx/vz is velocity (m/s); life is seconds
+//               left; owner is the kart that used it; age is seconds since it appeared
+//   order     - the karts sorted first to last
 //   phase     - 'countdown', then 'racing', then 'finished' once the player finishes
 //   countdown - seconds left before the start
 //   time      - seconds since the start
+//   itemWasDown - whether the player's Item button was held last step, to act once per press
 export function createRace(track) {
   const n = track.samples.length;
   const karts = C.DRIVERS.map((driver, i) => {
@@ -27,9 +41,17 @@ export function createRace(track) {
     return Object.assign(createKart(track, index, side * C.GRID_SIDE_OFFSET), {
       name: driver.name, bot: i > 0, lane: i ? lane : 0, skill: i ? driver.skill : 1,
       progress: index - n, finishTime: null, place: row + 1,
+      item: null, itemTimer: 0, stunTime: 0, slowTime: 0, shieldTime: 0, laserTime: 0, laserDir: 1, zoomiesTime: 0,
     });
   });
-  return { track, karts, order: [...karts], phase: 'countdown', countdown: C.COUNTDOWN_TIME, time: 0 };
+  const bags = track.bags.flatMap((index) => C.BAG_LATERALS.map((lateral) => {
+    const s = track.samples[index];
+    return { x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, respawn: 0 };
+  }));
+  return {
+    track, karts, bags, objects: [], order: [...karts].sort((a, b) => a.place - b.place),
+    phase: 'countdown', countdown: C.COUNTDOWN_TIME, time: 0, itemWasDown: false,
+  };
 }
 
 // Steering for a computer-driven kart: aim at a point further along its lane,
@@ -44,6 +66,51 @@ export function botInput(k, track) {
   return { steer, brake: false, drift };
 }
 
+// Picks a random item a kart in this place is allowed to get.
+export function rollItem(place, kartCount) {
+  const rank = (place - 1) / (kartCount - 1); // 0 = first place, 1 = last
+  const allowed = Object.keys(C.ITEMS).filter((name) => rank >= C.ITEMS[name].from && rank <= C.ITEMS[name].to);
+  return allowed[Math.floor(Math.random() * allowed.length)];
+}
+
+// Applies an item's effect to a kart, unless Zoomies or a Box Fort protects it.
+//   effect - 'stun' (spin out), 'slow', 'startle' (fright jump and slow) or 'laser'
+export function hit(k, effect) {
+  if (k.zoomiesTime > 0) return;
+  if (k.shieldTime > 0) { k.shieldTime = 0; return; } // the shield absorbs one hit
+  if (effect === 'stun') k.stunTime = C.HIT_STUN_TIME;
+  if (effect === 'slow' || effect === 'startle') k.slowTime = C.SLOW_TIME;
+  if (effect === 'startle' && k.y === 0) k.vy = C.STARTLE_JUMP;
+  if (effect === 'laser') { k.laserTime = C.LASER_TIME; k.laserDir = Math.random() < 0.5 ? -1 : 1; }
+}
+
+// Uses the kart's held item, if it has one.
+export function useItem(race, k) {
+  const item = k.item;
+  if (!item) return;
+  k.item = null;
+  // Puts a loose item on the track in front of (side = 1) or behind (side = -1) the kart.
+  const drop = (type, side, speed, life) => {
+    const fx = Math.sin(k.heading), fz = Math.cos(k.heading); // the kart's forward direction
+    race.objects.push({
+      type, x: k.x + fx * side * C.DROP_DISTANCE, z: k.z + fz * side * C.DROP_DISTANCE,
+      vx: fx * speed, vz: fz * speed, trackIndex: k.trackIndex, life, owner: k, age: 0,
+    });
+  };
+  if (item === 'catnip') k.boostTime = Math.max(k.boostTime, C.CATNIP_TIME);
+  if (item === 'zoomies') k.zoomiesTime = k.boostTime = C.ZOOMIES_TIME;
+  if (item === 'boxfort') k.shieldTime = C.SHIELD_TIME;
+  if (item === 'yarn') drop('yarn', 1, C.YARN_SPEED, C.YARN_LIFE);
+  if (item === 'hairball') drop('hairball', -1, 0, C.TRAP_LIFE);
+  if (item === 'cucumber') drop('cucumber', -1, 0, C.TRAP_LIFE);
+  if (item === 'laser' && k.place > 1) hit(race.order[k.place - 2], 'laser'); // the kart one place ahead
+  if (item === 'spray') {
+    for (const o of race.karts) {
+      if (o.place < k.place && Math.hypot(o.x - k.x, o.z - k.z) < C.SPRAY_RANGE) hit(o, 'slow');
+    }
+  }
+}
+
 // Advances the whole race by dt seconds. playerInput drives karts[0] until it finishes.
 export function stepRace(race, playerInput, dt) {
   const { track, karts } = race;
@@ -54,12 +121,28 @@ export function stepRace(race, playerInput, dt) {
     return;
   }
   race.time += dt;
+  const itemPressed = playerInput.item && !race.itemWasDown; // true only on the step the button goes down
+  race.itemWasDown = playerInput.item;
 
   for (const k of karts) {
-    // Catch-up: the further back a kart is, the higher its top speed.
-    k.speedMult = k.skill + C.CATCHUP_MAX * (k.place - 1) / (karts.length - 1);
+    for (const timer of ['stunTime', 'slowTime', 'shieldTime', 'laserTime', 'zoomiesTime']) k[timer] = Math.max(0, k[timer] - dt);
+    const driven = k.bot || k.finishTime != null; // is the computer driving this kart?
+
+    // Items: bots wait a moment then use theirs; the player uses theirs on a button press.
+    if (driven && k.item && (k.itemTimer -= dt) <= 0) useItem(race, k);
+    if (!driven && itemPressed) useItem(race, k);
+
+    // Top speed: driver skill, plus catch-up for karts further back, minus any item effects.
+    k.speedMult = (k.skill + C.CATCHUP_MAX * (k.place - 1) / (karts.length - 1))
+      * (k.stunTime > 0 ? C.STUN_SPEED_MULT : 1) * (k.slowTime > 0 ? C.SLOW_SPEED_MULT : 1);
+    if (k.zoomiesTime > 0) k.offroad = false; // Zoomies ignores off-road; cleared here because stepKart reads last step's value
+
+    let control = driven ? botInput(k, track) : playerInput;
+    if (k.stunTime > 0) control = { steer: 0, brake: false, drift: false }; // spun out: no control
+    else if (k.laserTime > 0) control = { ...control, steer: Math.max(-1, Math.min(1, control.steer + k.laserDir * C.LASER_PULL)) };
+
     const before = k.trackIndex;
-    stepKart(k, k.bot || k.finishTime != null ? botInput(k, track) : playerInput, track, dt);
+    stepKart(k, control, track, dt);
     let moved = k.trackIndex - before; // samples advanced this step; negative when going backwards
     if (moved > n / 2) moved -= n; // crossed the start line backwards
     if (moved < -n / 2) moved += n; // crossed the start line forwards
@@ -67,7 +150,38 @@ export function stepRace(race, playerInput, dt) {
     if (k.finishTime == null && k.progress >= C.LAPS * n) k.finishTime = race.time;
   }
 
-  // Bumping: karts that overlap are pushed apart equally.
+  // Treat Bags: a kart with no item that touches one gets a random item.
+  for (const bag of race.bags) {
+    bag.respawn = Math.max(0, bag.respawn - dt);
+    if (bag.respawn > 0) continue;
+    const taker = karts.find((k) => !k.item && k.y < 1 && Math.hypot(k.x - bag.x, k.z - bag.z) < C.BAG_RADIUS);
+    if (!taker) continue;
+    taker.item = rollItem(taker.place, karts.length);
+    taker.itemTimer = C.BOT_ITEM_DELAY[0] + Math.random() * (C.BOT_ITEM_DELAY[1] - C.BOT_ITEM_DELAY[0]);
+    bag.respawn = C.ITEM_BOX_RESPAWN;
+  }
+
+  // Loose items: move, bounce off walls, and hit the first kart they touch.
+  const wall = track.width / 2 + C.OFFROAD_MARGIN; // centre line to wall
+  race.objects = race.objects.filter((o) => {
+    o.life -= dt;
+    o.age += dt;
+    o.x += o.vx * dt;
+    o.z += o.vz * dt;
+    const loc = locate(track, o.x, o.z, o.trackIndex);
+    o.trackIndex = loc.index;
+    if (Math.abs(loc.lateral) > wall) {
+      const s = track.samples[loc.index];
+      const into = o.vx * s.nx + o.vz * s.nz; // speed toward the wall, along the track's sideways direction
+      if (into * loc.lateral > 0) { o.vx -= 2 * into * s.nx; o.vz -= 2 * into * s.nz; } // reflect, only if still heading outward
+    }
+    // A yarn ball cannot hit the kart that threw it for its first half second.
+    const victim = karts.find((k) => k.y < 1 && !(k === o.owner && o.age < 0.5) && Math.hypot(k.x - o.x, k.z - o.z) < C.HAZARD_RADIUS);
+    if (victim) hit(victim, o.type === 'cucumber' ? 'startle' : 'stun');
+    return !victim && o.life > 0;
+  });
+
+  // Bumping: karts that overlap are pushed apart equally. A kart with Zoomies spins out the other.
   for (let i = 0; i < karts.length; i++) {
     for (let j = i + 1; j < karts.length; j++) {
       const a = karts[i], b = karts[j];
@@ -76,6 +190,8 @@ export function stepRace(race, playerInput, dt) {
       const push = (2 * C.KART_RADIUS - dist) / 2 / dist; // each kart's share of the overlap, as a fraction of dist
       a.x -= dx * push; a.z -= dz * push;
       b.x += dx * push; b.z += dz * push;
+      if (a.zoomiesTime > 0 && b.stunTime === 0) hit(b, 'stun');
+      if (b.zoomiesTime > 0 && a.stunTime === 0) hit(a, 'stun');
     }
   }
 
