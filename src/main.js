@@ -50,6 +50,10 @@ function toon(geometry, color, outline = 1.08) {
 // ---- 3D models ----
 // Models are optional: everything is first drawn with simple shapes, and swapped for
 // the model once (and if) its file has loaded.
+// embedded: model id -> the .glb file as base64 text, when the models are built into the page
+// (window.MODEL_DATA). Only used on hosts that cannot serve .glb files and block fetch; undefined otherwise.
+const embedded = window.MODEL_DATA;
+if (embedded) window.createImageBitmap = undefined; // makes the loader read textures through <img>, which such hosts allow, instead of fetch
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // templates: model id -> { object, size } once loaded, or null if the file is missing.
 //   object - the model, turned to face +Z, centred, with its underside at height 0
@@ -57,10 +61,9 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const templates = {};
 const loading = {}; // model id -> promise that settles when that model has loaded or failed
 
-// window.MODEL_DATA (model id -> data URL) holds the models embedded in the page; only set by hosts that cannot serve .glb files.
 // Starts loading a model if needed. The promise resolves when it is ready (or has failed).
 function loadModel(id) {
-  return loading[id] ??= loader.loadAsync(window.MODEL_DATA?.[id] ?? `./models/${id}.glb`).then((gltf) => {
+  return loading[id] ??= (embedded ? loader.parseAsync(Uint8Array.from(atob(embedded[id] ?? ''), (c) => c.charCodeAt(0)).buffer, '') : loader.loadAsync(`./models/${id}.glb`)).then((gltf) => {
     const object = gltf.scene;
     object.rotation.y = C.MODEL_YAW[id] ?? C.MODEL_FACING;
     object.traverse((o) => {
