@@ -5,6 +5,7 @@ import { locate } from './track.js';
 // A kart is a plain object:
 //   x, z       - position on the ground plane (m)
 //   heading    - direction faced (rad); forward is (sin heading, cos heading)
+//   travel     - direction the kart is actually moving (rad); lags behind heading, which is the slide
 //   speed      - signed forward speed (m/s); negative when reversing
 //   steer      - smoothed steering, -1 (full left) to +1 (full right)
 //   driftDir   - 0 when not drifting, -1 drifting left, +1 drifting right
@@ -16,7 +17,7 @@ import { locate } from './track.js';
 export function createKart(track) {
   const s = track.samples[0];
   return {
-    x: s.x, z: s.z, heading: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
+    x: s.x, z: s.z, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
     driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: 0, lateral: 0, offroad: false,
   };
 }
@@ -51,8 +52,12 @@ export function stepKart(k, input, track, dt) {
   const turn = k.driftDir
     ? (k.driftDir * C.DRIFT_BASE + k.steer * (1 - C.DRIFT_BASE)) * C.DRIFT_TURN_MULT
     : k.steer;
-  const grip = clamp(k.speed / C.TURN_FULL_SPEED, -1, 1); // negative in reverse, so steering flips like a real car
-  k.heading -= turn * C.TURN_RATE * grip * dt;
+  const steerScale = clamp(k.speed / C.TURN_FULL_SPEED, -1, 1); // negative in reverse, so steering flips like a real car
+  k.heading -= turn * C.TURN_RATE * steerScale * dt;
+
+  // Slide: the direction of travel chases the heading; slowly while drifting.
+  const slip = Math.atan2(Math.sin(k.heading - k.travel), Math.cos(k.heading - k.travel)); // angle between pointing and moving, wrapped to -pi..pi
+  k.travel += slip * (1 - Math.exp(-(k.driftDir ? C.DRIFT_GRIP : C.GRIP) * dt));
 
   // Speed. maxSpeed is the top speed allowed right now.
   const boosting = k.boostTime > 0;
@@ -62,8 +67,8 @@ export function stepKart(k, input, track, dt) {
   else k.speed = Math.max(k.speed - C.DRAG_DECEL * dt, maxSpeed);
   k.boostTime = Math.max(0, k.boostTime - dt);
 
-  k.x += Math.sin(k.heading) * k.speed * dt;
-  k.z += Math.cos(k.heading) * k.speed * dt;
+  k.x += Math.sin(k.travel) * k.speed * dt;
+  k.z += Math.cos(k.travel) * k.speed * dt;
 
   // Where are we on the track?
   const loc = locate(track, k.x, k.z, k.trackIndex);

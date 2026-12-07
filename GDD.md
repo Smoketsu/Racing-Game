@@ -156,7 +156,8 @@ touching game code.
 | `MAX_SPEED` | 28 m/s | Top speed of a Speed-3 kart on road. |
 | `SPEED_PER_STAT` | 1.5 m/s | Top speed added or removed per Speed point above/below 3. |
 | `ACCEL` | 14 m/s² | Forward acceleration of an Accel-3 kart. |
-| `TURN_RATE` | 1.8 rad/s | Steering rate of a Handling-3 kart at full lock. |
+| `TURN_RATE` | 1.6 rad/s | Steering rate of a Handling-3 kart at full lock. |
+| `GRIP` / `DRIFT_GRIP` | 7 / 2.2 per s | How fast the direction of travel catches up with where the kart points, normally and while drifting. Lower = more slide. |
 | `DRIFT_TURN_MULT` | 1.4 | Steering multiplier while drifting. |
 | `DRIFT_CHARGE_TIMES` | 0.8 s, 1.8 s | Drift time needed for Purr Boost level 1 and 2. |
 | `PURR_BOOST_TIME` | 0.7 s, 1.4 s | Boost duration for level 1 and 2. |

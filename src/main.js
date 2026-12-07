@@ -15,8 +15,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, C.MAX_PIXEL_RATIO));
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#ffe9c9'); // warm kitchen-wall cream
-scene.fog = new THREE.Fog('#ffe9c9', 120, 420); // hides the far edge of the counter
-const camera = new THREE.PerspectiveCamera(C.CAM_FOV, 1, 0.5, 600);
+scene.fog = new THREE.Fog('#ffe9c9', 180, 650); // hides the far edge of the counter
+const camera = new THREE.PerspectiveCamera(C.CAM_FOV, 1, 0.5, 900);
 scene.add(new THREE.HemisphereLight('#ffffff', '#ffd9a8', 1.6));
 const sun = new THREE.DirectionalLight('#ffffff', 2); // gives the toon shading its light side
 sun.position.set(40, 80, 20);
@@ -80,16 +80,17 @@ tctx.fillStyle = '#a8d5be'; tctx.fillRect(0, 0, 1, 1); tctx.fillRect(1, 1, 1, 1)
 const tiles = new THREE.CanvasTexture(tile);
 tiles.magFilter = THREE.NearestFilter;
 tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-tiles.repeat.set(50, 50);
-const counter = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshBasicMaterial({ map: tiles }));
+tiles.repeat.set(80, 80);
+const counter = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ map: tiles, depthWrite: false })); // drawn first with no depth, so the road just above it never flickers through
+counter.renderOrder = -1;
 counter.rotation.x = -Math.PI / 2;
-counter.position.set(10, 0, 95); // roughly the middle of the track
+counter.position.set(16, 0, 150); // roughly the middle of the track
 scene.add(counter);
 
 // Giant kitchen props scattered beside the track, for scale. Decoration only.
 const propColors = ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'];
-for (let i = 0; i < 40; i++) {
-  const x = 10 + (Math.random() - 0.5) * 320, z = 95 + (Math.random() - 0.5) * 320;
+for (let i = 0; i < 60; i++) {
+  const x = 16 + (Math.random() - 0.5) * 520, z = 150 + (Math.random() - 0.5) * 520;
   const size = 6 + Math.random() * 10; // prop width in metres
   if (Math.abs(locate(track, x, z, null).lateral) < wall + size) continue; // would block the road
   const shape = [
@@ -135,6 +136,8 @@ const SPARK_COLORS = ['#ffffff', '#4fc3f7', '#ff7043']; // drift spark colour fo
 const hud = document.getElementById('hud');
 const camTarget = new THREE.Vector3(); // where the camera wants to be this frame
 let last = performance.now(); // time of the previous frame (ms)
+let hop = 0; // time left in the drift-start hop (s)
+let wasDrifting = false; // whether the kart was drifting last frame, to spot a drift starting
 let firstFrame = true; // snap the camera into place instead of gliding on frame one
 
 function frame(now) {
@@ -142,12 +145,16 @@ function frame(now) {
   last = now;
   stepKart(kart, input, track, dt);
 
-  const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading); // unit forward vector
+  const fx = Math.sin(kart.travel), fz = Math.cos(kart.travel); // unit direction of travel; the camera sits behind this, so slides show the kart's side
   const ease = (rate) => 1 - Math.exp(-rate * dt); // frame-rate independent smoothing factor
   kartMesh.position.set(kart.x, 0, kart.z);
   kartMesh.rotation.y = kart.heading;
-  body.rotation.y += (-kart.driftDir * C.DRIFT_VISUAL_YAW - body.rotation.y) * ease(10);
-  body.rotation.z = kart.steer * 0.08; // lean into turns
+  body.rotation.z = kart.steer * C.BODY_ROLL;
+  body.rotation.x += ((kart.boostTime > 0 ? -C.BOOST_PITCH : 0) - body.rotation.x) * ease(8);
+  if (kart.driftDir && !wasDrifting) hop = C.HOP_TIME;
+  wasDrifting = kart.driftDir !== 0;
+  hop = Math.max(0, hop - dt);
+  body.position.y = Math.sin(Math.PI * hop / C.HOP_TIME) * C.HOP_HEIGHT;
   for (const s of sparks) {
     s.visible = kart.driftDir !== 0;
     s.material.color.set(SPARK_COLORS[chargeLevel(kart.driftTime)]);
