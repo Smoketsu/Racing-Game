@@ -250,7 +250,10 @@ export const KART_LENGTH_PAD = 0.9; // a kart model is this much longer than its
 export const PROP_SCALE = 1.4; // trackside prop models are this many times the size of the placeholder shapes they replace
 export const MODEL_FACING = -Math.PI / 2; // turn applied to every model: the generator makes them facing +X, the game wants +Z (rad)
 // Turn for single models that came out facing some other way, by model id (rad); replaces MODEL_FACING for that model.
-export const MODEL_YAW = {};
+export const MODEL_YAW = {
+  'kart-can': 0, // generated lengthwise along +X with the lid at +X; this puts the open lid at the back
+  'kart-sink': 0, // generated lengthwise along X; this puts the tap at the back
+};
 
 // ---- Camera and visuals (src/main.js) ----
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)

@@ -656,6 +656,7 @@ if (location.hash === '#models') {
   camera.position.set(0, 34, 46);
   camera.lookAt(0, 0, 11);
   camera.updateProjectionMatrix();
+  window.__camera = camera; // debug handle, so a test script can move the view
   renderer.setAnimationLoop(() => renderer.render(scene, camera));
   throw new Error('model sheet shown; the game is not started'); // stops the game loop from starting
 }
