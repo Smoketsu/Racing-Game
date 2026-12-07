@@ -63,8 +63,14 @@ Each stat is 1–5 and every kart totals 9 points to stay balanced.
 | Laundry Basket | 2 | 3 | 4 | Tight turns, socks fly out when hit. |
 | Litter Box | 3 | 4 | 2 | Kicks up a litter trail when drifting. |
 
-Starter cats (colour/pattern swaps of one model): Orange Tabby, Tuxedo, Calico,
-Grey, Siamese, Void (all black, only eyes visible).
+**Nardy** is the mascot and the default driver: an orange tabby with a white
+bib and chin, white whiskers, amber eyes, and a permanently unimpressed stare.
+He is modelled on the real Nardy, appears on the title screen and podium, and
+his signature kart is the Cardboard Box. The cat model is built as Nardy first;
+the other cats are colour/pattern swaps of it.
+
+Other starter cats: Tuxedo, Calico, Grey, Siamese, Void (all black, only eyes
+visible).
 
 ## 5. Items
 
@@ -182,4 +188,4 @@ mode, track editor, replays, native app wrappers. Tracks 3 and 4 come after v1.
 2. **Friend rooms only** (proposed) or public matchmaking too? This changes the networking model.
 3. **Art:** generated low-poly models (proposed), or do you have an artist or a style reference?
 4. **Hosting:** do you already have somewhere to run a small Node server?
-5. Anything about "Nardy" I should know (a real cat who should be the mascot)?
+5. ~~Is Nardy a real cat?~~ Answered: yes, he is the mascot (see section 4).
