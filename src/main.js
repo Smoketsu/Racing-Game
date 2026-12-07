@@ -57,9 +57,10 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const templates = {};
 const loading = {}; // model id -> promise that settles when that model has loaded or failed
 
+// window.MODEL_DATA (model id -> data URL) holds the models embedded in the page; only set by hosts that cannot serve .glb files.
 // Starts loading a model if needed. The promise resolves when it is ready (or has failed).
 function loadModel(id) {
-  return loading[id] ??= loader.loadAsync(`./models/${id}.glb`).then((gltf) => {
+  return loading[id] ??= loader.loadAsync(window.MODEL_DATA?.[id] ?? `./models/${id}.glb`).then((gltf) => {
     const object = gltf.scene;
     object.rotation.y = C.MODEL_YAW[id] ?? C.MODEL_FACING;
     object.traverse((o) => {
