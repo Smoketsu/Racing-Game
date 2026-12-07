@@ -102,6 +102,18 @@ House-scale environments built from one reusable kit of props.
 | Living Room Loop | Sofa hills, rug off-road, bookshelf tunnel | Robot vacuum patrols the floor as a moving obstacle. |
 | Bathtub Bend | Tub rim, soap slick, towel ramp | Slippery soap section with low grip. |
 | Backyard Dash | Garden path, hose, flowerbeds | Sprinkler sweeps across the track. |
+| Cat Cafe | Tables, coffee cups, cupcakes | |
+| The Vet | Carriers, pill bottles, cold clinic colours | |
+| Bedroom | Pillows, slippers | |
+| Laundry Room | Socks, detergent | |
+| Attic | Old trunks, lamps | |
+| Pet Store | Fish bowls, kibble bags | |
+| Alley Cat Alley | Trash cans, fish bones, night sky | |
+| Grooming Salon | Hairbrushes, shampoo | |
+
+**Built so far:** all 12 are playable. Each has its own layout, colours and two
+trackside prop models. The signature features (hazards, slick sections) are not
+built; every track has two jumps, three Treat Strips and three rows of Treat Bags.
 
 A track is a closed centre-line spline plus a width. Road mesh, walls,
 checkpoints, minimap and bot racing line are all generated from that one
@@ -186,9 +198,8 @@ touching game code.
 
 Every milestone is playable on its own, so we can stop and adjust after each.
 
-**Status:** milestones 1 to 4 and 6 are built, plus the selection screen from
-milestone 5. Still open: real 3D models (milestone 5), and from milestone 6
-music and particles. See README, "What is left".
+**Status:** all six milestones are built, with 12 tracks. Models are generated
+with Tripo (`tools/models.mjs`). Still open from milestone 6: music and particles. See README, "What is left".
 
 ## 12. Not in v1
 

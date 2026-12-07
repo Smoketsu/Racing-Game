@@ -7,15 +7,16 @@ Multiplayer cat kart racer for the phone browser. Design: [GDD.md](GDD.md).
 Playable start to finish:
 
 - Menu: pick a name, one of 8 cats, one of 6 karts (each with different Speed /
-  Acceleration / Handling) and one of 2 tracks.
+  Acceleration / Handling) and one of 12 tracks (Kitchen, Living Room, Cat Cafe, The Vet, Bathtub, Bedroom,
+  Backyard, Laundry Room, Attic, Pet Store, Alley, Grooming Salon).
 - Solo race against seven bot cats, or a friend room for up to 8 players with
   bots filling the empty seats.
 - 3-lap races with a starting grid, countdown, live position, minimap, jumps,
   Treat Bags, all eight items, results and Race again.
 - Synthesised sound: engine purr, countdown, boost, hits, items, finish.
 
-Not done: real 3D models. Cats and karts are still simple placeholder shapes
-(see "What is left" below).
+- Generated 3D models for every cat, kart, item and two themed trackside props
+  per track (see "Models" below). Simple shapes show until a model has loaded.
 
 ## Run
 
@@ -70,14 +71,33 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `src/net.js` | The phone's WebSocket connection to the server. |
 | `src/sound.js` | Synthesised engine and sound effects. |
 | `src/main.js` | Menu, lobby and results screens, 3D scene, HUD, minimap, game loop. |
+| `tools/models.mjs` | Generates the 3D models with Tripo and shrinks them into `public/models/`. Not part of the game. |
+| `public/models/` | The game's 3D models, one small `.glb` file each. |
 | `server.js` | Game server: serves the built game and runs the rooms. |
-| `test/kart.test.js` | Checks laps on both tracks, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+| `test/kart.test.js` | Checks laps on every track, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+
+## Models
+
+`public/models/<id>.glb` holds one model per cat (`cat-<id>`), kart
+(`kart-<id>`) and prop (`prop-<id>`). The ids match `CATS`, `KARTS` and each
+track's `props` list in `src/config.js`. A missing file is not an error: the
+game keeps the placeholder shape.
+
+To make or remake models you need a Tripo API key (each model costs about
+$0.20):
+
+```
+TRIPO_API_KEY=... node tools/models.mjs            # every model that has no file yet
+TRIPO_API_KEY=... node tools/models.mjs cat-nardy  # just these, replacing the files
+```
+
+The prompts are the `MODELS` list at the top of that script. Open the game with
+`#models` on the end of the address to see every model on a grid, each with a
+red cone at its front. If one faces the wrong way, give it a turn in
+`MODEL_YAW` in `src/config.js`.
 
 ## What is left
 
-- **Real 3D models** for the cats and karts. The plan was to generate them, but
-  the model service's documentation could not be reached from the build
-  environment, so its current API is unknown. `makeKart` in `src/main.js` is the
-  one function to change when models exist.
 - From the design doc and not built: music, meows, the robot vacuum and burner
-  hazards, rejoining a race after a disconnect, tracks 3 and 4.
+  hazards, rejoining a race after a disconnect, per-track hazards and hand-made layouts
+  (ten of the tracks are generated loops that differ in shape, colours and props).

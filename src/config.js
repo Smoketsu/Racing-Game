@@ -243,6 +243,15 @@ export const NAME_MAX = 12; // longest player name, in characters
 export const ROOM_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // letters used in 4-letter room codes; no I or O, which look like 1 and 0
 export const FINISH_GRACE = 20; // seconds the server keeps a race running after the last human finishes, so bots can finish
 
+// ---- 3D models (src/main.js; files are made by tools/models.mjs) ----
+export const CAT_HEIGHT = 2.1; // how tall a cat model stands in its kart (m)
+export const CAT_SINK = 0.45; // how far the cat sits down into the kart, as a share of the kart model's height (0-1)
+export const KART_LENGTH_PAD = 0.9; // a kart model is this much longer than its physics body, so wheels and trim stick out (m)
+export const PROP_SCALE = 1.4; // trackside prop models are this many times the size of the placeholder shapes they replace
+export const MODEL_FACING = -Math.PI / 2; // turn applied to every model: the generator makes them facing +X, the game wants +Z (rad)
+// Turn for single models that came out facing some other way, by model id (rad); replaces MODEL_FACING for that model.
+export const MODEL_YAW = {};
+
 // ---- Camera and visuals (src/main.js) ----
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)
 export const CAM_HEIGHT = 3.2; // how high above the ground the camera sits (m)

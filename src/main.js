@@ -1,6 +1,8 @@
 // Screens (menu, lobby, race, results), the 3D scene, HUD, minimap, sound triggers,
 // multiplayer glue and the game loop.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as C from './config.js';
 import { buildTrack, locate } from './track.js';
 import { chargeLevel } from './kart.js';
@@ -45,9 +47,48 @@ function toon(geometry, color, outline = 1.08) {
   return mesh;
 }
 
+// ---- 3D models ----
+// Models are optional: everything is first drawn with simple shapes, and swapped for
+// the model once (and if) its file has loaded.
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// templates: model id -> { object, size } once loaded, or null if the file is missing.
+//   object - the model, turned to face +Z, centred, with its underside at height 0
+//   size   - its width, height and length (a THREE.Vector3)
+const templates = {};
+const loading = {}; // model id -> promise that settles when that model has loaded or failed
+
+// Starts loading a model if needed. The promise resolves when it is ready (or has failed).
+function loadModel(id) {
+  return loading[id] ??= loader.loadAsync(`./models/${id}.glb`).then((gltf) => {
+    const object = gltf.scene;
+    object.rotation.y = C.MODEL_YAW[id] ?? C.MODEL_FACING;
+    object.traverse((o) => {
+      if (!o.isMesh) return;
+      o.userData.shared = true; // geometry and material are reused by every copy, so clear() must not free them
+      o.material = new THREE.MeshToonMaterial({ map: o.material.map, gradientMap: bands }); // same toon shading as everything else
+    });
+    const box = new THREE.Box3().setFromObject(object);
+    const centre = box.getCenter(new THREE.Vector3());
+    object.position.set(-centre.x, -box.min.y, -centre.z);
+    templates[id] = { object, size: box.getSize(new THREE.Vector3()) };
+  }).catch(() => { templates[id] = null; });
+}
+
+// Returns a copy of a loaded model scaled so its extent along axis ('x', 'y' or 'z') is target metres,
+// or null if the model is not loaded.
+function getModel(id, target, axis = 'y') {
+  const template = templates[id];
+  if (!template) return null;
+  const copy = new THREE.Group();
+  copy.add(template.object.clone());
+  copy.scale.setScalar(target / template.size[axis]);
+  return copy;
+}
+
 // Empties a group and frees the graphics memory its meshes used.
 function clear(group) {
   group.traverse((o) => {
+    if (o.userData.shared) return;
     o.geometry?.dispose();
     o.material?.map?.dispose();
     o.material?.dispose(); // shared materials are rebuilt by three.js the next time they are drawn
@@ -154,7 +195,8 @@ function showTrack(id) {
   trackGroup.add(ground);
 
   // Giant household props scattered beside the track, for scale. Decoration only.
-  const propColors = ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'];
+  const propColors = colors.props; // this track's prop palette
+  const propIds = C.TRACKS[id].props; // this track's themed prop models
   for (let i = 0; i < 60; i++) {
     const x = midX + (Math.random() - 0.5) * (maxX - minX + 160), z = midZ + (Math.random() - 0.5) * (maxZ - minZ + 160);
     const size = 6 + Math.random() * 10; // prop width in metres
@@ -168,6 +210,16 @@ function showTrack(id) {
     prop.position.set(x, size * 0.4, z);
     prop.rotation.y = Math.random() * Math.PI;
     trackGroup.add(prop);
+    // Swap the shape for this track's themed model once it has loaded, if this track is still showing.
+    const modelId = `prop-${propIds[i % propIds.length]}`;
+    loadModel(modelId).then(() => {
+      const model = getModel(modelId, size * C.PROP_SCALE);
+      if (!model || trackId !== id) return;
+      model.position.set(x, 0, z);
+      model.rotation.y = prop.rotation.y;
+      trackGroup.remove(prop);
+      trackGroup.add(model);
+    });
   }
 
   // Minimap outline. North (+Z) is up; X is flipped so left turns look like left turns.
@@ -209,15 +261,31 @@ function makeKart(driver) {
   const body = new THREE.Group();
   group.add(body);
   const part = (mesh, x, y, z, parent = body) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
-  part(toon(new THREE.BoxGeometry(w, h, l), kart.color), 0, floor + h / 2, 0); // kart body
+  const kartShape = part(new THREE.Group(), 0, 0, 0); // placeholder kart, shown until the kart model loads
+  const catShape = part(new THREE.Group(), 0, 0, 0); // placeholder cat, shown until the cat model loads
+  part(toon(new THREE.BoxGeometry(w, h, l), kart.color), 0, floor + h / 2, 0, kartShape); // kart body
   for (const x of [-w / 2 - 0.1, w / 2 + 0.1]) {
     for (const z of [l / 2 - 0.4, -l / 2 + 0.4]) {
-      part(toon(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), '#3a2a1a', 0), x, 0.45, z).rotation.z = Math.PI / 2; // wheel
+      part(toon(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), '#3a2a1a', 0), x, 0.45, z, kartShape).rotation.z = Math.PI / 2; // wheel
     }
   }
-  part(toon(new THREE.SphereGeometry(0.75, 16, 12), cat.fur), 0, top + 0.2, -0.1).scale.set(1, 1.1, 1); // cat body
-  part(toon(new THREE.SphereGeometry(0.45, 12, 10), '#ffffff', 0), 0, top + 0.15, 0.42); // white bib
-  const head = part(toon(new THREE.SphereGeometry(0.6, 16, 12), cat.fur), 0, top + 1.2, 0.1);
+  part(toon(new THREE.SphereGeometry(0.75, 16, 12), cat.fur), 0, top + 0.2, -0.1, catShape).scale.set(1, 1.1, 1); // cat body
+  part(toon(new THREE.SphereGeometry(0.45, 12, 10), '#ffffff', 0), 0, top + 0.15, 0.42, catShape); // white bib
+  const head = part(toon(new THREE.SphereGeometry(0.6, 16, 12), cat.fur), 0, top + 1.2, 0.1, catShape);
+  // Swap in the real models when they have loaded. The cat sits partly sunk into the kart.
+  loadModel(`kart-${kart.id}`).then(() => {
+    const model = getModel(`kart-${kart.id}`, l + C.KART_LENGTH_PAD, 'z');
+    if (model) { body.remove(kartShape); body.add(model); }
+  });
+  Promise.all([loadModel(`cat-${cat.id}`), loadModel(`kart-${kart.id}`)]).then(() => {
+    const model = getModel(`cat-${cat.id}`, C.CAT_HEIGHT);
+    if (!model) return;
+    const kartModel = templates[`kart-${kart.id}`]; // null if only the cat loaded
+    const kartHeight = kartModel ? kartModel.size.y * (l + C.KART_LENGTH_PAD) / kartModel.size.z : top; // height of the kart on screen (m)
+    model.position.y = kartHeight * (1 - C.CAT_SINK);
+    body.remove(catShape);
+    body.add(model);
+  });
   for (const x of [-0.35, 0.35]) {
     part(toon(new THREE.ConeGeometry(0.22, 0.45, 4), cat.fur), x, 0.55, 0, head); // ear
     part(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), eyeMat), x * 0.65, 0.08, 0.55, head); // eye
@@ -326,8 +394,8 @@ function startRace(id, drivers, me, authority) {
   clear(itemGroup);
   objectModels.clear();
   bagModels = race.bags.map((bag) => {
-    const mesh = toon(new THREE.BoxGeometry(1.6, 1.6, 1.6), '#ffd23f');
-    mesh.position.set(bag.x, 1.5, bag.z);
+    const mesh = getModel('prop-treatbag', 2.4) ?? toon(new THREE.BoxGeometry(1.6, 1.6, 1.6), '#ffd23f');
+    mesh.position.set(bag.x, 0.8, bag.z);
     itemGroup.add(mesh);
     return mesh;
   });
@@ -457,12 +525,15 @@ function drawRace(dt) {
   });
   for (const o of race.objects) {
     if (!objectModels.has(o.id)) {
-      const mesh = toon(...OBJECT_LOOKS[o.type]);
-      if (o.type === 'cucumber') mesh.rotation.z = Math.PI / 2; // lying on its side
+      const model = getModel(`prop-${o.type}`, 2.2); // the item's model, or null if it has not loaded
+      const mesh = model ?? toon(...OBJECT_LOOKS[o.type]);
+      if (!model && o.type === 'cucumber') mesh.rotation.z = Math.PI / 2; // lying on its side
       itemGroup.add(mesh);
       objectModels.set(o.id, mesh);
     }
-    objectModels.get(o.id).position.set(o.x, 1, o.z);
+    const mesh = objectModels.get(o.id);
+    mesh.position.set(o.x, mesh.isMesh ? 1 : 0, o.z); // placeholder shapes are centred on their middle, models on their underside
+    if (o.type === 'yarn') mesh.rotation.y += dt * 8; // rolling
   }
   for (const [id, mesh] of objectModels) {
     if (!race.objects.some((o) => o.id === id)) { itemGroup.remove(mesh); objectModels.delete(id); }
@@ -552,6 +623,36 @@ function frame(now) {
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
+}
+
+for (const id of ['treatbag', 'yarn', 'hairball', 'cucumber']) loadModel(`prop-${id}`); // item models, fetched early so they are ready for the first race
+
+// Developer view: open the page with #models to see every model on a grid, each with a red
+// cone at its front, for checking sizes and facing after running tools/models.mjs.
+if (location.hash === '#models') {
+  const ids = [...C.CATS.map((c) => `cat-${c.id}`), ...C.KARTS.map((k) => `kart-${k.id}`),
+    ...new Set(Object.values(C.TRACKS).flatMap((t) => t.props)), 'treatbag', 'yarn', 'hairball', 'cucumber']
+    .map((id) => (id.includes('-') ? id : `prop-${id}`));
+  const sheet = new THREE.Group(); // holds the grid of models
+  scene.add(sheet);
+  ids.forEach((id, i) => loadModel(id).then(() => {
+    const model = getModel(id, 3) ?? toon(new THREE.BoxGeometry(1, 1, 1), '#ff00ff'); // magenta cube = missing model
+    model.position.set((i % 9 - 4) * 5, 0, Math.floor(i / 9) * 6);
+    const front = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 8), dotMat);
+    front.position.set(model.position.x, 0.3, model.position.z + 2.4);
+    front.rotation.x = Math.PI / 2;
+    sheet.add(model, front);
+  }));
+  menu.hidden = true;
+  trackGroup.visible = false;
+  scene.background.set('#dfe7ee');
+  scene.fog.far = 9000;
+  camera.fov = 40;
+  camera.position.set(0, 34, 46);
+  camera.lookAt(0, 0, 11);
+  camera.updateProjectionMatrix();
+  renderer.setAnimationLoop(() => renderer.render(scene, camera));
+  throw new Error('model sheet shown; the game is not started'); // stops the game loop from starting
 }
 
 showTrack(choice.track);
