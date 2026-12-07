@@ -111,9 +111,14 @@ House-scale environments built from one reusable kit of props.
 | Alley Cat Alley | Trash cans, fish bones, night sky | |
 | Grooming Salon | Hairbrushes, shampoo | |
 
-**Built so far:** all 12 are playable. Each has its own layout, colours and two
-trackside prop models. The signature features (hazards, slick sections) are not
-built; every track has two jumps, three Treat Strips and three rows of Treat Bags.
+**Built so far:** all 12 are playable, each with its own layout, road surface,
+colours, giant trackside props and its own hazard: stove burners (Kitchen),
+robot vacuums (Living Room), coffee spills (Cat Cafe), syringes (The Vet), soap
+slicks (Bathtub), bouncy pillows (Bedroom), sprinklers (Backyard), dryer wind
+(Laundry Room), cobwebs (Attic), hamster balls (Pet Store), rats (Alley) and
+hair dryers (Grooming Salon). The README has what each one does. Every track
+also has two jumps, three Treat Strips and three rows of Treat Bags. All tracks
+are flat.
 
 A track is a closed centre-line spline plus a width. Road mesh, walls,
 checkpoints, minimap and bot racing line are all generated from that one

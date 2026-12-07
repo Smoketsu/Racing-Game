@@ -15,6 +15,9 @@ Playable start to finish:
   Treat Bags, all eight items, results and Race again.
 - Synthesised sound: engine purr, countdown, boost, hits, items, finish.
 
+- Every track has its own layout, road surface (tiles, planks, lino, carpet) and
+  its own hazard (see "Track hazards" below), with giant props standing either
+  side of the road.
 - Generated 3D models for every cat, kart, item and two themed trackside props
   per track (see "Models" below). Simple shapes show until a model has loaded.
 
@@ -74,7 +77,32 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `tools/models.mjs` | Generates the 3D models with Tripo and shrinks them into `public/models/`. Not part of the game. |
 | `public/models/` | The game's 3D models, one small `.glb` file each. |
 | `server.js` | Game server: serves the built game and runs the rooms. |
-| `test/kart.test.js` | Checks laps on every track, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+| `test/kart.test.js` | Checks laps and a full bot race on every track, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+
+## Track hazards
+
+| Track | Hazard | What it does |
+|---|---|---|
+| Kitchen Counter | Stove burners that glow on and off | A hot one makes the cat jump and slows it |
+| Living Room | Robot vacuums driving against the traffic | Spin out |
+| Cat Cafe | Spilled coffee puddles | Almost no grip for a moment |
+| The Vet | Syringes sliding across the corridor | Drowsy: slowed |
+| Bathtub Bend | Soap slicks | Low grip for a long stretch |
+| Bedroom | Pillows | Thrown high into the air |
+| Backyard | Sprinklers that switch on and off | Wet road: slippery and slow |
+| Laundry Room | Tumble dryer vents | A steady wind pushes karts across the road |
+| Attic | Cobwebs | Slowed |
+| Pet Store | Escaped hamster balls rolling along the aisles | Spin out |
+| Alley Cat Alley | Rats darting across | Spin out |
+| Grooming Salon | Hair dryers puffing on and off | Blasted sideways |
+
+All of them are built from two pieces, set per track in `TRACKS` in
+`src/config.js`: a **mover** (an object on the road that can sit still, travel
+round the lap or swing from side to side) and a **zone** (a stretch of road
+that changes grip, top speed or pushes sideways, optionally blinking on and
+off). Hazard positions depend only on the race clock, so every phone in a
+multiplayer race sees them in the same place without extra network traffic.
+Bots do not avoid hazards.
 
 ## Models
 
@@ -98,6 +126,6 @@ red cone at its front. If one faces the wrong way, give it a turn in
 
 ## What is left
 
-- From the design doc and not built: music, meows, the robot vacuum and burner
-  hazards, rejoining a race after a disconnect, per-track hazards and hand-made layouts
-  (ten of the tracks are generated loops that differ in shape, colours and props).
+- From the design doc and not built: music, meows,
+  rejoining a race after a disconnect, hills (every track is flat), bots that
+  dodge hazards, and hazards on the minimap.

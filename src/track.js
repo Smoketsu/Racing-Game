@@ -33,7 +33,9 @@ function straightestSpots(samples) {
 //             how far its middle sits from the centre line (m, + is left).
 //   jumps   - sample index where each jump ramp starts.
 //   bags    - sample index of each row of Treat Bags.
-export function buildTrack({ points, width, pads, jumps, bags }) {
+//   hazards - the track's hazards (see the builders in config.js), each with index added:
+//             the sample it starts at.
+export function buildTrack({ points, width, pads, jumps, bags, hazards = [] }) {
   const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
   const sampleCount = Math.round(curve.getLength() / SAMPLE_SPACING);
   const pts = curve.getSpacedPoints(sampleCount); // sampleCount + 1 points; last equals first
@@ -57,6 +59,7 @@ export function buildTrack({ points, width, pads, jumps, bags }) {
   return {
     samples, width, length: curve.getLength(),
     pads: pads.map((p) => ({ index: at(p.at), offset: p.offset })), jumps: jumps.map(at), bags: bags.map(at),
+    hazards: hazards.map((h) => ({ ...h, index: at(h.at) })),
   };
 }
 

@@ -18,12 +18,13 @@ import { locate } from './track.js';
 //   speedMult  - this kart's top-speed multiplier (kart stats, driver skill, catch-up, item effects); 1 = normal
 //   accelMult  - acceleration multiplier from the kart's Accel stat; 1 = normal
 //   turnMult   - turn-rate multiplier from the kart's Handling stat; 1 = normal
+//   gripMult   - grip multiplier set by the race each step (soap, puddles); 1 = normal
 // index and lateral place it on the track: which sample, and metres left of the centre line.
 export function createKart(track, index = 0, lateral = 0) {
   const s = track.samples[index];
   return {
     x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1,
   };
 }
 
@@ -65,7 +66,7 @@ export function stepKart(k, input, track, dt) {
 
   // Slide: the direction of travel chases the heading; slowly while drifting.
   const slip = Math.atan2(Math.sin(k.heading - k.travel), Math.cos(k.heading - k.travel)); // angle between pointing and moving, wrapped to -pi..pi
-  if (k.y === 0) k.travel += slip * (1 - Math.exp(-(k.driftDir ? C.DRIFT_GRIP : C.GRIP) * dt)); // no grip in the air
+  if (k.y === 0) k.travel += slip * (1 - Math.exp(-(k.driftDir ? C.DRIFT_GRIP : C.GRIP) * k.gripMult * dt)); // no grip in the air
 
   // Speed. maxSpeed is the top speed allowed right now.
   const boosting = k.boostTime > 0;

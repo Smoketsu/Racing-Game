@@ -47,6 +47,12 @@ export const MODELS = [
   prop('trashcan', 'A dented metal trash can with a lid'), prop('fishbone', 'A cartoon fish skeleton'),
   prop('hairbrush', 'A pink hairbrush'), prop('shampoo', 'A pet shampoo bottle with bubbles'),
   prop('treatbag', 'A yellow gift bag of cat treats with a paw print and a question mark feel'),
+  // Track hazards (see hazards in TRACKS, src/config.js).
+  prop('vacuum', 'A round robot vacuum cleaner with a grumpy cartoon face'), prop('syringe', 'A big cartoon vet syringe with blue liquid'),
+  prop('hamsterball', 'A hamster running inside a clear orange plastic hamster ball'), prop('rat', 'A scruffy grey alley rat running on all fours'),
+  prop('cobweb', 'A thick white cobweb clump with a small cute spider on it'), prop('coffeespill', 'A paper coffee cup tipped over in a brown puddle of spilled coffee'),
+  prop('sprinkler', 'A garden lawn sprinkler spraying water'), prop('hairdryer', 'A pink hair dryer standing upright'),
+  prop('tumbledryer', 'A white front-loading tumble dryer machine with a round glass door'), prop('burner', 'A round black stove burner with a glowing red hot spiral coil, flat disc'),
   prop('yarn', 'A pink ball of yarn'), prop('hairball', 'A gross brown fuzzy hairball blob with cartoon eyes'), prop('cucumber', 'A green cucumber'),
 ];
 

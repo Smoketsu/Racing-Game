@@ -45,6 +45,8 @@ export function fillWithBots(drivers) {
 //                 itemTimer   - bots only: seconds until the held item is used
 //                 stunTime    - seconds left spun out (no steering, slowed)
 //                 slowTime    - seconds left slowed by Spray Bottle or Cucumber
+//                 slipTime    - seconds left with almost no grip, after a 'slip' hazard
+//                 safeTime    - seconds left during which track hazards leave this kart alone
 //                 shieldTime  - seconds left on a Box Fort shield
 //                 laserTime   - seconds left chasing a Laser Pointer
 //                 laserDir    - which way the laser drags the steering: -1 left, +1 right
@@ -76,7 +78,7 @@ export function createRace(track, drivers, me = 0) {
       accelMult: 1 + (stats.accel - 3) * C.ACCEL_PER_STAT,
       turnMult: 1 + (stats.handling - 3) * C.HANDLING_PER_STAT,
       prevIndex: index, progress: index - n, finishTime: null, place: row + 1,
-      item: null, itemTimer: 0, stunTime: 0, slowTime: 0, shieldTime: 0, laserTime: 0, laserDir: 1, zoomiesTime: 0, nudges: [],
+      item: null, itemTimer: 0, stunTime: 0, slowTime: 0, slipTime: 0, safeTime: 0, shieldTime: 0, laserTime: 0, laserDir: 1, zoomiesTime: 0, nudges: [],
     });
   });
   const bags = track.bags.flatMap((index) => C.BAG_LATERALS.map((lateral) => {
@@ -116,15 +118,31 @@ function nudge(k, field, value) {
 }
 
 // Applies an item's effect to a kart, unless Zoomies or a Box Fort protects it.
-//   effect - 'stun' (spin out), 'slow', 'startle' (fright jump and slow) or 'laser'
+//   effect - 'stun' (spin out), 'slow', 'startle' (fright jump and slow), 'laser',
+//            'slip' (almost no grip for a moment) or 'bounce' (thrown high into the air)
 export function hit(k, effect) {
   if (k.zoomiesTime > 0) return;
   if (k.shieldTime > 0) { k.shieldTime = 0; return; } // the shield absorbs one hit
   if (effect === 'stun') k.stunTime = C.HIT_STUN_TIME;
   if (effect === 'slow' || effect === 'startle') k.slowTime = C.SLOW_TIME;
   if (effect === 'startle' && k.y === 0) nudge(k, 'vy', C.STARTLE_JUMP);
+  if (effect === 'slip') k.slipTime = C.SLIP_TIME;
+  if (effect === 'bounce' && k.y === 0) nudge(k, 'vy', C.BOUNCE_JUMP);
   if (effect === 'laser') { k.laserTime = C.LASER_TIME; k.laserDir = Math.random() < 0.5 ? -1 : 1; }
 }
+
+// Where a mover hazard is at a given race time, as { x, z }. Depends only on the time,
+// so every machine in a multiplayer race agrees without sending anything.
+export function moverAt(track, h, time) {
+  const n = track.samples.length;
+  const along = ((h.index + h.along * time) % n + n) % n; // position round the lap, in samples, with a fraction
+  const a = track.samples[Math.floor(along)], b = track.samples[(Math.floor(along) + 1) % n], f = along % 1;
+  const lateral = h.lateral + h.sweep * Math.sin(h.rate * time + h.index); // h.index puts each mover at a different point of its swing
+  return { x: a.x + (b.x - a.x) * f + a.nx * lateral, z: a.z + (b.z - a.z) * f + a.nz * lateral };
+}
+
+// Whether a zone hazard is switched on at a given race time. Zones without a period are always on.
+export const zoneOn = (h, time) => !h.period || (time + h.index) % h.period < h.on; // h.index staggers the zones so they do not all blink together
 
 // Uses the kart's held item, if it has one.
 export function useItem(race, k) {
@@ -153,6 +171,12 @@ export function useItem(race, k) {
   }
 }
 
+// The zone hazards a kart is in right now: switched on, and the kart on the ground within their stretch.
+function zonesAround(race, k) {
+  const n = race.track.samples.length;
+  return race.track.hazards.filter((h) => h.kind === 'zone' && k.y === 0 && zoneOn(h, race.time) && (k.trackIndex - h.index + n) % n < h.length);
+}
+
 // Advances the whole race by dt seconds. playerInput drives karts[race.me] until it finishes.
 export function stepRace(race, playerInput, dt) {
   const { track, karts, authority } = race;
@@ -167,7 +191,7 @@ export function stepRace(race, playerInput, dt) {
   race.itemWasDown = playerInput.item;
 
   karts.forEach((k, i) => {
-    for (const timer of ['stunTime', 'slowTime', 'shieldTime', 'laserTime', 'zoomiesTime']) k[timer] = Math.max(0, k[timer] - dt);
+    for (const timer of ['stunTime', 'slowTime', 'slipTime', 'safeTime', 'shieldTime', 'laserTime', 'zoomiesTime']) k[timer] = Math.max(0, k[timer] - dt);
     const driven = k.bot || k.finishTime != null; // is the computer driving this kart?
 
     // Items: bots wait a moment then use theirs; the player uses theirs on a button press.
@@ -186,11 +210,22 @@ export function stepRace(race, playerInput, dt) {
       k.speedMult = (k.skill + C.CATCHUP_MAX * (k.place - 1) / Math.max(1, karts.length - 1))
         * (k.stunTime > 0 ? C.STUN_SPEED_MULT : 1) * (k.slowTime > 0 ? C.SLOW_SPEED_MULT : 1);
       if (k.zoomiesTime > 0) k.offroad = false; // Zoomies ignores off-road; cleared here because stepKart reads last step's value
+      // Zones the kart is driving through change its grip and top speed, and may shove it sideways.
+      k.gripMult = k.slipTime > 0 ? C.SLIP_GRIP_MULT : 1;
+      let push = 0; // sideways shove from zones this step (m/s, + is left)
+      for (const h of zonesAround(race, k)) {
+        k.gripMult *= h.grip ?? 1;
+        k.speedMult *= h.speed ?? 1;
+        push += h.push ?? 0;
+      }
 
       let control = driven ? botInput(k, track) : playerInput;
       if (k.stunTime > 0) control = { steer: 0, brake: false, drift: false }; // spun out: no control
       else if (k.laserTime > 0) control = { ...control, steer: Math.max(-1, Math.min(1, control.steer + k.laserDir * C.LASER_PULL)) };
       stepKart(k, control, track, dt);
+      const s = track.samples[k.trackIndex];
+      k.x += s.nx * push * dt;
+      k.z += s.nz * push * dt;
     }
 
     if (!authority) return; // progress and finishing are decided by the server
@@ -201,6 +236,22 @@ export function stepRace(race, playerInput, dt) {
     k.progress += moved;
     if (k.finishTime == null && k.progress >= C.LAPS * n) k.finishTime = race.time;
   });
+
+  // Track hazards: movers affect a kart that touches them, zones with an effect a kart inside them.
+  // A kart that was just affected is left alone for a moment, so one hazard cannot hit it twice in a row.
+  if (authority) {
+    for (const k of karts) {
+      if (k.safeTime > 0 || k.y > 0) continue;
+      const touched = track.hazards.find((h) => {
+        if (h.kind !== 'mover') return false;
+        const p = moverAt(track, h, race.time);
+        return Math.hypot(k.x - p.x, k.z - p.z) < h.size / 2 + 1;
+      }) ?? zonesAround(race, k).find((h) => h.effect);
+      if (!touched) continue;
+      k.safeTime = C.HAZARD_SAFE_TIME;
+      hit(k, touched.effect);
+    }
+  }
 
   // Treat Bags: a kart with no item that touches one gets a random item.
   for (const bag of race.bags) {
@@ -260,7 +311,7 @@ export function stepRace(race, playerInput, dt) {
 // Values the machine simulating a kart owns and reports to the server.
 export const PHYSICS_FIELDS = ['x', 'z', 'heading', 'travel', 'speed', 'steer', 'driftDir', 'driftTime', 'boostTime', 'y', 'trackIndex'];
 // Values only the server decides.
-export const RULE_FIELDS = ['place', 'progress', 'finishTime', 'item', 'stunTime', 'slowTime', 'shieldTime', 'laserTime', 'laserDir', 'zoomiesTime', 'bot'];
+export const RULE_FIELDS = ['place', 'progress', 'finishTime', 'item', 'stunTime', 'slowTime', 'slipTime', 'shieldTime', 'laserTime', 'laserDir', 'zoomiesTime', 'bot'];
 const OBJECT_FIELDS = ['id', 'type', 'x', 'z', 'vx', 'vz', 'trackIndex', 'life', 'owner', 'age'];
 
 // Copies the named fields into a new object, rounding numbers to 3 decimals to keep messages small.

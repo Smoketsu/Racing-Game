@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../src/config.js';
 import { buildTrack, locate } from '../src/track.js';
 import { createKart, stepKart } from '../src/kart.js';
-import { createRace, stepRace, botInput, hit, useItem, rollItem, soloDrivers, fillWithBots, snapshot, applySnapshot } from '../src/race.js';
+import { createRace, stepRace, botInput, hit, useItem, rollItem, soloDrivers, fillWithBots, snapshot, applySnapshot, moverAt, zoneOn } from '../src/race.js';
 
 const track = buildTrack(C.TRACKS.kitchen);
 const DT = 1 / 60; // simulated frame time (s)
@@ -189,4 +189,56 @@ test('kart stats change top speed, acceleration and turning', () => {
   assert.ok(sink.accelMult < litter.accelMult, 'the Litter Box accelerates harder');
   assert.ok(sink.turnMult > litter.turnMult, 'the Sink turns better than the Litter Box');
   for (const kart of C.KARTS) assert.equal(kart.speed + kart.accel + kart.handling, 9, `${kart.name} stats total 9`);
+});
+
+test('hazards: a mover affects a kart once, zones change grip, speed and push, and blink', () => {
+  // One straight-ish track with one of each hazard kind, placed well apart.
+  const course = buildTrack({ ...C.TRACKS.kitchen, width: 200, jumps: [], pads: [], bags: [], hazards: [
+    { kind: 'mover', model: 'x', size: 4, effect: 'stun', at: 0.1, lateral: 0, along: 0, sweep: 0, rate: 0 },
+    { kind: 'zone', at: 0.3, length: 10, color: '#fff', grip: 0.5, speed: 0.5, push: 10 },
+    { kind: 'zone', at: 0.6, length: 10, color: '#fff', period: 4, on: 2, effect: 'bounce' },
+  ] });
+  const [mover, wind, blinker] = course.hazards;
+  const race = createRace(course, soloDrivers('Nardy', 'nardy', 'box').slice(0, 1));
+  const k = race.karts[0];
+  race.phase = 'racing';
+  const put = (index) => { const s = course.samples[index]; Object.assign(k, { x: s.x, z: s.z, trackIndex: index, speed: 0, stunTime: 0, safeTime: 0, y: 0, vy: 0 }); };
+
+  put(mover.index);
+  assert.deepEqual(moverAt(course, mover, 5), { x: k.x, z: k.z }, 'a mover with no speed stays put');
+  stepRace(race, idle, DT);
+  assert.ok(k.stunTime > 0, 'touching the mover spins the kart out');
+  k.stunTime = 0;
+  stepRace(race, idle, DT);
+  assert.equal(k.stunTime, 0, 'it is not hit again straight away');
+
+  put(wind.index + 2);
+  const before = locate(course, k.x, k.z, k.trackIndex).lateral;
+  stepRace(race, idle, DT);
+  assert.equal(k.gripMult, 0.5);
+  assert.ok(Math.abs(k.speedMult - 0.5 * k.skill) < 1e-9, 'top speed is halved');
+  assert.ok(locate(course, k.x, k.z, k.trackIndex).lateral > before + 0.1, 'pushed to the left');
+
+  const offAt = [0, 1, 2, 3].find((t) => !zoneOn(blinker, t)), onAt = [0, 1, 2, 3].find((t) => zoneOn(blinker, t));
+  put(blinker.index + 2);
+  race.time = offAt;
+  stepRace(race, idle, DT);
+  assert.equal(k.vy, 0, 'a blinking zone does nothing while off');
+  race.time = onAt;
+  stepRace(race, idle, DT);
+  assert.equal(k.vy, C.BOUNCE_JUMP, 'and throws the kart into the air while on');
+});
+
+for (const id of Object.keys(C.TRACKS)) test(`eight bots finish a race on ${id} with its hazards`, () => {
+  const course = buildTrack(C.TRACKS[id]);
+  const race = createRace(course, soloDrivers('Nardy', 'nardy', 'box'));
+  race.karts[0].bot = true;
+  let hits = 0; // how many times a hazard affected a kart
+  for (let t = 0; t < 400 && race.karts.some((k) => k.finishTime == null); t += DT) {
+    stepRace(race, idle, DT);
+    hits += race.karts.filter((k) => k.safeTime > C.HAZARD_SAFE_TIME - DT / 2).length;
+  }
+  assert.ok(race.karts.every((k) => k.finishTime != null), 'all karts finished');
+  const times = race.order.map((k) => k.finishTime);
+  console.log(`${id}: winner ${times[0].toFixed(0)} s, last ${times[7].toFixed(0)} s, ${hits} hazard hits`);
 });

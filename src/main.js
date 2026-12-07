@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as C from './config.js';
 import { buildTrack, locate } from './track.js';
 import { chargeLevel } from './kart.js';
-import { createRace, stepRace, soloDrivers, applySnapshot, PHYSICS_FIELDS } from './race.js';
+import { createRace, stepRace, soloDrivers, applySnapshot, PHYSICS_FIELDS, moverAt, zoneOn } from './race.js';
 import { input } from './input.js';
 import { openSocket } from './net.js';
 import { startSound, setEngine, sfx, toggleMute } from './sound.js';
@@ -90,6 +90,24 @@ function getModel(id, target, axis = 'y') {
   return copy;
 }
 
+// Returns a group that shows a plain ball until the named model has loaded, then the model.
+// The thing it stands for is usable straight away, and still visible if the model file is missing.
+//   size - the longest side of the model, and the ball's diameter (m)
+function slot(id, size, color = '#ff6f61') {
+  const group = new THREE.Group();
+  const ball = toon(new THREE.SphereGeometry(size / 2, 12, 10), color);
+  ball.position.y = size / 2;
+  group.add(ball);
+  loadModel(id).then(() => {
+    const model = getModel(id, size, 'max');
+    if (!model) return;
+    group.remove(ball);
+    clear(ball);
+    group.add(model);
+  });
+  return group;
+}
+
 // Empties a group and frees the graphics memory its meshes used.
 function clear(group) {
   group.traverse((o) => {
@@ -117,6 +135,7 @@ const builtTracks = {}; // track id -> physics track, built once each
 let track = null; // physics view of the track on screen
 let trackId = null; // its id in C.TRACKS
 let mapPath = null; // the track outline for the minimap, in minimap pixels
+let hazardLooks = []; // hazardLooks[i] draws track.hazards[i]: a mover's model, or a zone's patch on the road
 let toMap = null; // converts a world position to minimap pixels: (x, z) -> [px, py]
 
 // Builds a strip that follows the track. a and b are [offset, height] pairs:
@@ -135,7 +154,9 @@ function ribbon(a, b, color, start = 0, count = track.samples.length, dash = 0) 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
-  trackGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  trackGroup.add(mesh);
+  return mesh;
 }
 
 // Puts a track on screen (and builds its minimap outline). Does nothing if it is already showing.
@@ -151,6 +172,14 @@ function showTrack(id) {
   const half = track.width / 2; // centre line to road edge
   const wall = half + C.OFFROAD_MARGIN; // centre line to wall
   ribbon([-half, 0.02], [half, 0.02], colors.road); // road
+  // Surface pattern (tiles, planks, lino): bands of a darker shade across the road, and thin lines along it.
+  const [band, lineCount] = C.TRACKS[id].seams;
+  const seam = new THREE.Color(colors.road).multiplyScalar(0.72); // the darker shade
+  if (band) ribbon([-half + 1, 0.028], [half - 1, 0.028], seam, 0, undefined, band);
+  for (let i = 1; i <= lineCount; i++) {
+    const x = -half + track.width * i / (lineCount + 1); // this line's place across the road
+    ribbon([x - 0.12, 0.034], [x + 0.12, 0.034], seam);
+  }
   ribbon([-0.25, 0.04], [0.25, 0.04], '#ffffff', 0, undefined, 2); // dashed centre line
   for (const side of [-1, 1]) {
     ribbon([side * half, 0.04], [side * (half - 1), 0.04], '#ffffff'); // kerb
@@ -175,6 +204,42 @@ function showTrack(id) {
   }
   for (const p of track.pads) {
     ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
+  }
+
+  // Hazards. Movers get a model that drawHazards moves each frame; zones get a patch on the
+  // road that drawHazards brightens while the zone is on, and a model at the roadside.
+  const n = track.samples.length;
+  const beside = (index, lateral) => { // world position of a point beside sample index, lateral metres left of the centre line
+    const s = track.samples[index % n];
+    return [s.x + s.nx * lateral, 0, s.z + s.nz * lateral];
+  };
+  hazardLooks = track.hazards.map((h) => {
+    if (h.kind === 'mover') return trackGroup.add(slot(`prop-${h.model}`, h.size)).children.at(-1);
+    const patch = ribbon([-half, 0.055], [half, 0.055], h.color, h.index, h.length);
+    patch.material.transparent = true;
+    for (const side of h.push ? [-Math.sign(h.push)] : [-1, 1]) { // a wind zone's machine stands on the side the wind comes from
+      const post = slot(`prop-${h.model}`, h.size);
+      post.position.set(...beside(h.index + Math.floor(h.length / 2), side * (half + C.OFFROAD_MARGIN / 2)));
+      const s = track.samples[h.index];
+      post.rotation.y = Math.atan2(-side * s.nx, -side * s.nz); // facing the road
+      trackGroup.add(post);
+    }
+    return patch;
+  });
+  drawHazards(0);
+
+  // Gate posts: pairs of giant props either side of the road, so the track runs between them.
+  for (let g = 0; g < C.GATE_COUNT; g++) {
+    const index = Math.floor((g + 0.5) / C.GATE_COUNT * n);
+    for (const side of [-1, 1]) {
+      const out = wall + C.GATE_SIZE / 2 + 1; // centre line to the middle of the post
+      const [x, , z] = beside(index, side * out);
+      if (Math.abs(locate(track, x, z, null).lateral) < out - 1) continue; // another stretch of the track is in the way
+      const post = slot(`prop-${C.TRACKS[id].props[g % 2]}`, C.GATE_SIZE, colors.props[g % colors.props.length]);
+      post.position.set(x, 0, z);
+      post.rotation.y = Math.atan2(-side * track.samples[index].nx, -side * track.samples[index].nz); // facing the road
+      trackGroup.add(post);
+    }
   }
 
   // The track's bounding box, used to size the ground, scatter props and scale the minimap.
@@ -234,6 +299,17 @@ function showTrack(id) {
   mapPath = new Path2D();
   track.samples.forEach((s, i) => { const [px, py] = toMap(s.x, s.z); i ? mapPath.lineTo(px, py) : mapPath.moveTo(px, py); });
   mapPath.closePath();
+}
+
+// Puts every hazard of the track on screen where it is at the given race time.
+function drawHazards(time) {
+  track.hazards.forEach((h, i) => {
+    const look = hazardLooks[i];
+    if (h.kind === 'zone') { look.material.opacity = zoneOn(h, time) ? 0.75 : 0.12; return; } // a faint patch warns where a blinking zone is
+    const p = moverAt(track, h, time);
+    if (p.x !== look.position.x || p.z !== look.position.z) look.rotation.y = Math.atan2(p.x - look.position.x, p.z - look.position.z); // face the way it moves
+    look.position.set(p.x, 0, p.z);
+  });
 }
 
 // ---- Placeholder cats and karts (primitives; see README for the plan to swap in real models) ----
@@ -524,6 +600,7 @@ function drawRace(dt) {
     m.dot.visible = k.laserTime > 0;
   });
 
+  drawHazards(race.time);
   race.bags.forEach((bag, i) => {
     bagModels[i].visible = bag.respawn === 0;
     bagModels[i].rotation.y += dt * 2;
@@ -636,7 +713,7 @@ for (const id of ['treatbag', 'yarn', 'hairball', 'cucumber']) loadModel(`prop-$
 // cone at its front, for checking sizes and facing after running tools/models.mjs.
 if (location.hash === '#models') {
   const ids = [...C.CATS.map((c) => `cat-${c.id}`), ...C.KARTS.map((k) => `kart-${k.id}`),
-    ...new Set(Object.values(C.TRACKS).flatMap((t) => t.props)), 'treatbag', 'yarn', 'hairball', 'cucumber']
+    ...new Set(Object.values(C.TRACKS).flatMap((t) => [...t.props, ...t.hazards.map((h) => h.model)])), 'treatbag', 'yarn', 'hairball', 'cucumber']
     .map((id) => (id.includes('-') ? id : `prop-${id}`));
   const sheet = new THREE.Group(); // holds the grid of models
   scene.add(sheet);
@@ -653,8 +730,8 @@ if (location.hash === '#models') {
   scene.background.set('#dfe7ee');
   scene.fog.far = 9000;
   camera.fov = 40;
-  camera.position.set(0, 34, 46);
-  camera.lookAt(0, 0, 11);
+  camera.position.set(0, 40, 54);
+  camera.lookAt(0, 0, 15);
   camera.updateProjectionMatrix();
   window.__camera = camera; // debug handle, so a test script can move the view
   renderer.setAnimationLoop(() => renderer.render(scene, camera));
