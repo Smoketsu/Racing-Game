@@ -12,6 +12,9 @@
   #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
     color: #fff; font-weight: 800; font-size: 20px; text-shadow: 0 2px 0 #3a2a1a, 0 0 4px #3a2a1a; pointer-events: none; }
   #steer { position: fixed; left: 0; top: 0; width: 50%; height: 100%; }
+  #lines { position: fixed; inset: -50%; pointer-events: none; opacity: 0;
+    background: repeating-conic-gradient(transparent 0 3.2deg, #fff 3.2deg 3.7deg, transparent 3.7deg 9deg, #fff 9deg 9.3deg, transparent 9.3deg 13deg);
+    -webkit-mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); }
   .hint { position: fixed; bottom: 24px; font-size: 44px; color: #fff; opacity: .45; pointer-events: none; text-shadow: 0 2px 0 #3a2a1a; }
   button { position: fixed; border: 4px solid #3a2a1a; border-radius: 50%; font-weight: 800; color: #3a2a1a;
     opacity: .8; touch-action: none; font-size: 16px; }
@@ -25,6 +28,7 @@
 </style>
 </head>
 <body>
+<div id="lines"></div>
 <div id="hud"></div>
 <div id="steer" aria-label="Steering pad: left part steers left, right part steers right"></div>
 <div class="hint" style="left: 10%">◀</div>

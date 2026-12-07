@@ -47,13 +47,15 @@ function toon(geometry, color, outline = 1.08) {
 // Builds a strip that follows the track. a and b are [offset, height] pairs:
 // offset is metres left of the centre line, height is metres above ground.
 // start and count pick which samples it covers (default: the whole lap).
-function ribbon(a, b, color, start = 0, count = track.samples.length) {
+// dash, if set, leaves gaps: dash samples drawn, dash samples skipped. Stripes
+// flashing past are what make the ground look fast.
+function ribbon(a, b, color, start = 0, count = track.samples.length, dash = 0) {
   const n = track.samples.length;
   const pos = [], idx = [];
   for (let i = 0; i <= count; i++) {
     const s = track.samples[(start + i) % n];
     pos.push(s.x + s.nx * a[0], a[1], s.z + s.nz * a[0], s.x + s.nx * b[0], b[1], s.z + s.nz * b[0]);
-    if (i < count) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    if (i < count && !(dash && Math.floor(i / dash) % 2)) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -63,9 +65,11 @@ function ribbon(a, b, color, start = 0, count = track.samples.length) {
 const half = track.width / 2; // centre line to road edge
 const wall = half + C.OFFROAD_MARGIN; // centre line to wall
 ribbon([-half, 0.02], [half, 0.02], '#6b5b95'); // road
-ribbon([-0.2, 0.04], [0.2, 0.04], '#ffffff'); // centre line
+ribbon([-0.25, 0.04], [0.25, 0.04], '#ffffff', 0, undefined, 2); // dashed centre line
 for (const side of [-1, 1]) {
-  ribbon([side * half, 0.04], [side * (half - 0.7), 0.04], '#ff6f61'); // kerb
+  ribbon([side * half, 0.04], [side * (half - 1), 0.04], '#ffffff'); // kerb
+  ribbon([side * half, 0.05], [side * (half - 1), 0.05], '#ff6f61', 0, undefined, 1); // kerb stripes
+  ribbon([side * (wall - 0.05), 0.35], [side * (wall - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
   ribbon([side * wall, 0], [side * wall, 1.2], '#fff4e0'); // wall
   ribbon([side * wall, 1.2], [side * (wall + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
 }
@@ -136,6 +140,7 @@ const SPARK_COLORS = ['#ffffff', '#4fc3f7', '#ff7043']; // drift spark colour fo
 
 // ---- Game loop ----
 const hud = document.getElementById('hud');
+const lines = document.getElementById('lines'); // full-screen anime speed-line overlay
 const camTarget = new THREE.Vector3(); // where the camera wants to be this frame
 let last = performance.now(); // time of the previous frame (ms)
 let hop = 0; // time left in the drift-start hop (s)
@@ -167,7 +172,12 @@ function frame(now) {
   camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT, kart.z - fz * C.CAM_DISTANCE);
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
   camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5, kart.z + fz * C.CAM_LOOK_AHEAD);
-  camera.fov += ((kart.boostTime > 0 ? C.CAM_BOOST_FOV : C.CAM_FOV) - camera.fov) * ease(5);
+  const pace = Math.min(Math.abs(kart.speed) / C.MAX_SPEED, 1); // speed as a share of normal top speed (0-1)
+  const boosting = kart.boostTime > 0;
+  camera.fov += ((boosting ? C.CAM_BOOST_FOV : C.CAM_FOV + (C.CAM_SPEED_FOV - C.CAM_FOV) * pace) - camera.fov) * ease(5);
+  lines.style.opacity = boosting ? C.SPEED_LINES_OPACITY[1]
+    : Math.max(0, (pace - C.SPEED_LINES_FROM) / (1 - C.SPEED_LINES_FROM)) * C.SPEED_LINES_OPACITY[0];
+  lines.style.transform = `rotate(${Math.random() * 360}deg)`; // new random angle each frame makes the lines flicker
   camera.updateProjectionMatrix();
   firstFrame = false;
 

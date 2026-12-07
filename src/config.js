@@ -45,11 +45,14 @@ export const LOCATE_WINDOW = 12; // how many samples either side of the kart's l
 
 // ---- Camera and visuals (src/main.js) ----
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)
-export const CAM_HEIGHT = 4; // how high above the ground the camera sits (m)
+export const CAM_HEIGHT = 3.2; // how high above the ground the camera sits (m)
 export const CAM_LOOK_AHEAD = 6; // the camera aims at a point this far in front of the kart (m)
 export const CAM_FOLLOW = 4.5; // how quickly the camera catches up with the kart (higher = stiffer)
-export const CAM_FOV = 65; // normal field of view (degrees)
-export const CAM_BOOST_FOV = 80; // field of view while boosting, for a sense of speed (degrees)
+export const CAM_FOV = 58; // field of view when standing still (degrees)
+export const CAM_SPEED_FOV = 78; // field of view at top speed; the view widens as the kart speeds up, which is most of the sense of speed (degrees)
+export const CAM_BOOST_FOV = 92; // field of view while boosting (degrees)
+export const SPEED_LINES_FROM = 0.8; // share of top speed at which anime speed lines start to fade in (0-1)
+export const SPEED_LINES_OPACITY = [0.25, 0.8]; // speed-line strength at top speed, and while boosting (0-1)
 export const BODY_ROLL = 0.2; // how far the kart body leans at full steering lock (rad)
 export const BOOST_PITCH = 0.15; // how far the nose lifts while boosting (rad)
 export const HOP_TIME = 0.25; // length of the little hop when a drift starts (s)
