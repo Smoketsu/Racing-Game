@@ -63,7 +63,11 @@ export function stepKart(k, input, track, dt) {
   const boosting = k.boostTime > 0;
   const maxSpeed = C.MAX_SPEED * (boosting ? C.BOOST_SPEED_MULT : 1) * (k.offroad ? C.OFFROAD_SPEED_MULT : 1);
   if (input.brake) k.speed = Math.max(k.speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED);
-  else if (k.speed < maxSpeed) k.speed = Math.min(k.speed + (boosting ? C.BOOST_ACCEL : C.ACCEL) * dt, maxSpeed);
+  else if (k.speed < maxSpeed) {
+    // Quick off the line, then a long climb: acceleration shrinks as speed nears the top.
+    const accel = boosting ? C.BOOST_ACCEL : C.ACCEL * Math.max(C.ACCEL_MIN_SHARE, 1 - k.speed / maxSpeed);
+    k.speed = Math.min(k.speed + accel * dt, maxSpeed);
+  }
   else k.speed = Math.max(k.speed - C.DRAG_DECEL * dt, maxSpeed);
   k.boostTime = Math.max(0, k.boostTime - dt);
 
