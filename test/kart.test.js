@@ -19,19 +19,31 @@ test('track samples sit on the centre line', () => {
 
 for (const id of Object.keys(C.TRACKS)) test(`the bot driver can lap ${id} alone without hitting the wall`, () => {
   const track = buildTrack(C.TRACKS[id]);
+  // The track must not run close to itself, or walls would overlap and karts could be placed on the wrong stretch.
+  const wall = track.width / 2 + C.OFFROAD_MARGIN, count = track.samples.length;
+  for (let i = 0; i < count; i++) {
+    for (let j = i + 40; j < count; j++) {
+      if (count - (j - i) < 40) continue; // neighbours across the start line
+      const a = track.samples[i], b = track.samples[j];
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2 * wall, `samples ${i} and ${j} are too close`);
+    }
+  }
+  assert.equal(track.jumps.length, 2);
   const k = Object.assign(createKart(track), { lane: 0 }); // lane 0 = aim for the centre line
   const n = track.samples.length;
-  let seconds = 0, lapped = false, maxLateral = 0;
+  let seconds = 0, lapped = false, maxLateral = 0, offroadTime = 0;
   while (seconds < 90 && !lapped) {
     const before = k.trackIndex;
     stepKart(k, botInput(k, track), track, DT);
     lapped = before > n * 0.9 && k.trackIndex < n * 0.1;
+    if (k.offroad) offroadTime += DT;
     maxLateral = Math.max(maxLateral, Math.abs(k.lateral));
     seconds += DT;
   }
   assert.ok(lapped, 'completed a lap');
   assert.ok(maxLateral < track.width / 2 + C.OFFROAD_MARGIN, 'stayed off the wall');
-  console.log(`lap: ${track.length.toFixed(0)} m in ${seconds.toFixed(1)} s, max distance from centre ${maxLateral.toFixed(1)} m`);
+  assert.ok(offroadTime < 3, `mostly on the road, so jumps clear their water (${offroadTime.toFixed(1)} s off-road)`);
+  console.log(`${id}: ${track.length.toFixed(0)} m in ${seconds.toFixed(1)} s, max ${maxLateral.toFixed(1)} m from centre, ${offroadTime.toFixed(1)} s off-road, jumps at ${track.jumps.map((j) => (j / n).toFixed(2))}`);
 });
 
 test('a long drift pays out the level 2 Purr Boost on release', () => {

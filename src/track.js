@@ -1,8 +1,29 @@
-// Track maths. No rendering here, so it runs in tests and later on the server.
+// Track maths. No rendering here, so it runs in the browser, in tests and on the server.
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { LOCATE_WINDOW } from './config.js';
+import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES } from './config.js';
 
-// Turns a track definition (see TRACK in config.js) into evenly spaced samples.
+// Finds the straightest stretches of a track, for placing jumps.
+// Returns two lap fractions at least a third of a lap apart, clear of the start line and grid.
+function straightestSpots(samples) {
+  const n = samples.length;
+  const before = 10, after = RAMP_SAMPLES + WATER_SAMPLES + 16; // samples of straight wanted on the approach, and through the flight and landing
+  const bend = (i) => { // how much the track turns across the window around sample i (rad)
+    let total = 0;
+    for (let k = i - before; k < i + after; k++) {
+      const a = samples[(k + n) % n], b = samples[(k + 1 + n) % n];
+      total += Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+    }
+    return total;
+  };
+  const ranked = []; // candidate samples, straightest first
+  for (let i = Math.floor(n * 0.12); i < n * 0.9; i++) ranked.push([bend(i), i]);
+  ranked.sort((a, b) => a[0] - b[0]);
+  const first = ranked[0][1];
+  const second = ranked.find(([, i]) => Math.min(Math.abs(i - first), n - Math.abs(i - first)) > n / 3)[1];
+  return [first, second].sort((a, b) => a - b).map((i) => i / n);
+}
+
+// Turns a track definition (see TRACKS in config.js) into evenly spaced samples.
 // Returns:
 //   samples - array of { x, z, tx, tz, nx, nz }: position, unit tangent
 //             (direction of travel) and unit normal (points to the left).
@@ -12,8 +33,9 @@ import { LOCATE_WINDOW } from './config.js';
 //             how far its middle sits from the centre line (m, + is left).
 //   jumps   - sample index where each jump ramp starts.
 //   bags    - sample index of each row of Treat Bags.
-export function buildTrack({ points, width, sampleCount, pads, jumps = [], bags = [] }) {
+export function buildTrack({ points, width, pads, jumps, bags }) {
   const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
+  const sampleCount = Math.round(curve.getLength() / SAMPLE_SPACING);
   const pts = curve.getSpacedPoints(sampleCount); // sampleCount + 1 points; last equals first
   const samples = [];
   for (let i = 0; i < sampleCount; i++) {
@@ -21,6 +43,15 @@ export function buildTrack({ points, width, sampleCount, pads, jumps = [], bags 
     const len = Math.hypot(b.x - a.x, b.z - a.z);
     const tx = (b.x - a.x) / len, tz = (b.z - a.z) / len;
     samples.push({ x: a.x, z: a.z, tx, tz, nx: tz, nz: -tx });
+  }
+  if (!jumps) {
+    // Not placed by hand: jumps go on the two straightest stretches, a row of Treat Bags
+    // just before each jump and one between them, and Treat Strips after each jump and between.
+    jumps = straightestSpots(samples);
+    const [j1, j2] = jumps;
+    const wrap = (f) => ((f % 1) + 1) % 1; // keeps a lap fraction within 0-1
+    bags = [wrap(j1 - 0.06), wrap(j2 - 0.06), wrap((j2 + j1 + 1) / 2)];
+    pads = [{ at: wrap(j1 + 0.1), offset: -7 }, { at: wrap(j2 + 0.1), offset: 7 }, { at: (j1 + j2) / 2, offset: 0 }];
   }
   const at = (fraction) => Math.floor(fraction * sampleCount); // lap fraction to sample index
   return {

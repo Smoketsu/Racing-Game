@@ -31,42 +31,126 @@ export const BOOST_SPEED_MULT = 1.35; // top-speed multiplier during any boost
 export const PAD_BOOST_TIME = 1.0; // boost duration from driving over a Treat Strip (s)
 
 // ---- Tracks (src/track.js) ----
+export const SAMPLE_SPACING = 2.92; // distance between the evenly spaced points a track is cut into for physics and meshes (m)
+
+// Makes a closed loop of corner points from distances to the centre, one per equal slice of a circle.
+// Loops built this way can never cross themselves.
+//   radii            - distance from the centre for each corner point, going round (m)
+//   stretchX, stretchZ - widen (above 1) or narrow (below 1) the whole loop along X and Z
+function ring(radii, stretchX = 1, stretchZ = 1) {
+  return radii.map((r, i) => {
+    const angle = (i / radii.length) * Math.PI * 2;
+    return [Math.round(Math.sin(angle) * r * stretchX), Math.round(-Math.cos(angle) * r * stretchZ)];
+  });
+}
+
 // Each track:
-//   name        - shown in the menu
-//   points      - centre line as [x, z] corner points; a smooth closed curve is drawn through them
-//   width       - road width (m)
-//   sampleCount - number of evenly spaced points the curve is cut into for physics and meshes
-//   pads        - Treat Strips. at = where it starts, as a fraction of one lap (0-1);
-//                 offset = how far its middle sits from the centre line (m, + is left)
-//   jumps       - where each jump ramp starts, as a fraction of one lap; a strip of water follows each
-//   bags        - where each row of Treat Bags sits, as a fraction of one lap
-//   colors      - road, the two ground checker colours, sky/fog, and the water after jumps
+//   name   - shown in the menu
+//   points - centre line as [x, z] corner points; a smooth closed curve is drawn through them
+//   width  - road width (m)
+//   pads   - Treat Strips. at = where it starts, as a fraction of one lap (0-1);
+//            offset = how far its middle sits from the centre line (m, + is left)
+//   jumps  - where each jump ramp starts, as a fraction of one lap; a strip of water follows each
+//   bags   - where each row of Treat Bags sits, as a fraction of one lap
+//            (pads, jumps and bags may be left out: buildTrack then places them on the straightest stretches)
+//   colors - road, the two ground checker colours, sky/fog, the strip after jumps, and the trackside props
+//   props  - ids from PROP_MODELS: the 3D models scattered beside this track
 export const TRACKS = {
   kitchen: {
-    name: 'Kitchen Counter Circuit',
+    name: 'Kitchen Counter',
     points: [
       [0, 0], [100, -16], [180, 32], [195, 130], [130, 195], [145, 275],
       [65, 325], [-32, 292], [-50, 195], [-130, 162], [-162, 65], [-97, 0],
     ],
     width: 24,
-    sampleCount: 400,
     pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
     jumps: [0.275, 0.935],
     bags: [0.1, 0.45, 0.76],
-    colors: { road: '#6b5b95', groundA: '#bfe3d0', groundB: '#a8d5be', sky: '#ffe9c9', water: '#4fc3f7' },
+    colors: { road: '#6b5b95', groundA: '#bfe3d0', groundB: '#a8d5be', sky: '#ffe9c9', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'] },
+    props: ['mug', 'toaster'],
   },
   living: {
-    name: 'Living Room Loop',
+    name: 'Living Room',
     points: [
       [0, 0], [130, 0], [230, 50], [250, 160], [170, 230], [60, 190],
       [-20, 250], [-120, 300], [-230, 240], [-250, 120], [-170, 30], [-80, 5],
     ],
     width: 24,
-    sampleCount: 460,
     pads: [{ at: 0.1, offset: 7 }, { at: 0.3, offset: -7 }, { at: 0.7, offset: 0 }],
     jumps: [0.49, 0.91],
     bags: [0.2, 0.44, 0.8],
-    colors: { road: '#7a4b3a', groundA: '#e8c9a0', groundB: '#dbb98c', sky: '#d9ecff', water: '#ff8a65' },
+    colors: { road: '#7a4b3a', groundA: '#e8c9a0', groundB: '#dbb98c', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'] },
+    props: ['sofa', 'yarnbasket'],
+  },
+  cafe: {
+    name: 'Cat Cafe',
+    points: ring([210, 165, 215, 170, 220, 165, 210, 170, 215, 165], 1.25, 0.95),
+    width: 24,
+    colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'] },
+    props: ['coffeecup', 'cupcake'],
+  },
+  vet: {
+    name: 'The Vet',
+    points: ring([240, 235, 150, 235, 240, 150, 235, 240, 150], 1.1, 1),
+    width: 24,
+    colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'] },
+    props: ['carrier', 'pillbottle'],
+  },
+  bath: {
+    name: 'Bathtub Bend',
+    points: ring([270, 200, 150, 200, 270, 200, 150, 200], 1, 1.05),
+    width: 24,
+    colors: { road: '#5c8fbf', groundA: '#e1f5fe', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'] },
+    props: ['rubberduck', 'soap'],
+  },
+  bedroom: {
+    name: 'Bedroom',
+    points: ring([190, 245, 190, 150, 190, 245, 190, 150, 210, 165], 1.15, 1),
+    width: 24,
+    colors: { road: '#7e57c2', groundA: '#ede7f6', groundB: '#d1c4e9', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'] },
+    props: ['pillow', 'slipper'],
+  },
+  backyard: {
+    name: 'Backyard',
+    points: ring([260, 215, 240, 170, 250, 200, 165, 230, 190, 250, 175, 220], 1.2, 1),
+    width: 24,
+    colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'] },
+    props: ['flowerpot', 'wateringcan'],
+  },
+  laundry: {
+    name: 'Laundry Room',
+    points: ring([175, 175, 175, 175, 175, 175, 175, 175], 1.5, 0.85),
+    width: 24,
+    colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'] },
+    props: ['sock', 'detergent'],
+  },
+  attic: {
+    name: 'Attic',
+    points: ring([170, 240, 170, 240, 170, 240], 1.15, 1),
+    width: 24,
+    colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'] },
+    props: ['oldtrunk', 'lamp'],
+  },
+  petstore: {
+    name: 'Pet Store',
+    points: ring([240, 190, 240, 190, 215, 215, 190, 240, 190, 240, 215, 215], 1.15, 1),
+    width: 24,
+    colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'] },
+    props: ['fishbowl', 'kibblebag'],
+  },
+  alley: {
+    name: 'Alley Cat Alley',
+    points: ring([190, 170, 190, 170, 190, 170, 190, 170, 190, 170], 1.55, 0.85),
+    width: 24,
+    colors: { road: '#455a64', groundA: '#78909c', groundB: '#607d8b', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'] },
+    props: ['trashcan', 'fishbone'],
+  },
+  salon: {
+    name: 'Grooming Salon',
+    points: ring([220, 160, 235, 180, 150, 230, 165, 240, 185, 155, 225], 1.1, 1.05),
+    width: 24,
+    colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'] },
+    props: ['hairbrush', 'shampoo'],
   },
 };
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
