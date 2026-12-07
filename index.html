@@ -4,48 +4,110 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Nardy Racing</title>
-<meta name="claude:search" content="Nardy Racing is a 3D cartoon kart racing game for the phone browser. You steer an orange cat in a cardboard box kart around a kitchen counter track, drifting for boosts and hitting boost pads. Bright toon-shaded look with touch controls in landscape; also playable with a keyboard.">
+<meta name="claude:search" content="Nardy Racing is a 3D cartoon kart racing game for the phone browser. You pick a cat and a household-object kart, then race seven other cats around a kitchen counter or living room track, drifting for boosts, jumping ramps and using items like yarn balls and catnip. Bright toon-shaded look with touch controls in landscape; also playable with a keyboard.">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffe9c9; font-family: system-ui, sans-serif;
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffe9c9; font-family: system-ui, sans-serif; color: #3a2a1a;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   canvas { display: block; }
+  [hidden] { display: none !important; }
+  button { border: 3px solid #3a2a1a; font: inherit; font-weight: 800; color: #3a2a1a; touch-action: manipulation; font-size: 15px; background: #fff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #1e88e5; outline-offset: 2px; }
+
+  /* In-race overlays; only shown while body has class "racing" */
+  .race { display: none; }
+  body.racing .race { display: block; }
   #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
     color: #fff; font-weight: 800; font-size: 20px; text-shadow: 0 2px 0 #3a2a1a, 0 0 4px #3a2a1a; pointer-events: none; }
+  #map { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: 96px; height: 96px; pointer-events: none; }
   #steer { position: fixed; left: 0; top: 0; width: 50%; height: 100%; }
   #lines { position: fixed; inset: -50%; pointer-events: none; opacity: 0;
     background: repeating-conic-gradient(transparent 0 3.2deg, #fff 3.2deg 3.7deg, transparent 3.7deg 9deg, #fff 9deg 9.3deg, transparent 9.3deg 13deg);
     -webkit-mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); }
   .hint { position: fixed; bottom: 24px; font-size: 44px; color: #fff; opacity: .45; pointer-events: none; text-shadow: 0 2px 0 #3a2a1a; }
-  button { border: 4px solid #3a2a1a; font-weight: 800; color: #3a2a1a; touch-action: none; font-size: 16px; }
-  #brake, #drift, #item { position: fixed; border-radius: 50%; opacity: .8; }
+  #brake, #drift, #item { position: fixed; border-width: 4px; border-radius: 50%; opacity: .8; touch-action: none; }
   button.held { transform: scale(.92); opacity: 1; }
   #drift { right: max(24px, env(safe-area-inset-right)); bottom: 24px; width: 110px; height: 110px; background: #ffb347; }
-  #brake { right: calc(max(24px, env(safe-area-inset-right)) + 126px); bottom: 24px; width: 72px; height: 72px; background: #fff; }
+  #brake { right: calc(max(24px, env(safe-area-inset-right)) + 126px); bottom: 24px; width: 72px; height: 72px; }
   #item { right: max(24px, env(safe-area-inset-right)); bottom: 150px; width: 84px; height: 84px; background: #fff4e0; font-size: 38px; padding: 0; }
+  #big { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none;
+    color: #fff; font-weight: 900; font-size: 120px; text-shadow: 0 6px 0 #3a2a1a, 0 0 8px #3a2a1a; }
+  body.racing #big { display: flex; }
+  @media (pointer: fine) { .hint, #brake, #drift, #item { display: none !important; } }
+
+  /* Menu, lobby and results panels */
+  .panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; box-sizing: border-box;
+    width: min(96vw, 780px); max-height: 96vh; overflow-y: auto; touch-action: pan-y;
+    background: #fff4e0; border: 4px solid #3a2a1a; border-radius: 18px; padding: 10px 16px; text-align: center; }
+  .panel h1 { margin: 0; font-size: 24px; color: #f08a24; text-shadow: 0 2px 0 #3a2a1a; }
+  .panel h2 { margin: 0 0 6px; font-size: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; align-items: center; }
+  .row > span.label { font-weight: 800; font-size: 13px; }
+  .choice { border-radius: 12px; padding: 4px 8px; font-size: 12px; line-height: 1.2; border-width: 2px; }
+  .choice[aria-pressed="true"] { background: #ffb347; box-shadow: 0 0 0 3px #3a2a1a; }
+  .choice small { display: block; font-weight: 600; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #3a2a1a; vertical-align: -3px; margin-right: 4px; }
+  .go { border-radius: 999px; padding: 9px 18px; background: #ffb347; }
+  input { font: inherit; font-weight: 700; border: 3px solid #3a2a1a; border-radius: 10px; padding: 6px 8px; user-select: text; -webkit-user-select: text; }
+  #name { width: 130px; }
+  #code { width: 76px; text-transform: uppercase; text-align: center; }
+  #notice { margin: 0; font-weight: 700; color: #b23c17; font-size: 14px; }
+  #roomcode { font-size: 34px; letter-spacing: 6px; color: #f08a24; text-shadow: 0 2px 0 #3a2a1a; }
+  #players, #standings { white-space: pre; text-align: left; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; display: inline-block; }
+  #mute { position: fixed; bottom: 6px; left: max(6px, env(safe-area-inset-left)); z-index: 6; border-radius: 50%; width: 36px; height: 36px; padding: 0; font-size: 16px; opacity: .8; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
     background: #ff9d3c; color: #fff; font-size: 24px; font-weight: 800; text-align: center; z-index: 9; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
-  #big { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
-    color: #fff; font-weight: 900; font-size: 120px; text-shadow: 0 6px 0 #3a2a1a, 0 0 8px #3a2a1a; }
-  #results { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; min-width: 240px;
-    background: #fff4e0; border: 4px solid #3a2a1a; border-radius: 18px; padding: 14px 22px; text-align: center; color: #3a2a1a; }
-  #results h2 { margin: 0 0 6px; }
-  #standings { white-space: pre; text-align: left; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; }
-  #again { margin-top: 10px; padding: 10px 22px; border-radius: 999px; background: #ffb347; }
-  @media (pointer: fine) { .hint, #brake, #drift, #item { display: none; } }
 </style>
 </head>
 <body>
-<div id="lines"></div>
-<div id="hud"></div>
-<div id="steer" aria-label="Steering pad: left part steers left, right part steers right"></div>
-<div class="hint" style="left: 10%">◀</div>
-<div class="hint" style="left: 35%">▶</div>
-<button id="item" aria-label="Item (none held)"></button>
-<button id="brake">BRAKE</button>
-<button id="drift">DRIFT</button>
+<div id="lines" class="race"></div>
+<div id="hud" class="race"></div>
+<canvas id="map" class="race" width="192" height="192" aria-hidden="true"></canvas>
+<div id="steer" class="race" aria-label="Steering pad: left part steers left, right part steers right"></div>
+<div class="hint race" style="left: 10%">◀</div>
+<div class="hint race" style="left: 35%">▶</div>
+<button id="item" class="race" aria-label="Item (none held)"></button>
+<button id="brake" class="race">BRAKE</button>
+<button id="drift" class="race">DRIFT</button>
 <div id="big"></div>
-<div id="results" hidden><h2>Finish!</h2><div id="standings"></div><button id="again">Race again</button></div>
+<button id="mute" aria-label="Mute sound" aria-pressed="false">🔊</button>
+
+<div id="menu" class="panel">
+  <div class="row"><h1>Nardy Racing</h1><label for="name">Name</label><input id="name" maxlength="12" autocomplete="off" value="Nardy"></div>
+  <div class="row">
+    <button id="solo" class="go">Solo race</button>
+    <button id="create" class="go">Create room</button>
+    <input id="code" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" autocapitalize="characters">
+    <button id="join" class="go">Join room</button>
+  </div>
+  <p id="notice" role="status"></p>
+  <div class="row" id="cats" role="group" aria-label="Choose your cat"><span class="label">Cat</span></div>
+  <div class="row" id="karts" role="group" aria-label="Choose your kart: speed / acceleration / handling"><span class="label">Kart</span></div>
+  <div class="row" id="tracks" role="group" aria-label="Choose the track"><span class="label">Track</span></div>
+  <p style="margin: 2px 0 0; font-size: 12px">Kart numbers are Speed / Acceleration / Handling.</p>
+</div>
+
+<div id="lobby" class="panel" hidden>
+  <h2>Room <span id="roomcode"></span></h2>
+  <p style="margin: 0 0 6px">Friends join with this code.</p>
+  <div id="players"></div>
+  <div class="row">
+    <button id="start" class="go">Start race</button>
+    <button id="leave" class="go" style="background: #fff">Leave</button>
+  </div>
+  <p id="wait" role="status" style="margin: 4px 0 0; font-weight: 700"></p>
+</div>
+
+<div id="results" class="panel" hidden style="width: auto; min-width: 250px">
+  <h2>Finish!</h2>
+  <div id="standings"></div>
+  <div class="row">
+    <button id="again" class="go">Race again</button>
+    <button id="tomenu" class="go" style="background: #fff">Menu</button>
+  </div>
+  <p id="resultswait" role="status" style="margin: 4px 0 0; font-weight: 700"></p>
+</div>
+
 <div id="rotate">Turn your phone sideways to race</div>
 <script type="module" src="/src/main.js"></script>
 </body>

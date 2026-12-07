@@ -118,8 +118,8 @@ spline, so a new track is mostly a list of points and some props.
   less code than full server-side physics. The cost is that a cheater could
   fake their position. Fine for friend rooms; revisit if public matchmaking
   is ever added.
-- **Drop-outs:** a disconnected player becomes a bot; they can rejoin with the
-  same link.
+- **Drop-outs:** a disconnected player's kart is taken over by a bot. Rejoining
+  mid-race is not built; they join the room's next race.
 
 ## 8. Look and sound
 
@@ -139,9 +139,9 @@ spline, so a new track is mostly a list of points and some props.
 | Rendering | Three.js | Standard for 3D on the web, runs on every phone. |
 | Build | Vite, plain JavaScript | Fast reload, no extra tooling. |
 | Kart physics | Hand-written arcade model | A physics engine is overkill for karts glued to a spline. |
-| Server | Decided at milestone 3: Node.js + `ws`, or Cloudflare Workers + Durable Objects | Both handle WebSocket rooms. Cloudflare is already available and can also host the page. |
+| Server | Node.js + `ws` WebSockets (`server.js`) | One small process serves the page and runs the rooms. The race rules have no Node-specific code, so a later move to Cloudflare Workers + Durable Objects stays open. |
 | 3D models | Generated as GLB (Tripo), cleaned up by hand | Fast path to six karts and a cat. Primitive-shape placeholders until then. |
-| Hosting | Cloudflare Pages for the game page; room server per the row above | The page is static files; only the rooms need a live server. |
+| Hosting | Any Node host with WebSockets, or a Cloudflare Tunnel to a machine running the server | See README, "Multiplayer hosting". |
 
 **Performance budget (mid-range phone, 60 fps target, 30 fps floor):**
 under 100 draw calls, under 150k triangles on screen, one directional light,
@@ -179,12 +179,16 @@ touching game code.
 |---|---|---|
 | 1 | Drive | One box kart drives, drifts and boosts around the Kitchen track on a phone at 60 fps. |
 | 2 | Race | Laps, checkpoints, position, countdown, finish screen, 7 bot cats. |
-| 3 | Multiplayer (not built yet; milestone 4 was done first) | Two phones in one room see each other and finish a race together. |
+| 3 | Multiplayer (built after milestone 4) | Two phones in one room see each other and finish a race together. |
 | 4 | Items | Treat Bags and all 8 items, synced across players. |
 | 5 | Cats and karts | Real models for 6 karts and the cat, selection screen. |
 | 6 | Juice | Sound, particles, animations, minimap, second track. |
 
 Every milestone is playable on its own, so we can stop and adjust after each.
+
+**Status:** milestones 1 to 4 and 6 are built, plus the selection screen from
+milestone 5. Still open: real 3D models (milestone 5), and from milestone 6
+music and particles. See README, "What is left".
 
 ## 12. Not in v1
 
@@ -198,5 +202,5 @@ mode, track editor, replays, native app wrappers. Tracks 3 and 4 come after v1.
 | Accelerate | Automatic. |
 | Matchmaking | Friend rooms only for now. |
 | Art style | Cartoony anime (section 8). |
-| Hosting | Cloudflare, or a Node host; chosen at milestone 3. |
+| Hosting | A Node host, or a Cloudflare Tunnel to one (see README). |
 | Mascot | Nardy, the real cat (section 4). |

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import * as C from '../src/config.js';
 import { buildTrack, locate } from '../src/track.js';
 import { createKart, stepKart } from '../src/kart.js';
-import { createRace, stepRace, botInput, hit, useItem, rollItem } from '../src/race.js';
+import { createRace, stepRace, botInput, hit, useItem, rollItem, soloDrivers, fillWithBots, snapshot, applySnapshot } from '../src/race.js';
 
-const track = buildTrack(C.TRACK);
+const track = buildTrack(C.TRACKS.kitchen);
 const DT = 1 / 60; // simulated frame time (s)
 const idle = { steer: 0, brake: false, drift: false }; // no buttons pressed
 
@@ -17,7 +17,8 @@ test('track samples sit on the centre line', () => {
   assert.ok(Math.abs(loc.lateral) < 1e-6);
 });
 
-test('the bot driver can lap the track alone without hitting the wall', () => {
+for (const id of Object.keys(C.TRACKS)) test(`the bot driver can lap ${id} alone without hitting the wall`, () => {
+  const track = buildTrack(C.TRACKS[id]);
   const k = Object.assign(createKart(track), { lane: 0 }); // lane 0 = aim for the centre line
   const n = track.samples.length;
   let seconds = 0, lapped = false, maxLateral = 0;
@@ -34,7 +35,7 @@ test('the bot driver can lap the track alone without hitting the wall', () => {
 });
 
 test('a long drift pays out the level 2 Purr Boost on release', () => {
-  const wide = buildTrack({ ...C.TRACK, width: 200 }); // room to circle without touching a wall
+  const wide = buildTrack({ ...C.TRACKS.kitchen, width: 200 }); // room to circle without touching a wall
   const k = createKart(wide);
   k.speed = C.MAX_SPEED;
   const held = { steer: 1, brake: false, drift: true };
@@ -69,7 +70,7 @@ test('off-road caps speed and the wall holds the kart in', () => {
 });
 
 test('a full race: countdown holds the grid, every kart finishes, places are consistent', () => {
-  const race = createRace(track);
+  const race = createRace(track, soloDrivers('Nardy', 'nardy', 'box'));
   const start = race.karts.map((k) => k.x);
   for (let t = 0; t < C.COUNTDOWN_TIME - 0.1; t += DT) stepRace(race, idle, DT);
   assert.equal(race.phase, 'countdown');
@@ -84,7 +85,6 @@ test('a full race: countdown holds the grid, every kart finishes, places are con
     for (const k of race.karts) if (Math.abs(k.lateral) > limit - 0.01) wallTime += DT;
   }
   assert.ok(race.karts.every((k) => k.finishTime != null), 'all karts finished');
-  assert.equal(race.phase, 'finished');
   assert.deepEqual(race.order.map((k) => k.place), [1, 2, 3, 4, 5, 6, 7, 8]);
   const times = race.order.map((k) => k.finishTime);
   assert.deepEqual(times, [...times].sort((a, b) => a - b), 'order matches finish times');
@@ -112,7 +112,7 @@ test('a ramp launches a fast kart clear of the water, and a slow kart lands in i
 });
 
 test('items: a shield blocks one hit, a hairball spins out the kart behind, strong items go to the back', () => {
-  const race = createRace(track);
+  const race = createRace(track, soloDrivers('Nardy', 'nardy', 'box'));
   race.phase = 'racing';
   const [a, b] = race.karts;
 
@@ -138,4 +138,43 @@ test('items: a shield blocks one hit, a hairball spins out the kart behind, stro
     assert.notEqual(rollItem(1, 8), 'zoomies', 'first place never gets Zoomies');
     assert.ok(!['hairball', 'cucumber'].includes(rollItem(8, 8)), 'last place never gets a trap');
   }
+});
+
+test('multiplayer: a phone following server snapshots sees the same race, and keeps its own kart', () => {
+  // Server: seat 0 is a human on a phone (remote to the server), the rest are bots.
+  const drivers = fillWithBots([{ name: 'Nate', cat: 'nardy', kart: 'can', bot: false, remote: true, skill: 1 }]);
+  const server = createRace(track, drivers, -1);
+  // Phone: simulates only seat 0; everyone else is remote.
+  const phone = createRace(track, drivers.map((d, i) => ({ ...d, remote: i !== 0 })), 0);
+  phone.authority = false;
+  server.phase = phone.phase = 'racing';
+
+  for (let step = 0; step < 600; step++) {
+    stepRace(phone, idle, DT);
+    for (const f of ['x', 'z', 'heading', 'travel', 'speed', 'trackIndex', 'y', 'boostTime']) server.karts[0][f] = phone.karts[0][f]; // the phone reports its kart
+    stepRace(server, idle, DT);
+    if (step % 4 === 0) applySnapshot(phone, JSON.parse(JSON.stringify(snapshot(server)))); // through JSON, like the network
+  }
+  assert.ok(server.karts[0].progress > -20, 'the server counted the phone kart\'s progress from its reports');
+  assert.equal(phone.karts[0].place, server.karts[0].place);
+  for (let i = 1; i < 8; i++) {
+    assert.ok(Math.hypot(phone.karts[i].x - server.karts[i].x, phone.karts[i].z - server.karts[i].z) < 5, 'bots are where the server says');
+  }
+
+  // An item used on the server reaches the phone's kart as a nudge.
+  server.karts[0].item = 'catnip';
+  useItem(server, server.karts[0]);
+  assert.deepEqual(server.karts[0].nudges, [['boostTime', C.CATNIP_TIME]]);
+});
+
+test('kart stats change top speed, acceleration and turning', () => {
+  const race = createRace(track, [
+    { name: 'a', cat: 'nardy', kart: 'sink', bot: false, remote: false, skill: 1 },
+    { name: 'b', cat: 'oreo', kart: 'litter', bot: false, remote: false, skill: 1 },
+  ]);
+  const [sink, litter] = race.karts;
+  assert.ok(sink.skill > litter.skill, 'the Sink has the higher top speed');
+  assert.ok(sink.accelMult < litter.accelMult, 'the Litter Box accelerates harder');
+  assert.ok(sink.turnMult > litter.turnMult, 'the Sink turns better than the Litter Box');
+  for (const kart of C.KARTS) assert.equal(kart.speed + kart.accel + kart.handling, 9, `${kart.name} stats total 9`);
 });

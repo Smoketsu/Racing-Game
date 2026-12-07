@@ -15,13 +15,15 @@ import { locate } from './track.js';
 //   lateral    - signed distance from the track centre line (m, + is left)
 //   offroad    - true while outside the road width
 //   y, vy      - height above the ground (m) and upward speed (m/s); both 0 when driving
-//   speedMult  - this kart's top-speed multiplier (driver skill and catch-up); 1 = normal
+//   speedMult  - this kart's top-speed multiplier (kart stats, driver skill, catch-up, item effects); 1 = normal
+//   accelMult  - acceleration multiplier from the kart's Accel stat; 1 = normal
+//   turnMult   - turn-rate multiplier from the kart's Handling stat; 1 = normal
 // index and lateral place it on the track: which sample, and metres left of the centre line.
 export function createKart(track, index = 0, lateral = 0) {
   const s = track.samples[index];
   return {
     x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1,
   };
 }
 
@@ -59,7 +61,7 @@ export function stepKart(k, input, track, dt) {
   // Harder to turn the faster you go. Drifting is exempt: it is the way to corner at speed.
   const speedFade = k.driftDir ? 1
     : 1 - (1 - C.TURN_AT_TOP_SPEED) * Math.max(0, (Math.abs(k.speed) - C.TURN_FADE_FROM) / (C.MAX_SPEED - C.TURN_FADE_FROM));
-  k.heading -= turn * C.TURN_RATE * steerScale * speedFade * dt;
+  k.heading -= turn * C.TURN_RATE * k.turnMult * steerScale * speedFade * dt;
 
   // Slide: the direction of travel chases the heading; slowly while drifting.
   const slip = Math.atan2(Math.sin(k.heading - k.travel), Math.cos(k.heading - k.travel)); // angle between pointing and moving, wrapped to -pi..pi
@@ -71,7 +73,7 @@ export function stepKart(k, input, track, dt) {
   if (input.brake) k.speed = Math.max(k.speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED);
   else if (k.speed < maxSpeed) {
     // Quick off the line, then a long climb: acceleration shrinks as speed nears the top.
-    const accel = boosting ? C.BOOST_ACCEL : C.ACCEL * Math.max(C.ACCEL_MIN_SHARE, 1 - k.speed / maxSpeed);
+    const accel = boosting ? C.BOOST_ACCEL : C.ACCEL * k.accelMult * Math.max(C.ACCEL_MIN_SHARE, 1 - k.speed / maxSpeed);
     k.speed = Math.min(k.speed + accel * dt, maxSpeed);
   }
   else k.speed = Math.max(k.speed - C.DRAG_DECEL * dt, maxSpeed);

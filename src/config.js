@@ -30,20 +30,44 @@ export const PURR_BOOST_TIME = [0.7, 1.4]; // boost duration granted by level 1 
 export const BOOST_SPEED_MULT = 1.35; // top-speed multiplier during any boost
 export const PAD_BOOST_TIME = 1.0; // boost duration from driving over a Treat Strip (s)
 
-// ---- Track (src/track.js) ----
-export const TRACK = {
-  // Centre line of Kitchen Counter Circuit as [x, z] corner points; a smooth closed curve is drawn through them.
-  points: [
-    [0, 0], [100, -16], [180, 32], [195, 130], [130, 195], [145, 275],
-    [65, 325], [-32, 292], [-50, 195], [-130, 162], [-162, 65], [-97, 0],
-  ],
-  width: 24, // road width (m)
-  sampleCount: 400, // number of evenly spaced points the curve is cut into for physics and meshes
-  // Treat Strips. at = where it starts, as a fraction of one lap (0-1);
-  // offset = how far its middle sits from the centre line (m, + is left).
-  pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
-  jumps: [0.275, 0.935], // where each jump ramp starts, as a fraction of one lap; a strip of sink water follows each
-  bags: [0.1, 0.45, 0.76], // where each row of Treat Bags sits, as a fraction of one lap
+// ---- Tracks (src/track.js) ----
+// Each track:
+//   name        - shown in the menu
+//   points      - centre line as [x, z] corner points; a smooth closed curve is drawn through them
+//   width       - road width (m)
+//   sampleCount - number of evenly spaced points the curve is cut into for physics and meshes
+//   pads        - Treat Strips. at = where it starts, as a fraction of one lap (0-1);
+//                 offset = how far its middle sits from the centre line (m, + is left)
+//   jumps       - where each jump ramp starts, as a fraction of one lap; a strip of water follows each
+//   bags        - where each row of Treat Bags sits, as a fraction of one lap
+//   colors      - road, the two ground checker colours, sky/fog, and the water after jumps
+export const TRACKS = {
+  kitchen: {
+    name: 'Kitchen Counter Circuit',
+    points: [
+      [0, 0], [100, -16], [180, 32], [195, 130], [130, 195], [145, 275],
+      [65, 325], [-32, 292], [-50, 195], [-130, 162], [-162, 65], [-97, 0],
+    ],
+    width: 24,
+    sampleCount: 400,
+    pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
+    jumps: [0.275, 0.935],
+    bags: [0.1, 0.45, 0.76],
+    colors: { road: '#6b5b95', groundA: '#bfe3d0', groundB: '#a8d5be', sky: '#ffe9c9', water: '#4fc3f7' },
+  },
+  living: {
+    name: 'Living Room Loop',
+    points: [
+      [0, 0], [130, 0], [230, 50], [250, 160], [170, 230], [60, 190],
+      [-20, 250], [-120, 300], [-230, 240], [-250, 120], [-170, 30], [-80, 5],
+    ],
+    width: 24,
+    sampleCount: 460,
+    pads: [{ at: 0.1, offset: 7 }, { at: 0.3, offset: -7 }, { at: 0.7, offset: 0 }],
+    jumps: [0.49, 0.91],
+    bags: [0.2, 0.44, 0.8],
+    colors: { road: '#7a4b3a', groundA: '#e8c9a0', groundB: '#dbb98c', sky: '#d9ecff', water: '#ff8a65' },
+  },
 };
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
@@ -61,18 +85,33 @@ export const KART_RADIUS = 1.5; // karts closer than twice this bump each other 
 export const GRID_FIRST_ROW = 4; // how far behind the start line the front grid row sits, in track samples
 export const GRID_ROW_GAP = 3; // gap between grid rows, in track samples
 export const GRID_SIDE_OFFSET = 4; // how far left or right of the centre line each grid slot sits (m)
-// Drivers in grid order from the back: the first is the player. skill is the share of
-// full top speed a bot drives at (0-1). fur and box are the cat and kart colours.
-export const DRIVERS = [
-  { name: 'Nardy', skill: 1, fur: '#f08a24', box: '#c9995c' },
-  { name: 'Oreo', skill: 0.8, fur: '#2b2b2b', box: '#92a8d1' },
-  { name: 'Patches', skill: 0.82, fur: '#d9a066', box: '#f7cac9' },
-  { name: 'Smokey', skill: 0.84, fur: '#8d99a6', box: '#88b04b' },
-  { name: 'Miso', skill: 0.86, fur: '#e8d8c3', box: '#6b9ac4' },
-  { name: 'Biscuit', skill: 0.88, fur: '#9c6b3f', box: '#ffd23f' },
-  { name: 'Mochi', skill: 0.91, fur: '#fafafa', box: '#ff6f61' },
-  { name: 'Void', skill: 0.94, fur: '#111111', box: '#b39ddb' },
+// Cats are cosmetic. id is used in saved choices and network messages; fur is the coat colour.
+export const CATS = [
+  { id: 'nardy', name: 'Nardy', fur: '#f08a24' },
+  { id: 'oreo', name: 'Oreo', fur: '#2b2b2b' },
+  { id: 'patches', name: 'Patches', fur: '#d9a066' },
+  { id: 'smokey', name: 'Smokey', fur: '#8d99a6' },
+  { id: 'miso', name: 'Miso', fur: '#e8d8c3' },
+  { id: 'biscuit', name: 'Biscuit', fur: '#9c6b3f' },
+  { id: 'mochi', name: 'Mochi', fur: '#fafafa' },
+  { id: 'void', name: 'Void', fur: '#111111' },
 ];
+// Karts carry the stats. speed, accel and handling are 1-5 and total 9 for every kart.
+// color and size ([width, height, length] in metres) shape the placeholder body;
+// model is the 3D model file used instead when it has loaded.
+export const KARTS = [
+  { id: 'box', name: 'Cardboard Box', speed: 3, accel: 3, handling: 3, color: '#c9995c', size: [2, 1, 2.6] },
+  { id: 'can', name: 'Sardine Can', speed: 4, accel: 2, handling: 3, color: '#b8c4cc', size: [2.2, 0.7, 3] },
+  { id: 'sink', name: 'Bathroom Sink', speed: 5, accel: 1, handling: 3, color: '#f4f7f9', size: [2.3, 1.3, 2.4] },
+  { id: 'scratcher', name: 'Scratcher Ramp', speed: 2, accel: 4, handling: 3, color: '#b98b5a', size: [1.8, 0.8, 3] },
+  { id: 'basket', name: 'Laundry Basket', speed: 2, accel: 3, handling: 4, color: '#6fb1e0', size: [2.2, 1.1, 2.2] },
+  { id: 'litter', name: 'Litter Box', speed: 3, accel: 4, handling: 2, color: '#9aa3ab', size: [2.4, 0.8, 2.6] },
+];
+export const SPEED_PER_STAT = 0.04; // top speed gained or lost per Speed point above or below 3, as a share of MAX_SPEED
+export const ACCEL_PER_STAT = 0.15; // acceleration gained or lost per Accel point above or below 3, as a share of ACCEL
+export const HANDLING_PER_STAT = 0.1; // turn rate gained or lost per Handling point above or below 3, as a share of TURN_RATE
+export const BOT_SKILLS = [0.8, 0.82, 0.84, 0.86, 0.88, 0.91, 0.94]; // share of full top speed each of the seven bots drives at (0-1)
+export const MAX_PLAYERS = 8; // karts per race, humans plus bots
 export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
 export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
 export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
@@ -111,6 +150,14 @@ export const TRAP_LIFE = 30; // Hairballs and Cucumbers disappear after this lon
 export const HAZARD_RADIUS = 2.2; // a kart this close to a Yarn Ball, Hairball or Cucumber is hit (m)
 export const DROP_DISTANCE = 4; // how far in front of or behind the kart an item appears (m)
 export const STARTLE_JUMP = 6; // upward speed of the fright jump a Cucumber causes (m/s)
+
+// ---- Multiplayer (server.js, src/net.js) ----
+export const NET_SEND_RATE = 20; // how many times a second each phone sends its kart's state
+export const NET_SNAPSHOT_RATE = 15; // how many times a second the server sends the whole race to every phone
+export const NET_SMOOTHING = 14; // how quickly other karts glide to their latest known position (higher = snappier)
+export const NAME_MAX = 12; // longest player name, in characters
+export const ROOM_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // letters used in 4-letter room codes; no I or O, which look like 1 and 0
+export const FINISH_GRACE = 20; // seconds the server keeps a race running after the last human finishes, so bots can finish
 
 // ---- Camera and visuals (src/main.js) ----
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)

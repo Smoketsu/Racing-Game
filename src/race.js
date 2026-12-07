@@ -1,16 +1,43 @@
-// Race rules: starting grid, countdown, laps, positions, bot drivers, bumping, items.
-// Plain data and maths only, so it runs in tests and later on the server.
+// Race rules: starting grid, countdown, laps, positions, bot drivers, bumping, items,
+// and the snapshots that keep phones in step in multiplayer.
+// Plain data and maths only, so the same file runs in the browser, in tests and on the server.
 import * as C from './config.js';
 import { createKart, stepKart } from './kart.js';
 import { locate } from './track.js';
 
-// Creates a race. Returns:
+// Builds the driver list for a solo race: the player plus seven bots with random cats and karts.
+//   cat, kart - ids of the player's choices (see C.CATS and C.KARTS)
+export function soloDrivers(name, cat, kart) {
+  return fillWithBots([{ name, cat, kart, bot: false, remote: false, skill: 1 }]);
+}
+
+// Tops a driver list up to C.MAX_PLAYERS with bots. Bots take the cats nobody chose, in random order.
+export function fillWithBots(drivers) {
+  const free = C.CATS.filter((c) => !drivers.some((d) => d.cat === c.id)).sort(() => Math.random() - 0.5); // unused cats, shuffled
+  const skills = [...C.BOT_SKILLS].sort(() => Math.random() - 0.5); // bot skill levels, shuffled
+  const all = [...drivers];
+  while (all.length < C.MAX_PLAYERS) {
+    const cat = free[all.length % free.length] ?? C.CATS[all.length % C.CATS.length];
+    const kart = C.KARTS[Math.floor(Math.random() * C.KARTS.length)];
+    all.push({ name: cat.name, cat: cat.id, kart: kart.id, bot: true, remote: false, skill: skills[all.length % skills.length] });
+  }
+  return all;
+}
+
+// Creates a race.
+//   drivers - one per kart: { name, cat, kart, bot, remote, skill }. cat and kart are ids;
+//             bot = the computer drives it; remote = another machine simulates it
+//             (in multiplayer: on a phone, everyone but you; on the server, the humans);
+//             skill = share of full top speed (0-1).
+//   me      - index of the kart this machine's player drives, or -1 on the server.
+// Returns:
 //   track     - the track being raced
-//   karts     - all karts; karts[0] is the player. Each kart (see kart.js) also gets:
-//                 name        - driver name shown in the results
-//                 bot         - true if the computer drives it
+//   me        - as above
+//   authority - true if this machine decides shared things (items, places, finishing).
+//               True in solo play and on the server; a phone in multiplayer sets it false.
+//   karts     - one per driver. Each kart (see kart.js) also gets the driver's fields, and:
 //                 lane        - where a bot likes to drive, metres left of the centre line
-//                 skill       - the driver's share of full top speed (0-1)
+//                 prevIndex   - trackIndex at the last step, to measure progress
 //                 progress    - track samples covered since the start line; negative on the grid
 //                 finishTime  - race time when it finished (s), or null while still racing
 //                 place       - current position, 1 = first
@@ -22,26 +49,34 @@ import { locate } from './track.js';
 //                 laserTime   - seconds left chasing a Laser Pointer
 //                 laserDir    - which way the laser drags the steering: -1 left, +1 right
 //                 zoomiesTime - seconds left of Zoomies
+//                 nudges      - physics changes ([field, value] pairs) waiting to be sent to the
+//                               machine that simulates this kart; only filled for remote karts
 //   bags      - Treat Bags as { x, z, respawn }: position, and seconds until it reappears (0 = there now)
-//   objects   - loose items on the track as { type, x, z, vx, vz, trackIndex, life, owner, age }:
+//   objects   - loose items on the track as { id, type, x, z, vx, vz, trackIndex, life, owner, age }:
 //               type is 'yarn', 'hairball' or 'cucumber'; vx/vz is velocity (m/s); life is seconds
-//               left; owner is the kart that used it; age is seconds since it appeared
+//               left; owner is the index of the kart that used it; age is seconds since it appeared
+//   nextId    - id the next loose item will get
 //   order     - the karts sorted first to last
-//   phase     - 'countdown', then 'racing', then 'finished' once the player finishes
+//   phase     - 'countdown', then 'racing'
 //   countdown - seconds left before the start
 //   time      - seconds since the start
-//   itemWasDown - whether the player's Item button was held last step, to act once per press
-export function createRace(track) {
+//   itemWasDown   - whether the player's Item button was held last step, to act once per press
+//   itemRequested - set true when the player presses Item on a machine without authority;
+//                   the network code sends the request to the server and clears it
+export function createRace(track, drivers, me = 0) {
   const n = track.samples.length;
-  const karts = C.DRIVERS.map((driver, i) => {
-    const row = C.DRIVERS.length - 1 - i; // the player (i = 0) starts on the back row
+  const karts = drivers.map((driver, i) => {
+    const row = drivers.length - 1 - i; // grid slot counted from the front; the first driver starts at the back
     const index = n - C.GRID_FIRST_ROW - Math.floor(row / 2) * C.GRID_ROW_GAP; // grid slot, as a track sample
     const side = row % 2 ? 1 : -1; // alternate left and right of the centre line
-    const lane = ((i * 3) % C.DRIVERS.length / (C.DRIVERS.length - 1) - 0.5) * 2 * C.BOT_LANE_SPREAD;
-    return Object.assign(createKart(track, index, side * C.GRID_SIDE_OFFSET), {
-      name: driver.name, bot: i > 0, lane: i ? lane : 0, skill: i ? driver.skill : 1,
-      progress: index - n, finishTime: null, place: row + 1,
-      item: null, itemTimer: 0, stunTime: 0, slowTime: 0, shieldTime: 0, laserTime: 0, laserDir: 1, zoomiesTime: 0,
+    const stats = C.KARTS.find((kt) => kt.id === driver.kart) ?? C.KARTS[0];
+    return Object.assign(createKart(track, index, side * C.GRID_SIDE_OFFSET), driver, {
+      lane: driver.bot ? ((i * 3) % drivers.length / (drivers.length - 1) - 0.5) * 2 * C.BOT_LANE_SPREAD : 0,
+      skill: driver.skill * (1 + (stats.speed - 3) * C.SPEED_PER_STAT), // the kart's Speed stat folds into the driver's top speed
+      accelMult: 1 + (stats.accel - 3) * C.ACCEL_PER_STAT,
+      turnMult: 1 + (stats.handling - 3) * C.HANDLING_PER_STAT,
+      prevIndex: index, progress: index - n, finishTime: null, place: row + 1,
+      item: null, itemTimer: 0, stunTime: 0, slowTime: 0, shieldTime: 0, laserTime: 0, laserDir: 1, zoomiesTime: 0, nudges: [],
     });
   });
   const bags = track.bags.flatMap((index) => C.BAG_LATERALS.map((lateral) => {
@@ -49,8 +84,8 @@ export function createRace(track) {
     return { x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, respawn: 0 };
   }));
   return {
-    track, karts, bags, objects: [], order: [...karts].sort((a, b) => a.place - b.place),
-    phase: 'countdown', countdown: C.COUNTDOWN_TIME, time: 0, itemWasDown: false,
+    track, me, authority: true, karts, bags, objects: [], nextId: 1, order: [...karts].sort((a, b) => a.place - b.place),
+    phase: 'countdown', countdown: C.COUNTDOWN_TIME, time: 0, itemWasDown: false, itemRequested: false,
   };
 }
 
@@ -68,9 +103,16 @@ export function botInput(k, track) {
 
 // Picks a random item a kart in this place is allowed to get.
 export function rollItem(place, kartCount) {
-  const rank = (place - 1) / (kartCount - 1); // 0 = first place, 1 = last
+  const rank = (place - 1) / Math.max(1, kartCount - 1); // 0 = first place, 1 = last
   const allowed = Object.keys(C.ITEMS).filter((name) => rank >= C.ITEMS[name].from && rank <= C.ITEMS[name].to);
   return allowed[Math.floor(Math.random() * allowed.length)];
+}
+
+// Changes a physics value on a kart. If another machine simulates that kart, the
+// change is also queued in k.nudges so the network code can deliver it there.
+function nudge(k, field, value) {
+  k[field] = value;
+  if (k.remote) k.nudges.push([field, value]);
 }
 
 // Applies an item's effect to a kart, unless Zoomies or a Box Fort protects it.
@@ -80,7 +122,7 @@ export function hit(k, effect) {
   if (k.shieldTime > 0) { k.shieldTime = 0; return; } // the shield absorbs one hit
   if (effect === 'stun') k.stunTime = C.HIT_STUN_TIME;
   if (effect === 'slow' || effect === 'startle') k.slowTime = C.SLOW_TIME;
-  if (effect === 'startle' && k.y === 0) k.vy = C.STARTLE_JUMP;
+  if (effect === 'startle' && k.y === 0) nudge(k, 'vy', C.STARTLE_JUMP);
   if (effect === 'laser') { k.laserTime = C.LASER_TIME; k.laserDir = Math.random() < 0.5 ? -1 : 1; }
 }
 
@@ -93,12 +135,12 @@ export function useItem(race, k) {
   const drop = (type, side, speed, life) => {
     const fx = Math.sin(k.heading), fz = Math.cos(k.heading); // the kart's forward direction
     race.objects.push({
-      type, x: k.x + fx * side * C.DROP_DISTANCE, z: k.z + fz * side * C.DROP_DISTANCE,
-      vx: fx * speed, vz: fz * speed, trackIndex: k.trackIndex, life, owner: k, age: 0,
+      id: race.nextId++, type, x: k.x + fx * side * C.DROP_DISTANCE, z: k.z + fz * side * C.DROP_DISTANCE,
+      vx: fx * speed, vz: fz * speed, trackIndex: k.trackIndex, life, owner: race.karts.indexOf(k), age: 0,
     });
   };
-  if (item === 'catnip') k.boostTime = Math.max(k.boostTime, C.CATNIP_TIME);
-  if (item === 'zoomies') k.zoomiesTime = k.boostTime = C.ZOOMIES_TIME;
+  if (item === 'catnip') nudge(k, 'boostTime', Math.max(k.boostTime, C.CATNIP_TIME));
+  if (item === 'zoomies') { k.zoomiesTime = C.ZOOMIES_TIME; nudge(k, 'boostTime', C.ZOOMIES_TIME); }
   if (item === 'boxfort') k.shieldTime = C.SHIELD_TIME;
   if (item === 'yarn') drop('yarn', 1, C.YARN_SPEED, C.YARN_LIFE);
   if (item === 'hairball') drop('hairball', -1, 0, C.TRAP_LIFE);
@@ -111,9 +153,9 @@ export function useItem(race, k) {
   }
 }
 
-// Advances the whole race by dt seconds. playerInput drives karts[0] until it finishes.
+// Advances the whole race by dt seconds. playerInput drives karts[race.me] until it finishes.
 export function stepRace(race, playerInput, dt) {
-  const { track, karts } = race;
+  const { track, karts, authority } = race;
   const n = track.samples.length;
   if (race.phase === 'countdown') {
     race.countdown -= dt;
@@ -124,36 +166,46 @@ export function stepRace(race, playerInput, dt) {
   const itemPressed = playerInput.item && !race.itemWasDown; // true only on the step the button goes down
   race.itemWasDown = playerInput.item;
 
-  for (const k of karts) {
+  karts.forEach((k, i) => {
     for (const timer of ['stunTime', 'slowTime', 'shieldTime', 'laserTime', 'zoomiesTime']) k[timer] = Math.max(0, k[timer] - dt);
     const driven = k.bot || k.finishTime != null; // is the computer driving this kart?
 
     // Items: bots wait a moment then use theirs; the player uses theirs on a button press.
-    if (driven && k.item && (k.itemTimer -= dt) <= 0) useItem(race, k);
-    if (!driven && itemPressed) useItem(race, k);
+    if (authority && driven && !k.remote && k.item && (k.itemTimer -= dt) <= 0) useItem(race, k);
+    if (i === race.me && !driven && itemPressed && k.item) {
+      if (authority) useItem(race, k);
+      else race.itemRequested = true; // the server owns items; ask it
+    }
 
-    // Top speed: driver skill, plus catch-up for karts further back, minus any item effects.
-    k.speedMult = (k.skill + C.CATCHUP_MAX * (k.place - 1) / (karts.length - 1))
-      * (k.stunTime > 0 ? C.STUN_SPEED_MULT : 1) * (k.slowTime > 0 ? C.SLOW_SPEED_MULT : 1);
-    if (k.zoomiesTime > 0) k.offroad = false; // Zoomies ignores off-road; cleared here because stepKart reads last step's value
+    if (k.remote) {
+      // Another machine simulates this kart; glide it along its last known course until the next update.
+      k.x += Math.sin(k.travel) * k.speed * dt;
+      k.z += Math.cos(k.travel) * k.speed * dt;
+    } else {
+      // Top speed: driver skill and kart, plus catch-up for karts further back, minus any item effects.
+      k.speedMult = (k.skill + C.CATCHUP_MAX * (k.place - 1) / Math.max(1, karts.length - 1))
+        * (k.stunTime > 0 ? C.STUN_SPEED_MULT : 1) * (k.slowTime > 0 ? C.SLOW_SPEED_MULT : 1);
+      if (k.zoomiesTime > 0) k.offroad = false; // Zoomies ignores off-road; cleared here because stepKart reads last step's value
 
-    let control = driven ? botInput(k, track) : playerInput;
-    if (k.stunTime > 0) control = { steer: 0, brake: false, drift: false }; // spun out: no control
-    else if (k.laserTime > 0) control = { ...control, steer: Math.max(-1, Math.min(1, control.steer + k.laserDir * C.LASER_PULL)) };
+      let control = driven ? botInput(k, track) : playerInput;
+      if (k.stunTime > 0) control = { steer: 0, brake: false, drift: false }; // spun out: no control
+      else if (k.laserTime > 0) control = { ...control, steer: Math.max(-1, Math.min(1, control.steer + k.laserDir * C.LASER_PULL)) };
+      stepKart(k, control, track, dt);
+    }
 
-    const before = k.trackIndex;
-    stepKart(k, control, track, dt);
-    let moved = k.trackIndex - before; // samples advanced this step; negative when going backwards
+    if (!authority) return; // progress and finishing are decided by the server
+    let moved = k.trackIndex - k.prevIndex; // samples advanced since last step; negative when going backwards
+    k.prevIndex = k.trackIndex;
     if (moved > n / 2) moved -= n; // crossed the start line backwards
     if (moved < -n / 2) moved += n; // crossed the start line forwards
     k.progress += moved;
     if (k.finishTime == null && k.progress >= C.LAPS * n) k.finishTime = race.time;
-  }
+  });
 
   // Treat Bags: a kart with no item that touches one gets a random item.
   for (const bag of race.bags) {
     bag.respawn = Math.max(0, bag.respawn - dt);
-    if (bag.respawn > 0) continue;
+    if (!authority || bag.respawn > 0) continue;
     const taker = karts.find((k) => !k.item && k.y < 1 && Math.hypot(k.x - bag.x, k.z - bag.z) < C.BAG_RADIUS);
     if (!taker) continue;
     taker.item = rollItem(taker.place, karts.length);
@@ -175,28 +227,69 @@ export function stepRace(race, playerInput, dt) {
       const into = o.vx * s.nx + o.vz * s.nz; // speed toward the wall, along the track's sideways direction
       if (into * loc.lateral > 0) { o.vx -= 2 * into * s.nx; o.vz -= 2 * into * s.nz; } // reflect, only if still heading outward
     }
+    if (!authority) return true; // the server decides hits and removal
     // A yarn ball cannot hit the kart that threw it for its first half second.
-    const victim = karts.find((k) => k.y < 1 && !(k === o.owner && o.age < 0.5) && Math.hypot(k.x - o.x, k.z - o.z) < C.HAZARD_RADIUS);
+    const victim = karts.find((k, i) => k.y < 1 && !(i === o.owner && o.age < 0.5) && Math.hypot(k.x - o.x, k.z - o.z) < C.HAZARD_RADIUS);
     if (victim) hit(victim, o.type === 'cucumber' ? 'startle' : 'stun');
     return !victim && o.life > 0;
   });
 
-  // Bumping: karts that overlap are pushed apart equally. A kart with Zoomies spins out the other.
+  // Bumping: karts that overlap are pushed apart. Each machine only moves the karts it
+  // simulates; the other machine moves its own. A kart with Zoomies spins out the other.
   for (let i = 0; i < karts.length; i++) {
     for (let j = i + 1; j < karts.length; j++) {
       const a = karts[i], b = karts[j];
       const dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz);
       if (dist >= 2 * C.KART_RADIUS || dist === 0) continue;
       const push = (2 * C.KART_RADIUS - dist) / 2 / dist; // each kart's share of the overlap, as a fraction of dist
-      a.x -= dx * push; a.z -= dz * push;
-      b.x += dx * push; b.z += dz * push;
-      if (a.zoomiesTime > 0 && b.stunTime === 0) hit(b, 'stun');
-      if (b.zoomiesTime > 0 && a.stunTime === 0) hit(a, 'stun');
+      if (!a.remote) { a.x -= dx * push; a.z -= dz * push; }
+      if (!b.remote) { b.x += dx * push; b.z += dz * push; }
+      if (authority && a.zoomiesTime > 0 && b.stunTime === 0) hit(b, 'stun');
+      if (authority && b.zoomiesTime > 0 && a.stunTime === 0) hit(a, 'stun');
     }
   }
 
   // Positions: finishers by time, then everyone else by distance covered.
-  race.order = [...karts].sort((a, b) => (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity) || b.progress - a.progress);
-  race.order.forEach((k, i) => { k.place = i + 1; });
-  if (karts[0].finishTime != null) race.phase = 'finished';
+  if (authority) {
+    race.order = [...karts].sort((a, b) => (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity) || b.progress - a.progress);
+    race.order.forEach((k, i) => { k.place = i + 1; });
+  }
+}
+
+// ---- Multiplayer snapshots ----
+// Values the machine simulating a kart owns and reports to the server.
+export const PHYSICS_FIELDS = ['x', 'z', 'heading', 'travel', 'speed', 'steer', 'driftDir', 'driftTime', 'boostTime', 'y', 'trackIndex'];
+// Values only the server decides.
+export const RULE_FIELDS = ['place', 'progress', 'finishTime', 'item', 'stunTime', 'slowTime', 'shieldTime', 'laserTime', 'laserDir', 'zoomiesTime', 'bot'];
+const OBJECT_FIELDS = ['id', 'type', 'x', 'z', 'vx', 'vz', 'trackIndex', 'life', 'owner', 'age'];
+
+// Copies the named fields into a new object, rounding numbers to 3 decimals to keep messages small.
+const pick = (from, fields) => Object.fromEntries(fields.map((f) => [f, typeof from[f] === 'number' ? Math.round(from[f] * 1000) / 1000 : from[f]]));
+
+// Server side: everything a phone needs to draw the race right now.
+// shortcut: full state as JSON about 2 KB per send, fine for 8-player friend rooms; switch to deltas or binary if rooms grow.
+export function snapshot(race) {
+  return {
+    phase: race.phase, countdown: race.countdown, time: race.time,
+    karts: race.karts.map((k) => pick(k, [...PHYSICS_FIELDS, ...RULE_FIELDS])),
+    bags: race.bags.map((b) => Math.round(b.respawn * 100) / 100),
+    objects: race.objects.map((o) => pick(o, OBJECT_FIELDS)),
+  };
+}
+
+// Phone side: brings a local race up to date with a server snapshot. The player's own
+// kart keeps its own physics and takes only the values the server decides.
+export function applySnapshot(race, snap) {
+  race.phase = snap.phase;
+  race.countdown = snap.countdown;
+  race.time = snap.time;
+  snap.karts.forEach((from, i) => {
+    const k = race.karts[i];
+    if (!k) return;
+    for (const f of i === race.me ? RULE_FIELDS : [...PHYSICS_FIELDS, ...RULE_FIELDS]) k[f] = from[f];
+  });
+  snap.bags.forEach((respawn, i) => { if (race.bags[i]) race.bags[i].respawn = respawn; });
+  const known = new Map(race.objects.map((o) => [o.id, o])); // loose items already on this phone, by id
+  race.objects = snap.objects.map((o) => Object.assign(known.get(o.id) ?? {}, o)); // reuse objects so their 3D models persist
+  race.order = [...race.karts].sort((a, b) => a.place - b.place);
 }
