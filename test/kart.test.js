@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../src/config.js';
 import { buildTrack, locate } from '../src/track.js';
 import { createKart, stepKart } from '../src/kart.js';
+import { createRace, stepRace } from '../src/race.js';
 
 const track = buildTrack(C.TRACK);
 const DT = 1 / 60; // simulated frame time (s)
@@ -68,4 +69,28 @@ test('off-road caps speed and the wall holds the kart in', () => {
   assert.ok(k.offroad);
   assert.ok(Math.abs(k.lateral) <= track.width / 2 + C.OFFROAD_MARGIN + 1e-6);
   assert.ok(k.speed <= C.WALL_SPEED_CAP);
+});
+
+test('a full race: countdown holds the grid, every kart finishes, places are consistent', () => {
+  const race = createRace(track);
+  const start = race.karts.map((k) => k.x);
+  for (let t = 0; t < C.COUNTDOWN_TIME - 0.1; t += DT) stepRace(race, idle, DT);
+  assert.equal(race.phase, 'countdown');
+  assert.equal(race.karts[0].place, 8, 'the player starts last');
+  assert.deepEqual(race.karts.map((k) => k.x), start, 'nobody moves during the countdown');
+
+  race.karts[0].bot = true; // let the computer drive the player's kart for this test
+  let wallTime = 0; // total kart-seconds spent against the wall
+  const limit = track.width / 2 + C.OFFROAD_MARGIN;
+  for (let t = 0; t < 400 && race.karts.some((k) => k.finishTime == null); t += DT) {
+    stepRace(race, idle, DT);
+    for (const k of race.karts) if (Math.abs(k.lateral) > limit - 0.01) wallTime += DT;
+  }
+  assert.ok(race.karts.every((k) => k.finishTime != null), 'all karts finished');
+  assert.equal(race.phase, 'finished');
+  assert.deepEqual(race.order.map((k) => k.place), [1, 2, 3, 4, 5, 6, 7, 8]);
+  const times = race.order.map((k) => k.finishTime);
+  assert.deepEqual(times, [...times].sort((a, b) => a - b), 'order matches finish times');
+  assert.ok(wallTime < 5, `bots mostly stay off the wall (${wallTime.toFixed(1)} kart-seconds)`);
+  console.log(race.order.map((k) => `${k.place}. ${k.name} ${k.finishTime.toFixed(1)}s`).join(', ') + ` | wall ${wallTime.toFixed(1)}s`);
 });

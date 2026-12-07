@@ -2,6 +2,7 @@
 // touching game code. Units: metres, seconds, radians unless stated.
 
 // ---- Kart physics (src/kart.js) ----
+// Tuned against this track's size: if the track is scaled up, scale MAX_SPEED by the same factor to keep the feel.
 export const MAX_SPEED = 44; // top speed on the road with no boost (m/s)
 export const ACCEL = 14; // forward acceleration from a standstill; it fades as the kart nears top speed (m/s^2)
 export const ACCEL_MIN_SHARE = 0.2; // acceleration never fades below this share of ACCEL, so top speed is actually reached (0-1)
@@ -45,6 +46,31 @@ export const TRACK = {
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
 export const LOCATE_WINDOW = 12; // how many samples either side of the kart's last position are searched each frame
+
+// ---- Race rules and bots (src/race.js) ----
+export const LAPS = 3; // laps per race
+export const COUNTDOWN_TIME = 3; // seconds of countdown before the start
+export const CATCHUP_MAX = 0.08; // extra top speed for the kart in last place (0.08 = 8%), scaled down to nothing for first place
+export const KART_RADIUS = 1.5; // karts closer than twice this bump each other apart (m)
+export const GRID_FIRST_ROW = 4; // how far behind the start line the front grid row sits, in track samples
+export const GRID_ROW_GAP = 3; // gap between grid rows, in track samples
+export const GRID_SIDE_OFFSET = 4; // how far left or right of the centre line each grid slot sits (m)
+// Drivers in grid order from the back: the first is the player. skill is the share of
+// full top speed a bot drives at (0-1). fur and box are the cat and kart colours.
+export const DRIVERS = [
+  { name: 'Nardy', skill: 1, fur: '#f08a24', box: '#c9995c' },
+  { name: 'Oreo', skill: 0.8, fur: '#2b2b2b', box: '#92a8d1' },
+  { name: 'Patches', skill: 0.82, fur: '#d9a066', box: '#f7cac9' },
+  { name: 'Smokey', skill: 0.84, fur: '#8d99a6', box: '#88b04b' },
+  { name: 'Miso', skill: 0.86, fur: '#e8d8c3', box: '#6b9ac4' },
+  { name: 'Biscuit', skill: 0.88, fur: '#9c6b3f', box: '#ffd23f' },
+  { name: 'Mochi', skill: 0.91, fur: '#fafafa', box: '#ff6f61' },
+  { name: 'Void', skill: 0.94, fur: '#111111', box: '#b39ddb' },
+];
+export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
+export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
+export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
+export const BOT_LANE_SPREAD = 7; // bots' preferred lanes are spread this far either side of the centre line (m)
 
 // ---- Camera and visuals (src/main.js) ----
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)

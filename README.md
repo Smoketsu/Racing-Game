@@ -2,9 +2,9 @@
 
 Multiplayer cat kart racer for the phone browser. Design: [GDD.md](GDD.md).
 
-**Status:** milestone 1 of 6 — one kart (Nardy in his Cardboard Box) drives,
-drifts and boosts around Kitchen Counter Circuit. No laps, bots, multiplayer
-or items yet.
+**Status:** milestone 2 of 6 — a full 3-lap race on Kitchen Counter Circuit:
+Nardy against seven bot cats, with a starting grid, countdown, live position,
+lap counter, finish results and Race again. No multiplayer or items yet.
 
 ## Run
 
@@ -32,6 +32,7 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `src/config.js` | Every tuning number, each with a comment. Change feel here. |
 | `src/track.js` | Turns the track's corner points into samples; finds a kart's place on the track. |
 | `src/kart.js` | Kart physics: steering, speed, drift, boosts, off-road, walls. |
+| `src/race.js` | Race rules: grid, countdown, laps, positions, bot drivers, bumping, catch-up. |
 | `src/input.js` | Touch and keyboard input merged into one object. |
-| `src/main.js` | 3D scene, placeholder Nardy model, camera, game loop. |
-| `test/kart.test.js` | Checks an autopilot can lap the track, drift boosts pay out, walls hold. |
+| `src/main.js` | 3D scene, placeholder cat karts, camera, HUD, game loop. |
+| `test/kart.test.js` | Checks a kart can lap the track, drift boosts pay out, walls hold, and a full 8-kart race finishes in a consistent order. |

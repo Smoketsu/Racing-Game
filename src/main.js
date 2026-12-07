@@ -1,13 +1,14 @@
-// Scene setup, the placeholder Nardy kart, and the game loop.
+// Scene setup, the placeholder cat karts, the HUD and the game loop.
 import * as THREE from 'three';
 import * as C from './config.js';
 import { buildTrack, locate } from './track.js';
-import { createKart, stepKart, chargeLevel } from './kart.js';
+import { chargeLevel } from './kart.js';
+import { createRace, stepRace } from './race.js';
 import { input } from './input.js';
 
 const track = buildTrack(C.TRACK); // physics view of the track
-const kart = createKart(track); // the player's kart state
-window.__kart = kart; // exposed for debugging from the browser console
+let race = createRace(track); // the current race; replaced when the player taps Race again
+window.__race = () => race; // exposed for debugging from the browser console
 
 // ---- Renderer, scene, camera ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -73,6 +74,7 @@ for (const side of [-1, 1]) {
   ribbon([side * wall, 0], [side * wall, 1.2], '#fff4e0'); // wall
   ribbon([side * wall, 1.2], [side * (wall + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
 }
+ribbon([-half, 0.045], [half, 0.045], '#ffffff', 0, 1); // start / finish line
 for (const p of track.pads) {
   ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
 }
@@ -110,65 +112,90 @@ for (let i = 0; i < 60; i++) {
   scene.add(prop);
 }
 
-// ---- Placeholder Nardy in his Cardboard Box (primitives until real models in milestone 5) ----
-const kartMesh = new THREE.Group(); // moves with the kart; +Z is forward
-const body = new THREE.Group(); // the part that swings sideways in a drift
-kartMesh.add(body);
-const part = (mesh, x, y, z, parent = body) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
-part(toon(new THREE.BoxGeometry(2, 1, 2.6), '#c9995c'), 0, 0.9, 0); // cardboard box
-for (const [x, z] of [[-1.1, 0.9], [1.1, 0.9], [-1.1, -0.9], [1.1, -0.9]]) {
-  part(toon(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), '#3a2a1a', 0), x, 0.45, z).rotation.z = Math.PI / 2; // wheel
-}
-part(toon(new THREE.SphereGeometry(0.75, 16, 12), '#f08a24'), 0, 1.6, -0.1).scale.set(1, 1.1, 1); // Nardy's body
-part(toon(new THREE.SphereGeometry(0.45, 12, 10), '#ffffff', 0), 0, 1.55, 0.42); // white bib
-const head = part(toon(new THREE.SphereGeometry(0.6, 16, 12), '#f08a24'), 0, 2.6, 0.1);
-for (const x of [-0.35, 0.35]) {
-  part(toon(new THREE.ConeGeometry(0.22, 0.45, 4), '#f08a24'), x, 0.55, 0, head); // ear
-  part(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), outlineMat), x * 0.65, 0.08, 0.55, head).material =
-    new THREE.MeshBasicMaterial({ color: '#3a2a1a' }); // eye
-}
-part(toon(new THREE.SphereGeometry(0.2, 8, 6), '#ffffff', 0), 0, -0.15, 0.5, head); // white chin
-const sparks = [-1.1, 1.1].map((x) =>
-  part(new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial()), x, 0.3, -1.4)); // drift sparks at the rear wheels
-const flame = part(new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.8, 8), new THREE.MeshBasicMaterial({ color: '#ffd23f' })), 0, 0.9, -2.1);
-flame.rotation.x = -Math.PI / 2; // points backwards; shown while boosting
-const shadow = part(new THREE.Mesh(new THREE.CircleGeometry(1.7, 16),
-  new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25 })), 0, 0.06, 0, kartMesh);
-shadow.rotation.x = -Math.PI / 2; // blob shadow instead of real shadows, for phone performance
-scene.add(kartMesh);
+// ---- Placeholder cats in Cardboard Boxes (primitives until real models in milestone 5) ----
 const SPARK_COLORS = ['#ffffff', '#4fc3f7', '#ff7043']; // drift spark colour for charge level 0, 1, 2
+const eyeMat = new THREE.MeshBasicMaterial({ color: '#3a2a1a' });
+const shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25 });
+
+// Builds one cat-in-a-box for a driver from C.DRIVERS. Returns:
+//   group  - moves and turns with the kart; +Z is forward
+//   body   - everything but the shadow; leans, hops and pitches
+//   sparks - the two drift sparks at the rear wheels
+//   flame  - the boost flame
+//   hop    - time left in this kart's drift-start hop (s)
+//   wasDrifting - whether it was drifting last frame, to spot a drift starting
+function makeKart(driver) {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  group.add(body);
+  const part = (mesh, x, y, z, parent = body) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
+  part(toon(new THREE.BoxGeometry(2, 1, 2.6), driver.box), 0, 0.9, 0); // cardboard box
+  for (const [x, z] of [[-1.1, 0.9], [1.1, 0.9], [-1.1, -0.9], [1.1, -0.9]]) {
+    part(toon(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), '#3a2a1a', 0), x, 0.45, z).rotation.z = Math.PI / 2; // wheel
+  }
+  part(toon(new THREE.SphereGeometry(0.75, 16, 12), driver.fur), 0, 1.6, -0.1).scale.set(1, 1.1, 1); // cat body
+  part(toon(new THREE.SphereGeometry(0.45, 12, 10), '#ffffff', 0), 0, 1.55, 0.42); // white bib
+  const head = part(toon(new THREE.SphereGeometry(0.6, 16, 12), driver.fur), 0, 2.6, 0.1);
+  for (const x of [-0.35, 0.35]) {
+    part(toon(new THREE.ConeGeometry(0.22, 0.45, 4), driver.fur), x, 0.55, 0, head); // ear
+    part(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), eyeMat), x * 0.65, 0.08, 0.55, head); // eye
+  }
+  part(toon(new THREE.SphereGeometry(0.2, 8, 6), '#ffffff', 0), 0, -0.15, 0.5, head); // white chin
+  const sparks = [-1.1, 1.1].map((x) =>
+    part(new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial()), x, 0.3, -1.4));
+  const flame = part(new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.8, 8), new THREE.MeshBasicMaterial({ color: '#ffd23f' })), 0, 0.9, -2.1);
+  flame.rotation.x = -Math.PI / 2; // points backwards
+  part(new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), shadowMat), 0, 0.06, 0, group).rotation.x = -Math.PI / 2; // blob shadow instead of real shadows, for phone performance
+  scene.add(group);
+  return { group, body, sparks, flame, hop: 0, wasDrifting: false };
+}
+const models = C.DRIVERS.map(makeKart); // models[i] draws race.karts[i]
+
+// ---- HUD ----
+const hud = document.getElementById('hud'); // place, lap and time, top left
+const big = document.getElementById('big'); // countdown numbers and GO!
+const results = document.getElementById('results'); // finish panel
+const standings = document.getElementById('standings'); // the list inside the finish panel
+const lines = document.getElementById('lines'); // full-screen anime speed-line overlay
+const ordinal = (place) => ['1st', '2nd', '3rd'][place - 1] ?? `${place}th`;
+let shownFinishers = -1; // how many finishers the results list currently shows, so it is only rebuilt when that changes
+
+document.getElementById('again').addEventListener('click', () => {
+  race = createRace(track);
+  firstFrame = true;
+});
 
 // ---- Game loop ----
-const hud = document.getElementById('hud');
-const lines = document.getElementById('lines'); // full-screen anime speed-line overlay
 const camTarget = new THREE.Vector3(); // where the camera wants to be this frame
 let last = performance.now(); // time of the previous frame (ms)
-let hop = 0; // time left in the drift-start hop (s)
-let wasDrifting = false; // whether the kart was drifting last frame, to spot a drift starting
 let firstFrame = true; // snap the camera into place instead of gliding on frame one
 
 function frame(now) {
   const dt = Math.min((now - last) / 1000, C.MAX_FRAME_TIME); // seconds since last frame, capped
   last = now;
-  stepKart(kart, input, track, dt);
+  stepRace(race, input, dt);
+  const kart = race.karts[0]; // the player's kart
+  const ease = (rate) => 1 - Math.exp(-rate * dt); // frame-rate independent smoothing factor
+
+  race.karts.forEach((k, i) => {
+    const m = models[i];
+    m.group.position.set(k.x, 0, k.z);
+    m.group.rotation.y = k.heading;
+    m.body.rotation.z = k.steer * C.BODY_ROLL;
+    m.body.rotation.x += ((k.boostTime > 0 ? -C.BOOST_PITCH : 0) - m.body.rotation.x) * ease(8);
+    if (k.driftDir && !m.wasDrifting) m.hop = C.HOP_TIME;
+    m.wasDrifting = k.driftDir !== 0;
+    m.hop = Math.max(0, m.hop - dt);
+    m.body.position.y = Math.sin(Math.PI * m.hop / C.HOP_TIME) * C.HOP_HEIGHT;
+    for (const s of m.sparks) {
+      s.visible = k.driftDir !== 0;
+      s.material.color.set(SPARK_COLORS[chargeLevel(k.driftTime)]);
+      s.scale.setScalar(0.6 + Math.random() * 0.8); // flicker
+    }
+    m.flame.visible = k.boostTime > 0;
+  });
 
   const fx = Math.sin(kart.travel), fz = Math.cos(kart.travel); // unit direction of travel; the camera sits behind this, so slides show the kart's side
-  const ease = (rate) => 1 - Math.exp(-rate * dt); // frame-rate independent smoothing factor
-  kartMesh.position.set(kart.x, 0, kart.z);
-  kartMesh.rotation.y = kart.heading;
-  body.rotation.z = kart.steer * C.BODY_ROLL;
-  body.rotation.x += ((kart.boostTime > 0 ? -C.BOOST_PITCH : 0) - body.rotation.x) * ease(8);
-  if (kart.driftDir && !wasDrifting) hop = C.HOP_TIME;
-  wasDrifting = kart.driftDir !== 0;
-  hop = Math.max(0, hop - dt);
-  body.position.y = Math.sin(Math.PI * hop / C.HOP_TIME) * C.HOP_HEIGHT;
-  for (const s of sparks) {
-    s.visible = kart.driftDir !== 0;
-    s.material.color.set(SPARK_COLORS[chargeLevel(kart.driftTime)]);
-    s.scale.setScalar(0.6 + Math.random() * 0.8); // flicker
-  }
-  flame.visible = kart.boostTime > 0;
-
   camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT, kart.z - fz * C.CAM_DISTANCE);
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
   camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5, kart.z + fz * C.CAM_LOOK_AHEAD);
@@ -181,7 +208,19 @@ function frame(now) {
   camera.updateProjectionMatrix();
   firstFrame = false;
 
-  hud.textContent = `${Math.round(Math.abs(kart.speed) * 3.6)} km/h`;
+  const lap = Math.max(1, Math.min(C.LAPS, Math.floor(kart.progress / track.samples.length) + 1)); // lap the player is on
+  hud.textContent = `${ordinal(kart.place)} / ${race.karts.length} · Lap ${lap}/${C.LAPS} · ${race.time.toFixed(1)}s`;
+  big.textContent = race.phase === 'countdown' ? Math.ceil(race.countdown) : race.time < 1 ? 'GO!' : '';
+
+  results.hidden = race.phase !== 'finished';
+  const finishers = race.karts.filter((k) => k.finishTime != null).length;
+  if (race.phase !== 'finished') shownFinishers = -1;
+  else if (finishers !== shownFinishers) {
+    shownFinishers = finishers;
+    standings.textContent = race.order
+      .map((k) => `${ordinal(k.place)}  ${k.name}  ${k.finishTime != null ? k.finishTime.toFixed(1) + 's' : '...'}`).join('\n');
+  }
+
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

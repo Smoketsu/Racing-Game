@@ -14,11 +14,13 @@ import { locate } from './track.js';
 //   trackIndex - nearest track sample, also used as the next search hint
 //   lateral    - signed distance from the track centre line (m, + is left)
 //   offroad    - true while outside the road width
-export function createKart(track) {
-  const s = track.samples[0];
+//   speedMult  - this kart's top-speed multiplier (driver skill and catch-up); 1 = normal
+// index and lateral place it on the track: which sample, and metres left of the centre line.
+export function createKart(track, index = 0, lateral = 0) {
+  const s = track.samples[index];
   return {
-    x: s.x, z: s.z, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: 0, lateral: 0, offroad: false,
+    x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, speedMult: 1,
   };
 }
 
@@ -64,7 +66,7 @@ export function stepKart(k, input, track, dt) {
 
   // Speed. maxSpeed is the top speed allowed right now.
   const boosting = k.boostTime > 0;
-  const maxSpeed = C.MAX_SPEED * (boosting ? C.BOOST_SPEED_MULT : 1) * (k.offroad ? C.OFFROAD_SPEED_MULT : 1);
+  const maxSpeed = C.MAX_SPEED * k.speedMult * (boosting ? C.BOOST_SPEED_MULT : 1) * (k.offroad ? C.OFFROAD_SPEED_MULT : 1);
   if (input.brake) k.speed = Math.max(k.speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED);
   else if (k.speed < maxSpeed) {
     // Quick off the line, then a long climb: acceleration shrinks as speed nears the top.

@@ -153,7 +153,7 @@ touching game code.
 
 | Variable | Start value | Meaning |
 |---|---|---|
-| `MAX_SPEED` | 44 m/s | Top speed of a Speed-3 kart on road. |
+| `MAX_SPEED` | 44 m/s | Top speed of a Speed-3 kart on road. Tuned against the track's size: if a track is scaled up, top speed scales by the same factor to keep this feel. |
 | `SPEED_PER_STAT` | 1.5 m/s | Top speed added or removed per Speed point above/below 3. |
 | `ACCEL` | 14 m/s² | Acceleration of an Accel-3 kart from a standstill. It fades toward top speed, down to a floor of `ACCEL_MIN_SHARE` (0.2), so launch is quick but top speed takes about 8 s. |
 | `TURN_RATE` | 1.6 rad/s | Steering rate of a Handling-3 kart at full lock. |

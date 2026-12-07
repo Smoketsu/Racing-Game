@@ -16,15 +16,22 @@
     background: repeating-conic-gradient(transparent 0 3.2deg, #fff 3.2deg 3.7deg, transparent 3.7deg 9deg, #fff 9deg 9.3deg, transparent 9.3deg 13deg);
     -webkit-mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); }
   .hint { position: fixed; bottom: 24px; font-size: 44px; color: #fff; opacity: .45; pointer-events: none; text-shadow: 0 2px 0 #3a2a1a; }
-  button { position: fixed; border: 4px solid #3a2a1a; border-radius: 50%; font-weight: 800; color: #3a2a1a;
-    opacity: .8; touch-action: none; font-size: 16px; }
+  button { border: 4px solid #3a2a1a; font-weight: 800; color: #3a2a1a; touch-action: none; font-size: 16px; }
+  #brake, #drift { position: fixed; border-radius: 50%; opacity: .8; }
   button.held { transform: scale(.92); opacity: 1; }
   #drift { right: max(24px, env(safe-area-inset-right)); bottom: 24px; width: 110px; height: 110px; background: #ffb347; }
   #brake { right: calc(max(24px, env(safe-area-inset-right)) + 126px); bottom: 24px; width: 72px; height: 72px; background: #fff; }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
     background: #ff9d3c; color: #fff; font-size: 24px; font-weight: 800; text-align: center; z-index: 9; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
-  @media (pointer: fine) { .hint, button { display: none; } }
+  #big { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    color: #fff; font-weight: 900; font-size: 120px; text-shadow: 0 6px 0 #3a2a1a, 0 0 8px #3a2a1a; }
+  #results { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; min-width: 240px;
+    background: #fff4e0; border: 4px solid #3a2a1a; border-radius: 18px; padding: 14px 22px; text-align: center; color: #3a2a1a; }
+  #results h2 { margin: 0 0 6px; }
+  #standings { white-space: pre; text-align: left; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  #again { margin-top: 10px; padding: 10px 22px; border-radius: 999px; background: #ffb347; }
+  @media (pointer: fine) { .hint, #brake, #drift { display: none; } }
 </style>
 </head>
 <body>
@@ -35,6 +42,8 @@
 <div class="hint" style="left: 35%">▶</div>
 <button id="brake">BRAKE</button>
 <button id="drift">DRIFT</button>
+<div id="big"></div>
+<div id="results" hidden><h2>Finish!</h2><div id="standings"></div><button id="again">Race again</button></div>
 <div id="rotate">Turn your phone sideways to race</div>
 <script type="module" src="/src/main.js"></script>
 </body>
