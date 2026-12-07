@@ -31,7 +31,7 @@ flipping or damage, and falling off respawns you on the track.
 | Brake / reverse | Hold the Brake button. |
 | Drift | Hold the Drift button while steering: tighter turn, slides sideways. |
 | Purr Boost | Release a drift held long enough for a short speed boost. Two charge levels. |
-| Treat Strips | Boost pads painted on the track. Drive over for a speed burst. |
+| Treat Strips | Narrow boost pads painted on the track, a quarter of the road wide and placed left, right or centre, so racers have to pick a line to hit one. |
 | Off-road | Carpet, grass, spilled litter: caps speed until back on track. |
 | Catch-up | Racers further back get slightly higher top speed and better items. |
 

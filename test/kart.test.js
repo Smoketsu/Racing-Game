@@ -48,6 +48,19 @@ test('a long drift pays out the level 2 Purr Boost on release', () => {
   assert.ok(Math.abs(k.boostTime - (C.PURR_BOOST_TIME[1] - DT)) < 1e-9);
 });
 
+test('a Treat Strip only boosts karts that drive over it', () => {
+  const pad = track.pads[0];
+  const s = track.samples[pad.index + 1]; // a track sample inside the strip
+  const boostAt = (lateral) => { // boost time after one step at this distance from the centre line
+    const k = createKart(track);
+    Object.assign(k, { x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, trackIndex: pad.index });
+    stepKart(k, idle, track, DT);
+    return k.boostTime;
+  };
+  assert.equal(boostAt(pad.offset), C.PAD_BOOST_TIME);
+  assert.equal(boostAt(-pad.offset), 0);
+});
+
 test('off-road caps speed and the wall holds the kart in', () => {
   const k = createKart(track);
   k.heading += Math.PI / 2; // drive straight at the wall

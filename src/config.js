@@ -35,8 +35,11 @@ export const TRACK = {
   ],
   width: 24, // road width (m)
   sampleCount: 400, // number of evenly spaced points the curve is cut into for physics and meshes
-  pads: [0.2, 0.55, 0.85], // where each Treat Strip starts, as a fraction of one lap (0-1)
+  // Treat Strips. at = where it starts, as a fraction of one lap (0-1);
+  // offset = how far its middle sits from the centre line (m, + is left).
+  pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
 };
+export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
 export const LOCATE_WINDOW = 12; // how many samples either side of the kart's last position are searched each frame
 

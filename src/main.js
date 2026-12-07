@@ -69,7 +69,9 @@ for (const side of [-1, 1]) {
   ribbon([side * wall, 0], [side * wall, 1.2], '#fff4e0'); // wall
   ribbon([side * wall, 1.2], [side * (wall + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
 }
-for (const p of track.pads) ribbon([-half + 1, 0.05], [half - 1, 0.05], '#ffd23f', p, C.PAD_SAMPLES); // Treat Strips
+for (const p of track.pads) {
+  ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
+}
 
 // Countertop: one big checkered plane.
 const tile = document.createElement('canvas');

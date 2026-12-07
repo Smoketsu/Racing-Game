@@ -90,7 +90,7 @@ export function stepKart(k, input, track, dt) {
 
   // Treat Strips.
   const n = track.samples.length;
-  if (!k.offroad && track.pads.some((p) => (k.trackIndex - p + n) % n < C.PAD_SAMPLES)) {
+  if (track.pads.some((p) => (k.trackIndex - p.index + n) % n < C.PAD_SAMPLES && Math.abs(k.lateral - p.offset) < C.PAD_WIDTH / 2)) {
     k.boostTime = Math.max(k.boostTime, C.PAD_BOOST_TIME);
   }
 }
