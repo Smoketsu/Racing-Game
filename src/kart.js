@@ -1,0 +1,91 @@
+// Arcade kart physics. Plain data and maths only, so it runs in tests.
+import * as C from './config.js';
+import { locate } from './track.js';
+
+// A kart is a plain object:
+//   x, z       - position on the ground plane (m)
+//   heading    - direction faced (rad); forward is (sin heading, cos heading)
+//   speed      - signed forward speed (m/s); negative when reversing
+//   steer      - smoothed steering, -1 (full left) to +1 (full right)
+//   driftDir   - 0 when not drifting, -1 drifting left, +1 drifting right
+//   driftTime  - how long the current drift has been held (s)
+//   boostTime  - boost time remaining (s)
+//   trackIndex - nearest track sample, also used as the next search hint
+//   lateral    - signed distance from the track centre line (m, + is left)
+//   offroad    - true while outside the road width
+export function createKart(track) {
+  const s = track.samples[0];
+  return {
+    x: s.x, z: s.z, heading: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: 0, lateral: 0, offroad: false,
+  };
+}
+
+// Purr Boost level earned by a drift held for driftTime seconds: 0, 1 or 2.
+export function chargeLevel(driftTime) {
+  return C.DRIFT_CHARGE_TIMES.filter((t) => driftTime >= t).length;
+}
+
+// Advances one kart by dt seconds.
+//   input - { steer: -1..1 (+ is right), brake: bool, drift: bool }
+export function stepKart(k, input, track, dt) {
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  k.steer += clamp(input.steer - k.steer, -C.STEER_RESPONSE * dt, C.STEER_RESPONSE * dt);
+
+  // Drift: starts when Drift is held while steering, pays out a boost on release.
+  if (!k.driftDir && input.drift && Math.abs(input.steer) > 0.1 && k.speed > C.DRIFT_MIN_SPEED) {
+    k.driftDir = Math.sign(input.steer);
+    k.driftTime = 0;
+  } else if (k.driftDir) {
+    if (input.drift && k.speed > C.DRIFT_MIN_SPEED) {
+      k.driftTime += dt;
+    } else {
+      const level = input.drift ? 0 : chargeLevel(k.driftTime); // no boost if the drift died from low speed
+      if (level) k.boostTime = Math.max(k.boostTime, C.PURR_BOOST_TIME[level - 1]);
+      k.driftDir = 0;
+      k.driftTime = 0;
+    }
+  }
+
+  // Turning. turn is the effective steering after drift is applied.
+  const turn = k.driftDir
+    ? (k.driftDir * C.DRIFT_BASE + k.steer * (1 - C.DRIFT_BASE)) * C.DRIFT_TURN_MULT
+    : k.steer;
+  const grip = clamp(k.speed / C.TURN_FULL_SPEED, -1, 1); // negative in reverse, so steering flips like a real car
+  k.heading -= turn * C.TURN_RATE * grip * dt;
+
+  // Speed. maxSpeed is the top speed allowed right now.
+  const boosting = k.boostTime > 0;
+  const maxSpeed = C.MAX_SPEED * (boosting ? C.BOOST_SPEED_MULT : 1) * (k.offroad ? C.OFFROAD_SPEED_MULT : 1);
+  if (input.brake) k.speed = Math.max(k.speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED);
+  else if (k.speed < maxSpeed) k.speed = Math.min(k.speed + (boosting ? C.BOOST_ACCEL : C.ACCEL) * dt, maxSpeed);
+  else k.speed = Math.max(k.speed - C.DRAG_DECEL * dt, maxSpeed);
+  k.boostTime = Math.max(0, k.boostTime - dt);
+
+  k.x += Math.sin(k.heading) * k.speed * dt;
+  k.z += Math.cos(k.heading) * k.speed * dt;
+
+  // Where are we on the track?
+  const loc = locate(track, k.x, k.z, k.trackIndex);
+  k.trackIndex = loc.index;
+  k.lateral = loc.lateral;
+  const half = track.width / 2; // distance from centre line to road edge
+  k.offroad = Math.abs(k.lateral) > half;
+
+  // Wall: push the kart back inside and cut its speed.
+  const limit = half + C.OFFROAD_MARGIN; // distance from centre line to wall
+  if (Math.abs(k.lateral) > limit) {
+    const s = track.samples[k.trackIndex];
+    const over = k.lateral - Math.sign(k.lateral) * limit; // how far past the wall, signed
+    k.x -= s.nx * over;
+    k.z -= s.nz * over;
+    k.lateral -= over;
+    k.speed = clamp(k.speed, -C.WALL_SPEED_CAP, C.WALL_SPEED_CAP);
+  }
+
+  // Treat Strips.
+  const n = track.samples.length;
+  if (!k.offroad && track.pads.some((p) => (k.trackIndex - p + n) % n < C.PAD_SAMPLES)) {
+    k.boostTime = Math.max(k.boostTime, C.PAD_BOOST_TIME);
+  }
+}

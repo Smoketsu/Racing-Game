@@ -1,0 +1,58 @@
+// Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../src/config.js';
+import { buildTrack, locate } from '../src/track.js';
+import { createKart, stepKart } from '../src/kart.js';
+
+const track = buildTrack(C.TRACK);
+const DT = 1 / 60; // simulated frame time (s)
+const idle = { steer: 0, brake: false, drift: false }; // no buttons pressed
+
+test('track samples sit on the centre line', () => {
+  const s = track.samples[100];
+  const loc = locate(track, s.x, s.z, null);
+  assert.equal(loc.index, 100);
+  assert.ok(Math.abs(loc.lateral) < 1e-6);
+});
+
+test('an autopilot can drive a full lap without hitting the wall', () => {
+  const k = createKart(track);
+  const n = track.samples.length;
+  let seconds = 0, lapped = false, maxLateral = 0;
+  while (seconds < 90 && !lapped) {
+    const target = track.samples[(k.trackIndex + 8) % n]; // aim a few samples ahead
+    let diff = Math.atan2(target.x - k.x, target.z - k.z) - k.heading; // heading error (rad)
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrap to -pi..pi
+    const before = k.trackIndex;
+    stepKart(k, { ...idle, steer: Math.max(-1, Math.min(1, -diff * 3)) }, track, DT);
+    lapped = before > n * 0.9 && k.trackIndex < n * 0.1;
+    maxLateral = Math.max(maxLateral, Math.abs(k.lateral));
+    seconds += DT;
+  }
+  assert.ok(lapped, 'completed a lap');
+  assert.ok(maxLateral < track.width / 2 + C.OFFROAD_MARGIN, 'stayed off the wall');
+  console.log(`lap: ${track.length.toFixed(0)} m in ${seconds.toFixed(1)} s, max distance from centre ${maxLateral.toFixed(1)} m`);
+});
+
+test('a long drift pays out the level 2 Purr Boost on release', () => {
+  const wide = buildTrack({ ...C.TRACK, width: 200 }); // room to circle without touching a wall
+  const k = createKart(wide);
+  k.speed = C.MAX_SPEED;
+  const held = { steer: 1, brake: false, drift: true };
+  for (let t = 0; t < C.DRIFT_CHARGE_TIMES[1] + 0.1; t += DT) stepKart(k, held, wide, DT);
+  assert.equal(k.driftDir, 1);
+  k.boostTime = 0; // ignore any Treat Strip crossed on the way
+  stepKart(k, idle, wide, DT);
+  assert.equal(k.driftDir, 0);
+  assert.ok(Math.abs(k.boostTime - (C.PURR_BOOST_TIME[1] - DT)) < 1e-9);
+});
+
+test('off-road caps speed and the wall holds the kart in', () => {
+  const k = createKart(track);
+  k.heading += Math.PI / 2; // drive straight at the wall
+  for (let t = 0; t < 5; t += DT) stepKart(k, idle, track, DT);
+  assert.ok(k.offroad);
+  assert.ok(Math.abs(k.lateral) <= track.width / 2 + C.OFFROAD_MARGIN + 1e-6);
+  assert.ok(k.speed <= C.WALL_SPEED_CAP);
+});

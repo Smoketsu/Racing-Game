@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Nardy Racing</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffe9c9; font-family: system-ui, sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; }
+  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+    color: #fff; font-weight: 800; font-size: 20px; text-shadow: 0 2px 0 #3a2a1a, 0 0 4px #3a2a1a; pointer-events: none; }
+  #steer { position: fixed; left: 0; top: 0; width: 50%; height: 100%; }
+  .hint { position: fixed; bottom: 24px; font-size: 44px; color: #fff; opacity: .45; pointer-events: none; text-shadow: 0 2px 0 #3a2a1a; }
+  button { position: fixed; border: 4px solid #3a2a1a; border-radius: 50%; font-weight: 800; color: #3a2a1a;
+    opacity: .8; touch-action: none; font-size: 16px; }
+  button.held { transform: scale(.92); opacity: 1; }
+  #drift { right: max(24px, env(safe-area-inset-right)); bottom: 24px; width: 110px; height: 110px; background: #ffb347; }
+  #brake { right: calc(max(24px, env(safe-area-inset-right)) + 126px); bottom: 24px; width: 72px; height: 72px; background: #fff; }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: #ff9d3c; color: #fff; font-size: 24px; font-weight: 800; text-align: center; z-index: 9; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  @media (pointer: fine) { .hint, button { display: none; } }
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="steer" aria-label="Steering pad: left part steers left, right part steers right"></div>
+<div class="hint" style="left: 10%">◀</div>
+<div class="hint" style="left: 35%">▶</div>
+<button id="brake">BRAKE</button>
+<button id="drift">DRIFT</button>
+<div id="rotate">Turn your phone sideways to race</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

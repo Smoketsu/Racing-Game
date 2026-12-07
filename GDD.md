@@ -27,8 +27,8 @@ flipping or damage, and falling off respawns you on the track.
 | Mechanic | How it works |
 |---|---|
 | Accelerate | Automatic. The kart always drives forward. |
-| Steer | Hold left / right half of the screen (tilt steering optional in settings). |
-| Brake / reverse | Hold both sides at once. |
+| Steer | Left thumb on the steering pad (left half of the screen): its left part steers left, its right part steers right, and the thumb can slide between them. |
+| Brake / reverse | Hold the Brake button. |
 | Drift | Hold the Drift button while steering: tighter turn, slides sideways. |
 | Purr Boost | Release a drift held long enough for a short speed boost. Two charge levels. |
 | Treat Strips | Boost pads painted on the track. Drive over for a speed burst. |
@@ -41,13 +41,16 @@ flipping or damage, and falling off respawns you on the track.
 +--------------------------------------------------+
 | pos 3/8   lap 2/3                      [minimap] |
 |                                                  |
-|  steer left        (game view)      steer right  |
-|   (hold)                               (hold)    |
-|                                   [ITEM] [DRIFT] |
+|                    (game view)            [ITEM] |
+|   steering pad                                   |
+|   [ < ]  [ > ]                   [BRAKE] [DRIFT] |
 +--------------------------------------------------+
 ```
 
-Desktop: A/D or arrows steer, Space drifts, Shift/E uses the item.
+Steering is on the left thumb only so the right thumb is always free for
+Drift, whichever way you are turning.
+
+Desktop: A/D or arrows steer, S or Down brakes, Space drifts, Shift/E uses the item.
 
 ## 4. Cats and karts
 
@@ -119,7 +122,10 @@ spline, so a new track is mostly a list of points and some props.
 
 ## 8. Look and sound
 
-- Low-poly, flat-shaded, chunky shapes, saturated colours, soft blob shadows.
+- Cartoony anime style: toon shading in three flat light bands, dark outlines
+  on characters and karts, chunky shapes, saturated colours, soft blob shadows.
+- Big expressive eyes and exaggerated reactions on the cats; speed lines and
+  star bursts for boosts and hits.
 - Camera sits low behind the kart to sell the "tiny cat, giant house" scale.
 - Cats bob, lean into turns, ears flatten at boost speed, puff up when hit.
 - Audio: engine is a looping purr that rises in pitch with speed; meows for
@@ -132,9 +138,9 @@ spline, so a new track is mostly a list of points and some props.
 | Rendering | Three.js | Standard for 3D on the web, runs on every phone. |
 | Build | Vite, plain JavaScript | Fast reload, no extra tooling. |
 | Kart physics | Hand-written arcade model | A physics engine is overkill for karts glued to a spline. |
-| Server | Node.js + `ws` WebSockets | One small process serves the page and the rooms. |
+| Server | Decided at milestone 3: Node.js + `ws`, or Cloudflare Workers + Durable Objects | Both handle WebSocket rooms. Cloudflare is already available and can also host the page. |
 | 3D models | Generated as GLB (Tripo), cleaned up by hand | Fast path to six karts and a cat. Primitive-shape placeholders until then. |
-| Hosting | Any single Node host (Fly.io / Render / Railway) | Needs WebSockets, so not a static-only host. |
+| Hosting | Cloudflare Pages for the game page; room server per the row above | The page is static files; only the rooms need a live server. |
 
 **Performance budget (mid-range phone, 60 fps target, 30 fps floor):**
 under 100 draw calls, under 150k triangles on screen, one directional light,
@@ -182,10 +188,12 @@ Every milestone is playable on its own, so we can stop and adjust after each.
 Accounts, public matchmaking, unlocks or currency, voice or text chat, battle
 mode, track editor, replays, native app wrappers. Tracks 3 and 4 come after v1.
 
-## 13. Decisions I need from you
+## 13. Decisions made
 
-1. **Auto-accelerate** (proposed) or a gas button?
-2. **Friend rooms only** (proposed) or public matchmaking too? This changes the networking model.
-3. **Art:** generated low-poly models (proposed), or do you have an artist or a style reference?
-4. **Hosting:** do you already have somewhere to run a small Node server?
-5. ~~Is Nardy a real cat?~~ Answered: yes, he is the mascot (see section 4).
+| Question | Decision |
+|---|---|
+| Accelerate | Automatic. |
+| Matchmaking | Friend rooms only for now. |
+| Art style | Cartoony anime (section 8). |
+| Hosting | Cloudflare, or a Node host; chosen at milestone 3. |
+| Mascot | Nardy, the real cat (section 4). |
