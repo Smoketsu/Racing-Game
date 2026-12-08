@@ -627,7 +627,8 @@ function makeKart(driver) {
   group.add(body);
   const part = (mesh, x, y, z, parent = body) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
   const kartShape = part(new THREE.Group(), 0, 0, 0); // placeholder kart, shown until the kart model loads
-  const catShape = part(new THREE.Group(), 0, 0, 0); // placeholder cat, shown until the cat model loads
+  const rider = part(new THREE.Group(), 0, 0, 0); // the cat, whichever way it is drawn; this is what leans, bounces and cheers
+  const catShape = part(new THREE.Group(), 0, 0, 0, rider); // placeholder cat, shown until the cat model loads
   part(toon(new THREE.BoxGeometry(w, h, l), kart.color), 0, floor + h / 2, 0, kartShape); // kart body
   // Wheels that spin and steer. They stay when the kart model loads, standing over the wheels moulded into it.
   //   wheels - one per wheel: { steer, spin, front }: the part that turns left and right, the part inside it that rolls, and whether it is a front wheel
@@ -656,8 +657,8 @@ function makeKart(driver) {
     const kartModel = templates[`kart-${kart.id}`]; // null if only the cat loaded
     const kartHeight = kartModel ? kartModel.size.y * (l + C.KART_LENGTH_PAD) / kartModel.size.z : top; // height of the kart on screen (m)
     model.position.y = C.KART_CLEARANCE + Math.min(kartHeight * (1 - C.CAT_SINK), top + C.CAT_SEAT_MAX);
-    body.remove(catShape);
-    body.add(model);
+    rider.remove(catShape);
+    rider.add(model);
   });
   for (const x of [-0.35, 0.35]) {
     part(toon(new THREE.ConeGeometry(0.22, 0.45, 4), cat.fur), x, 0.55, 0, head); // ear
@@ -675,7 +676,7 @@ function makeKart(driver) {
   kartGroup.add(group);
   // Also kept per kart for animation: yaw (extra body swing in a drift), squash (1 just after landing, easing to 0),
   // wasAir (was it airborne last frame), puffTimer (seconds until its next puff), skidRun (metres since its last tyre marks).
-  return { group, body, sparks, flame, shadow, shield, dot, wheels, half: [w / 2, l / 2], hop: 0, wasDrifting: false, yaw: 0, squash: 0, wasAir: false, puffTimer: 0, skidRun: 0 };
+  return { group, body, rider, sparks, flame, shadow, shield, dot, wheels, half: [w / 2, l / 2], hop: 0, wasDrifting: false, yaw: 0, squash: 0, wasAir: false, puffTimer: 0, skidRun: 0 };
 }
 
 // ---- Smoke, dust and tyre marks ----
@@ -755,6 +756,9 @@ let musicKey = 0; // key note of the current race's music (Hz)
 let musicOff = false; // true once the music has been stopped for this race
 const playMusicOnce = (key) => { if (!musicOff) { musicOff = true; playMusic(key); } }; // stops the music, once
 const fade = $('fade'); // full-screen white overlay for that flash
+let shownPlace = 0; // the position the big readout shows, so it only changes (and bounces) when the place does
+let rouletteTime = 0; // seconds left of the item icon spinning after a pickup
+const placeBox = $('place'); // the big position readout, bottom left
 let shownItem; // item currently shown on the button, so it is only updated on change
 let shownFinishers = -1; // how many finishers the results list currently shows, so it is only rebuilt when that changes
 const ordinal = (place) => ['1st', '2nd', '3rd'][place - 1] ?? `${place}th`;
@@ -837,7 +841,8 @@ function startRace(id, drivers, me, authority) {
   heard = {};
   firstFrame = true;
   shownFinishers = -1;
-  shake = bannerTime = fadeTime = 0;
+  shake = bannerTime = fadeTime = rouletteTime = 0;
+  shownPlace = 0;
   musicKey = C.MUSIC_KEYS[Object.keys(C.TRACKS).indexOf(id) % C.MUSIC_KEYS.length];
   musicOff = false;
   show('race');
@@ -950,6 +955,15 @@ function drawRace(dt) {
     m.yaw += (-k.driftDir * C.DRIFT_YAW - m.yaw) * ease(8); // swing the tail out in a drift
     m.body.rotation.y = k.stunTime > 0 ? k.stunTime * 14 : m.yaw; // spin while spun out
     m.body.rotation.z = k.steer * C.BODY_ROLL;
+    // The cat: leans and looks into turns, leans back under boost, jiggles with the road, flails when spun out,
+    // and bounces for joy after finishing on the podium (or droops if it did not).
+    const r = m.rider, done = k.finishTime != null, beat = race.time * 9 + i; // (beat: each cat keeps its own rhythm)
+    const cheer = done && k.place <= 3 ? Math.abs(Math.sin(beat)) : 0;
+    r.rotation.z += ((k.stunTime > 0 ? Math.sin(beat * 3) * 0.5 : -k.steer * C.CAT_LEAN) - r.rotation.z) * ease(10);
+    r.rotation.y += (-k.steer * C.CAT_LOOK - r.rotation.y) * ease(8);
+    r.rotation.x += ((k.boostTime > 0 ? -0.22 : done && k.place > 3 ? 0.3 : 0) - r.rotation.x) * ease(6);
+    r.position.y = cheer * 0.9 + Math.sin(beat * 2) * 0.03 * Math.min(1, Math.abs(k.speed) / 20);
+    r.scale.setScalar(1 + cheer * 0.12);
     // Wheels roll with the speed, and the front pair turns with the steering.
     for (const wheel of m.wheels) {
       wheel.spin.rotation.x += k.speed / C.WHEEL_RADIUS * dt;
@@ -1018,11 +1032,17 @@ function drawRace(dt) {
   const fx = Math.sin(kart.travel), fz = Math.cos(kart.travel); // unit direction of travel; the camera sits behind this, so slides show the kart's side
   const floor = groundAt(track, kart.x, kart.z, kart.trackIndex, kart.branch).y + Math.min(0, kart.y); // (below the road while rising from a skyway's spring pad) // height of the road under the player; the camera rides up and down with it
   camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT + floor, kart.z - fz * C.CAM_DISTANCE);
+  if (kart.finishTime != null) {
+    // After the finish the camera swings round to the front of the kart and circles it, to show the cat.
+    const turn = kart.heading + Math.PI + (race.time - kart.finishTime) * 0.5;
+    camTarget.set(kart.x + Math.sin(turn) * C.CAM_DISTANCE, C.CAM_HEIGHT * 0.8 + floor, kart.z + Math.cos(turn) * C.CAM_DISTANCE);
+  }
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
   shake = Math.max(0, shake - dt * 3);
   camera.position.x += (Math.random() - 0.5) * shake * C.SHAKE * 2; // a jolt on hits and landings
   camera.position.y += (Math.random() - 0.5) * shake * C.SHAKE * 2;
-  camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5 + floor, kart.z + fz * C.CAM_LOOK_AHEAD);
+  if (kart.finishTime != null) camera.lookAt(kart.x, 1.5 + floor, kart.z);
+  else camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5 + floor, kart.z + fz * C.CAM_LOOK_AHEAD);
   const pace = Math.min(Math.abs(kart.speed) / C.MAX_SPEED, 1); // speed as a share of normal top speed (0-1)
   const boosting = kart.boostTime > 0;
   camera.fov += ((boosting ? C.CAM_BOOST_FOV : C.CAM_FOV + (C.CAM_SPEED_FOV - C.CAM_FOV) * pace) - camera.fov) * ease(5);
@@ -1034,10 +1054,21 @@ function drawRace(dt) {
   // HUD
   const lap = Math.max(1, Math.min(C.LAPS, Math.floor(kart.progress / track.samples.length) + 1)); // lap the player is on
   const icon = kart.item ? C.ITEMS[kart.item].icon : ''; // the held item's icon, or nothing
-  hud.textContent = `${ordinal(kart.place)} / ${race.karts.length} · Lap ${lap}/${C.LAPS} · ${race.time.toFixed(1)}s ${icon}`;
+  hud.textContent = `Lap ${lap}/${C.LAPS} · ${race.time.toFixed(1)}s`;
+  if (kart.place !== shownPlace) {
+    shownPlace = kart.place;
+    placeBox.textContent = ordinal(kart.place);
+    placeBox.style.color = ['#ffd23f', '#e0e0e0', '#ffab91'][kart.place - 1] ?? '#ffffff'; // gold, silver, bronze, then white
+    placeBox.classList.remove('pop'); void placeBox.offsetWidth; placeBox.classList.add('pop'); // restart the little bounce
+  }
+  // A freshly collected item spins through the icons for a moment before it settles (it can already be used).
+  rouletteTime = Math.max(0, rouletteTime - dt);
+  const icons = Object.values(C.ITEMS).map((it) => it.icon);
+  const showing = kart.item && rouletteTime > 0 ? icons[Math.floor(race.time * 14) % icons.length] : icon;
+  if (showing !== itemButton.textContent) itemButton.textContent = showing;
   if (kart.item !== shownItem) {
+    if (kart.item) rouletteTime = C.ROULETTE_TIME;
     shownItem = kart.item;
-    itemButton.textContent = icon;
     itemButton.setAttribute('aria-label', kart.item ? `Use item: ${kart.item}` : 'Item (none held)');
   }
   const count = race.phase === 'countdown' ? Math.max(1, Math.ceil(race.countdown)) : 0; // countdown number showing, 0 once racing
@@ -1064,7 +1095,13 @@ function drawRace(dt) {
 
   // Results panel, once this player has finished.
   const finished = kart.finishTime != null;
-  results.hidden = !finished;
+  const sinceFinish = finished ? race.time - kart.finishTime : 0; // seconds since the player crossed the line
+  results.hidden = !(finished && sinceFinish > C.RESULTS_DELAY); // the standings wait a moment, so the celebration is seen first
+  for (let burst = 0; finished && sinceFinish < C.RESULTS_DELAY + 2 && burst < 3; burst++) {
+    // Confetti: bright puffs thrown up round the player's kart.
+    puff(kart.x + (Math.random() - 0.5) * 8, groundAt(track, kart.x, kart.z, kart.trackIndex, kart.branch).y + 1 + Math.random() * 4, kart.z + (Math.random() - 0.5) * 8,
+      ['#ff6f61', '#ffd23f', '#4fc3f7', '#88b04b', '#ce93d8'][Math.floor(Math.random() * 5)], 0.5, 9);
+  }
   const finishers = race.karts.filter((k) => k.finishTime != null).length;
   if (finished && finishers !== shownFinishers) {
     shownFinishers = finishers;

@@ -18,6 +18,11 @@
   body.racing .race { display: block; }
   #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
     color: #fff; font-weight: 800; font-size: 20px; text-shadow: 0 2px 0 #3a2a1a, 0 0 4px #3a2a1a; pointer-events: none; }
+  #place { position: fixed; left: max(14px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 26px);
+    font-weight: 900; font-size: 54px; line-height: 1; text-shadow: 0 4px 0 #3a2a1a, 0 0 6px #3a2a1a; pointer-events: none; }
+  #place.pop { animation: pop .35s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #place.pop { animation: none; } }
   #map { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: 96px; height: 96px; pointer-events: none; }
   #steer { position: fixed; left: 0; top: 0; width: 50%; height: 100%; }
   #lines { position: fixed; inset: -50%; pointer-events: none; opacity: 0;
@@ -63,6 +68,7 @@
 <body>
 <div id="lines" class="race"></div>
 <div id="hud" class="race"></div>
+<div id="place" class="race"></div>
 <canvas id="map" class="race" width="192" height="192" aria-hidden="true"></canvas>
 <div id="steer" class="race" aria-label="Steering pad: left part steers left, right part steers right"></div>
 <div class="hint race" style="left: 10%">◀</div>

@@ -158,6 +158,12 @@ together.
   then blue and orange as the Purr Boost charges) and leaves tyre marks on the road.
 - **Dust** in the track's ground colour kicks up off-road, **exhaust puffs** trail a
   boost, and a kart **squashes** and throws up a ring of dust when it lands a jump.
+- **The cats** lean and look into turns, lean back under boost, flail when spun
+  out, and after the finish bounce for joy on the podium places or droop.
+- **The finish:** the camera swings round to circle your kart with confetti
+  before the standings appear.
+- **HUD:** a big position readout (gold, silver, bronze) that pops when your
+  place changes, and a collected item's icon spins before it settles.
 - All of it is tuned by the `WHEEL_*`, `DRIFT_YAW`, `LAND_SQUASH`, `PUFF_*` and
   `SKID_*` numbers in `src/config.js`. Puffs and tyre marks are each drawn as one
   batch and capped in number, to stay cheap on phones.
