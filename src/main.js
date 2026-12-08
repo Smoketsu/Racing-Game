@@ -949,6 +949,8 @@ $('mute').addEventListener('click', (e) => {
 const camTarget = new THREE.Vector3(); // where the camera wants to be this frame
 const modelTarget = new THREE.Vector3(); // where a kart model wants to be this frame
 let last = performance.now(); // time of the previous frame (ms)
+let frameAverage = 1 / 60; // running average of the time each frame takes (s)
+let lastDrop = 0; // when the drawing resolution was last lowered (ms)
 let orbit = 0; // angle of the menu camera as it circles the start line (rad)
 
 // Plays a sound when a watched value changes. name labels the value; play(before, now) is called on a change.
@@ -1143,7 +1145,7 @@ function drawRace(dt) {
   hear('air', kart.y > 0, (before, now) => now && sfx.jump());
   hear('finished', finished, (before, now) => now && sfx.finish());
   hear('airborne', kart.y !== 0, (before, now) => { if (before && !now) { sfx.land(); shake = 0.6; } });
-  hear('stunShake', kart.stunTime > 0, (before, now) => { if (now) shake = 1; });
+  hear('stunShake', kart.stunTime > 0, (before, now) => { if (now) { shake = 1; sfx.meow(); } });
   hear('rescued', kart.rescued, (before, now) => { if (now) { sfx.fall(); fadeTime = 0.33; firstFrame = true; } }); // fell in a gap: flash, and snap the camera to the new spot
   hear('sky', kart.branch >= 0 && track.branches[kart.branch].lift > 0 && kart.vy > 0, (before, now) => now && sfx.launch());
   hear('lap', lap, (before, now) => {
@@ -1157,6 +1159,13 @@ function drawRace(dt) {
 }
 
 function frame(now) {
+  // Slow phone? Drop the drawing resolution a step whenever frames have been slow for a while.
+  frameAverage += ((now - last) / 1000 - frameAverage) * 0.03;
+  if (frameAverage > C.SLOW_FRAME && now - lastDrop > 3000 && renderer.getPixelRatio() > C.MIN_PIXEL_RATIO) {
+    renderer.setPixelRatio(Math.max(C.MIN_PIXEL_RATIO, renderer.getPixelRatio() - 0.25));
+    lastDrop = now;
+    frameAverage = 1 / 60; // start measuring afresh at the new resolution
+  }
   const dt = Math.min((now - last) / 1000, C.MAX_FRAME_TIME); // seconds since last frame, capped
   last = now;
   animateScenery(now / 1000);

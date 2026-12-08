@@ -249,7 +249,7 @@ export const TRACKS = {
     name: 'Cat Cafe',
     points: ring([210, 165, 215, 170, 220, 165, 210, 170, 215, 165], 1.25, 0.95),
     width: 28,
-    colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'], tunnel: '#6d4c41' },
+    colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'], tunnel: '#6d4c41', shelf: '#8d6e63' }, // shelf: its skyway is a serving shelf
     props: ['coffeecup', 'cupcake'],
     room: {
       margin: 130, ground: { pattern: 'checker', tile: 44 }, // cafe floor tiles
@@ -266,7 +266,7 @@ export const TRACKS = {
       box([0, 270], [330, 60, 50], '#8d6e63'), // the serving counter
       model('espresso', [-80, 270], 80, { y: 60 }), model('cupcake', [40, 270], 45, { y: 60 }), model('coffeecup', [110, 270], 40, { y: 60 }),
     ],
-    branches: [shortcut(0.73, 0.88), alternate(0.37, 0.52, [[0.415, 54], [0.475, 54]])],
+    branches: [skyway(0.61, 0.76, -1, [[0.735, 0]]), alternate(0.37, 0.52, [[0.415, 54], [0.475, 54]])],
     tunnels: [[0.186, 20]], // under the counter
     hills: [[0.18, 0], [0.26, 7], [0.34, 0], [0.58, 0], [0.66, 7], [0.74, 0]],
     seams: [4, 3],
@@ -394,7 +394,7 @@ export const TRACKS = {
     name: 'Laundry Room',
     points: ring([175, 175, 175, 175, 175, 175, 175, 175], 1.5, 0.85),
     width: 28,
-    colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'], tunnel: '#b0bec5' },
+    colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'], tunnel: '#b0bec5', shelf: '#b0bec5' }, // shelf: its skyway is a shelf over the machines
     props: ['sock', 'detergent'],
     room: {
       margin: 125, ground: { pattern: 'checker', tile: 36 }, // utility-room floor tiles
@@ -409,7 +409,7 @@ export const TRACKS = {
       box([0, -60], [640, 2, 2], '#eceff1', { y: 95, turn: 0 }), // washing line across the room
       ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0, sway: 0.25 })),
     ],
-    branches: [shortcut(0.14, 0.33), shortcut(0.7, 0.86), alternate(0.43, 0.57, [[0.472, -54], [0.528, -54]])],
+    branches: [skyway(0.03, 0.25, -1, [[0.225, 0]]), shortcut(0.7, 0.86), alternate(0.43, 0.57, [[0.472, -54], [0.528, -54]])],
     tunnels: [[0.6, 22]], // a steel air duct
     hills: [[0.22, 0], [0.38, 7], [0.54, 0]],
     seams: [4, 3],
@@ -424,7 +424,7 @@ export const TRACKS = {
     name: 'Attic',
     points: rounded([[250, 0], [250, 150], [130, 300], [10, 150], [-110, 300], [-250, 150], [-250, 0]]),
     width: 24,
-    colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'], tunnel: '#c9995c' },
+    colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'], tunnel: '#c9995c', shelf: '#5d4037' }, // shelf: its skyway is a roof beam
     props: ['oldtrunk', 'lamp'],
     room: {
       margin: 90, ground: { pattern: 'planks', tile: 30 }, // bare floorboards
@@ -441,7 +441,7 @@ export const TRACKS = {
       model('rockinghorse', [110, 72], 85, { sway: 0.12 }),
       model('oldtrunk', [-300, 300], 90),
     ],
-    branches: [shortcut(0.1, 0.3), alternate(0.36, 0.52, [[0.408, -54], [0.472, -54]])],
+    branches: [shortcut(0.1, 0.3), skyway(0.36, 0.51, -1, [[0.485, 0]])],
     tunnels: [[0.6, 30]], // a cardboard box
     hills: [[0.05, 0], [0.3, 14], [0.62, 14], [0.88, 0]],
     seams: [1, 0],
@@ -620,6 +620,8 @@ export const MAX_PLAYERS = 8; // karts per race, humans plus bots
 export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
 export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
 export const BOT_PAD_AHEAD = 26; // a bot heading for a skyway starts steering at its spring pad this many samples before it
+export const BOT_DODGE_AHEAD = 40; // a bot swerves for a moving hazard this close in front of it (m)
+export const BOT_DODGE = 0.7; // how hard it steers away (0-1 of full lock)
 export const BOT_EDGE_FROM = 0.4; // a bot starts steering back toward its lane once it is this far from it, as a share of half the road width (0-1)
 export const BOT_EDGE_GAIN = 2; // how hard it steers back, per half road width beyond that
 export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
@@ -719,4 +721,6 @@ export const SHAKE = 0.5; // how far the camera jolts when the player is hit or 
 export const MUSIC_KEYS = [262, 294, 330, 349, 392, 440]; // key notes the music is played in (Hz); each track takes one in turn
 export const MUSIC_TEMPO = [132, 168]; // the music's speed at the start of a race, and on the final lap (beats per minute)
 export const MAX_FRAME_TIME = 0.05; // longest time step simulated in one frame, so a stutter cannot fling the kart (s)
+export const SLOW_FRAME = 1 / 40; // if frames take longer than this on average, the picture is drawn at a lower resolution to keep the game smooth (s)
+export const MIN_PIXEL_RATIO = 0.75; // the lowest resolution scale it will drop to
 export const MAX_PIXEL_RATIO = 2; // cap on render resolution scale, to protect phone frame rate

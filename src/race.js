@@ -93,7 +93,7 @@ export function createRace(track, drivers, me = 0) {
 
 // Steering for a computer-driven kart: aim at a point further along its lane,
 // and drift when the turn needed is sharp. Returns the same shape as player input.
-export function botInput(k, track) {
+export function botInput(k, track, time = null) {
   const n = track.samples.length, ahead = C.BOT_LOOK_AHEAD;
   const lap = Math.floor((k.progress ?? 0) / n);
   // Bots take about half the branches, differently each lap: decided from the kart's lane, the lap and the branch number.
@@ -113,7 +113,17 @@ export function botInput(k, track) {
   const half = (next?.width ?? track.width) / 2;
   const off = (k.lateral - lane) / half; // how far from its lane, as a share of half the road (+ is left)
   const away = Math.sign(off) * Math.max(0, Math.abs(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN; // + steers right, back from the left edge
-  const steer = Math.max(-1, Math.min(1, -diff * C.BOT_STEER_GAIN + away));
+  // Swerve round a moving hazard that is close ahead and in the way (only when told the time, which says where they are).
+  let dodge = 0;
+  if (time != null && k.branch < 0) {
+    const fx = Math.sin(k.heading), fz = Math.cos(k.heading); // the kart's forward direction; its right is (-fz, fx)
+    for (const h of track.hazards) {
+      if (h.kind !== 'mover') continue;
+      const p = moverAt(track, h, time), ahead = (p.x - k.x) * fx + (p.z - k.z) * fz, right = -(p.x - k.x) * fz + (p.z - k.z) * fx;
+      if (ahead > 0 && ahead < C.BOT_DODGE_AHEAD && Math.abs(right) < h.size / 2 + C.KART_RADIUS + 1) dodge = right >= 0 ? -C.BOT_DODGE : C.BOT_DODGE; // steer to the side it is not on
+    }
+  }
+  const steer = Math.max(-1, Math.min(1, -diff * C.BOT_STEER_GAIN + away + dodge));
   // Keep an existing drift while still turning the same way; start one for a sharp turn.
   const drift = k.driftDir ? Math.sign(steer) === k.driftDir : Math.abs(diff) > C.BOT_DRIFT_ANGLE;
   return { steer, brake: false, drift };
@@ -235,7 +245,7 @@ export function stepRace(race, playerInput, dt) {
         push += h.push ?? 0;
       }
 
-      let control = driven ? botInput(k, track) : playerInput;
+      let control = driven ? botInput(k, track, race.time) : playerInput;
       if (k.stunTime > 0) control = { steer: 0, brake: false, drift: false }; // spun out: no control
       else if (k.laserTime > 0) control = { ...control, steer: Math.max(-1, Math.min(1, control.steer + k.laserDir * C.LASER_PULL)) };
       stepKart(k, control, track, dt);

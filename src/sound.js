@@ -145,6 +145,7 @@ export const sfx = {
   use: () => note(520, 780, 0.12, 'triangle'), // used an item
   jump: () => note(300, 600, 0.2, 'sine'),
   finish: () => [523, 659, 784, 1047].forEach((f, i) => note(f, f, 0.2, 'triangle', i * 0.12)),
+  meow: () => { note(650, 1050, 0.12, 'triangle', 0.15); note(1050, 520, 0.3, 'triangle', 0.27); }, // an indignant mew when spun out
   land: () => note(140, 60, 0.18, 'sine'), // thump on landing a jump
   fall: () => note(500, 90, 0.5, 'sawtooth'), // fell into a gap
   launch: () => { note(200, 1200, 0.4, 'sawtooth'); note(300, 1500, 0.3, 'square', 0.05); }, // a skyway's spring pad

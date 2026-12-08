@@ -422,3 +422,11 @@ test('falling into a gap puts the kart back before the jump, and from there it c
   }
   assert.ok(past && respawns === 0, 'the second attempt clears the gap');
 });
+
+test('bots swerve round a moving hazard that is in the way', () => {
+  const blocker = { kind: 'mover', model: 'x', size: 5, effect: 'stun', at: 0.05, lateral: 0, along: 0, sweep: 0, rate: 0 };
+  const course = buildTrack({ ...C.TRACKS.laundry, hazards: [blocker], branches: [] });
+  const k = Object.assign(createKart(course, course.hazards[0].index - 8), { lane: 0, speed: 40 });
+  assert.equal(botInput(k, course).steer, botInput(k, course, null).steer);
+  assert.ok(Math.abs(botInput(k, course, 0).steer - botInput(k, course).steer) > 0.5, 'steers differently when it knows the hazard is there');
+});

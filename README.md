@@ -133,8 +133,8 @@ Every track has branches: roads that leave the main loop and rejoin it further o
   track and has a Treat Strip on it; at its end you drop back down onto the
   main road. Each one is a shelf of its room, on legs, with that track's props
   standing along it: a wall shelf (Kitchen), a bookshelf plank (Living Room),
-  an instrument counter (The Vet), a towel shelf over the water (Bathtub), a
-  headboard shelf (Bedroom), the top of a fence (Backyard), a shop shelf (Pet
+  a serving shelf (Cat Cafe), an instrument counter (The Vet), a towel shelf over the water (Bathtub), a
+  headboard shelf (Bedroom), the top of a fence (Backyard), a shelf over the machines (Laundry Room), a roof beam (Attic), a shop shelf (Pet
   Store), a fire escape (Alley) and a glass shelf (Salon). On the Living Room,
   Bathtub, Bedroom and Pet Store it took the place of a shortcut or alternate
   lane. Written as `skyway(from, to, side)` in `TRACKS`; `colors.shelf` and
@@ -230,7 +230,7 @@ round the lap or swing from side to side) and a **zone** (a stretch of road
 that changes grip, top speed or pushes sideways, optionally blinking on and
 off). Hazard positions depend only on the race clock, so every phone in a
 multiplayer race sees them in the same place without extra network traffic.
-Bots do not avoid hazards.
+Bots swerve round moving hazards that are close ahead, but drive straight through zones.
 
 ## Models
 
@@ -255,5 +255,4 @@ red cone at its front. If one faces the wrong way, give it a turn in
 ## What is left
 
 - From the design doc and not built: meows,
-  rejoining a race after a disconnect, skyways on the Cat Cafe, Laundry Room and Attic, bots that
-  dodge hazards, hazards on the minimap, and jumps or hazards on the branches.
+  rejoining a race after a disconnect, bots that avoid zone hazards (they swerve round moving ones), and jumps or hazards on the branches.
