@@ -2,7 +2,7 @@
 // Run with: node tools/godot_export.mjs
 // Each scene is a Path3D with godot/scripts/track.gd on it (the road follows its curve), the room's walls,
 // and the scenery as ordinary nodes. Running it again overwrites the scenes, including any edits made in Godot.
-// Not carried over yet: shortcuts and skyways, pools, moving scenery.
+// Not carried over yet: pools, moving scenery, props on skyway shelves.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -60,7 +60,7 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
 
   const raised = def.room.raised, floorY = -(raised?.height ?? 0);
   const name = def.name.replace(/[^A-Za-z0-9]/g, '');
-  nodes.push(`[node name="${name}" type="Path3D"]\ncurve = SubResource("curve")\nscript = ExtResource("track")\nwidth = ${f(def.width)}\nroad_color = ${color(def.colors.road)}\nshoulder_color = ${color(def.colors.groundB)}\nground_color = ${color(def.colors.groundA)}\nsky_color = ${color(def.colors.sky)}\ngap_color = ${color(def.colors.water)}\ntunnel_color = ${color(def.colors.tunnel ?? def.colors.props[2])}\nground_margin = ${f(raised?.edge ?? def.room.margin)}`);
+  nodes.push(`[node name="${name}" type="Path3D"]\ncurve = SubResource("curve")\nscript = ExtResource("track")\nwidth = ${f(def.width)}\nroad_color = ${color(def.colors.road)}\nshoulder_color = ${color(def.colors.groundB)}\nground_color = ${color(def.colors.groundA)}\nsky_color = ${color(def.colors.sky)}\ngap_color = ${color(def.colors.water)}\ntunnel_color = ${color(def.colors.tunnel ?? def.colors.props[2])}\nshelf_color = ${color(def.colors.shelf ?? '#b98b5a')}\nground_margin = ${f(raised?.edge ?? def.room.margin)}`);
 
   // Features: markers on the road for jumps, Treat Strips and tunnels (see godot/scripts/feature.gd).
   nodes.push(`[node name="Features" type="Node3D" parent="."]`);
@@ -74,6 +74,22 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
     const common = `\neffect = "${h.effect ?? 'none'}"\nmodel = "${h.model ?? ''}"\nsize = ${f(h.size ?? 5)}`;
     if (h.kind === 'mover') marker(`${h.model}${i + 1}`, 4, h.index, h.lateral, `${common}\nalong = ${f(h.along)}\nsweep = ${f(h.sweep)}\nrate = ${f(h.rate)}`);
     else marker(`Zone${i + 1}`, 5, h.index, 0, `\nlength = ${h.length}${common}\ncolor = ${color(h.color)}\nperiod = ${f(h.period ?? 0)}\non = ${f(h.on ?? 0)}\ngrip = ${f(h.grip ?? 1)}\nspeed = ${f(h.speed ?? 1)}\npush = ${f(h.push ?? 0)}`);
+  });
+
+  // Branches: shortcuts, alternate routes and skyways, each a path you can redraw (see godot/scripts/branch.gd).
+  nodes.push(`[node name="Branches" type="Node3D" parent="."]`);
+  built.branches.forEach((b, i) => {
+    const every = b.samples.filter((_, k) => k % 5 === 0 && k < b.samples.length - 3), end = built.samples[b.to];
+    const line = [...every.map((s) => [s.x, 0, s.z]), [end.x, 0, end.z]], flat = [];
+    line.forEach((p, k) => {
+      const prev = line[Math.max(0, k - 1)], next = line[Math.min(line.length - 1, k + 1)];
+      const dx = next[0] - prev[0], dz = next[2] - prev[2], len = Math.hypot(dx, dz) || 1;
+      const before = k ? Math.hypot(p[0] - prev[0], p[2] - prev[2]) / 3 : 0, after = k < line.length - 1 ? Math.hypot(next[0] - p[0], next[2] - p[2]) / 3 : 0;
+      flat.push(f(-dx / len * before), 0, f(-dz / len * before), f(dx / len * after), 0, f(dz / len * after), ...p.map(f));
+    });
+    sub.push(`[sub_resource type="Curve3D" id="branch_${i}"]\n_data = {\n"points": PackedVector3Array(${flat.join(', ')}),\n"tilts": PackedFloat32Array(${line.map(() => 0).join(', ')})\n}\npoint_count = ${line.length}`);
+    const kind = b.lift ? 'Skyway' : b.width < built.width ? 'Shortcut' : 'Alternate';
+    nodes.push(`[node name="${kind}${i + 1}" type="Path3D" parent="Branches"]\ncurve = SubResource("branch_${i}")\nscript = ExtResource("branch")\nwidth = ${f(b.width)}\ntreat_strip = ${b.pad != null}\nskyway = ${b.lift > 0}`);
   });
 
   // The room: walls, and for a raised track the block it stands on and the floor far below.
@@ -111,7 +127,7 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
       [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz], j) => block(`Leg${j}`, `Scenery/${label}`, [leg, h * 0.9, leg], p.color, sx * (w / 2 - leg), 0, sz * (l / 2 - leg)));
     }
   }
-  ext.unshift(`[ext_resource type="Script" path="res://scripts/track.gd" id="track"]`, `[ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]`);
+  ext.unshift(`[ext_resource type="Script" path="res://scripts/track.gd" id="track"]`, `[ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]`, `[ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]`);
   await writeFile(`godot/tracks/${id}.tscn`, `[gd_scene load_steps=${ext.length + sub.length + 1} format=3]\n\n${ext.join('\n')}\n\n${sub.join('\n\n')}\n\n${nodes.join('\n\n')}\n`);
   console.log(id, `${pts.length} curve points, ${room.pieces.length} scenery pieces`);
 }

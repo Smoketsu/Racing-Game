@@ -52,6 +52,7 @@ func _init() -> void:
 		var items := 0  # how many items were picked up
 		var hits := 0  # how many times a kart was spun out
 		var held: Array = race.karts.map(func(k): return k.item)
+		var used := {}  # which branches some kart drove on
 		while race.time < 400.0 and race.karts.any(func(k): return k.finish_time < 0.0):
 			race.step({ "steer": 0.0, "brake": false, "drift": false }, 1.0 / 60.0)
 			for i in race.karts.size():
@@ -60,10 +61,12 @@ func _init() -> void:
 				held[i] = race.karts[i].item
 				if race.karts[i].stun_time > C.HIT_STUN_TIME - 0.01:
 					hits += 1
-		var done: bool = race.karts.all(func(k): return k.finish_time >= 0.0)
+				if race.karts[i].branch >= 0:
+					used[race.karts[i].branch] = true
+		var done: bool = race.karts.all(func(k): return k.finish_time >= 0.0) and used.size() == track.branches.size() and track.branches.size() >= 2
 		if not done:
 			failed += 1
-		print("%s %s race: winner %.0f s, last %.0f s, %d items picked up, %d spin-outs, %d hazards, %d bag rows" % ["ok  " if done else "FAIL", id, race.order[0].finish_time, race.order[-1].finish_time, items, hits, track.hazards.size(), track.bags.size()])
+		print("%s %s race: winner %.0f s, last %.0f s, %d items picked up, %d spin-outs, %d hazards, %d bag rows, %d of %d branches driven" % ["ok  " if done else "FAIL", id, race.order[0].finish_time, race.order[-1].finish_time, items, hits, track.hazards.size(), track.bags.size(), used.size(), track.branches.size()])
 		race.free()
 		track.free()
 	print("%d checks failed" % failed)

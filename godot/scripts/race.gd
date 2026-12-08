@@ -123,7 +123,7 @@ func _drop(k, type: String, side: float, speed: float, life: float) -> void:
 
 ## The zone hazards a kart is in right now: switched on, and the kart on the ground within their stretch.
 func _zones_around(k) -> Array:
-	return track.hazards.filter(func(h): return h.is_zone and k.y == 0.0 and track.zone_on(h, time) and track.in_zone(k.track_index, h.index, h.length))
+	return track.hazards.filter(func(h): return h.is_zone and k.y == 0.0 and k.branch < 0 and track.zone_on(h, time) and track.in_zone(k.track_index, h.index, h.length))
 
 
 ## Advances the whole race by dt seconds. `mine` is the player's input:
@@ -166,7 +166,7 @@ func step(mine: Dictionary, dt: float) -> void:
 		elif k.laser_time > 0.0:
 			control = { "steer": clampf(control.steer + k.laser_dir * C.LASER_PULL, -1.0, 1.0), "brake": control.brake, "drift": control.drift }
 		k.step(control, dt)
-		var s: Dictionary = track.samples[k.track_index]
+		var s: Dictionary = track.samples[k.track_index]  # (zones are only on the main road)
 		k.x += s.nx * push * dt
 		k.z += s.nz * push * dt
 		if k.finish_time < 0.0 and k.progress >= C.LAPS * n:
@@ -211,8 +211,9 @@ func step(mine: Dictionary, dt: float) -> void:
 		o.z += o.vz * dt
 		var loc: Array = track.locate(o.x, o.z, o.index)
 		o.index = loc[0]
-		if absf(loc[1]) > wall:
-			var s: Dictionary = track.samples[o.index]
+		var reach: float = wall if loc[2] < 0 else track.branches[loc[2]].width / 2.0 + track.branches[loc[2]].margin
+		if absf(loc[1]) > reach:
+			var s: Dictionary = track.sample_of(loc)
 			var into: float = o.vx * s.nx + o.vz * s.nz  # speed toward the wall
 			if into * loc[1] > 0.0:  # reflect, only if still heading outward
 				o.vx -= 2.0 * into * s.nx

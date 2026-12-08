@@ -20,7 +20,10 @@ var offroad := false  ## beyond the road edge
 var grade := 0.0  ## gradient of the road under the kart
 var bank := 0.0  ## how banked the road under the kart is (0-1)
 var progress := 0.0  ## track samples covered since the start line
-var y := 0.0  ## height above the road (m); above 0 while airborne
+var y := 0.0  ## height above the road (m); above 0 while airborne (briefly below 0 while rising to a skyway)
+var branch := -1  ## which shortcut or skyway the kart is on (index into track.branches), or -1 on the main loop
+var branch_at := 0  ## on a branch, the nearest branch sample
+var surface := INF  ## height of the road under the kart at the last step (m), to notice it rising or dropping away
 var vy := 0.0  ## upward speed (m/s)
 var ramped := false  ## in the air from a jump ramp, so a clean landing can be rewarded
 var rescued := false  ## put back after falling into a gap, until it has landed beyond one
@@ -119,17 +122,31 @@ func step(input: Dictionary, dt: float) -> void:
 
 	# Where are we on the track?
 	var before := track_index
-	var loc: Array = track.locate(x, z, track_index)
+	var loc: Array = track.locate(x, z, track_index, branch)
 	track_index = loc[0]
 	lateral = loc[1]
-	var s: Dictionary = track.samples[track_index]
+	branch = loc[2]
+	branch_at = loc[3]
+	var s: Dictionary = track.sample_of(loc)
+	var on = track.branches[branch] if branch >= 0 else null  # the branch the kart is on, if any
 	grade = s.grade
 	bank = s.bank
-	var half: float = track.width / 2.0
+	# Keep the kart's real height when the surface under it steps up or down (the edge of a skyway):
+	# a kart in the air is measured from the new surface, and one whose road drops away is left in the air to fall.
+	var along: float = (x - s.x) * s.tx + (z - s.z) * s.tz  # metres past this sample
+	var here: float = s.y + along * s.grade
+	var dropped := (surface if surface != INF else here) - here
+	if absf(dropped) > C.DROP_STEP and (y != 0.0 or vy > 0.0):
+		y += dropped
+	elif dropped > C.DROP_STEP:
+		y = dropped
+	surface = here
+	var half: float = (on.width if on else track.width) / 2.0
 	offroad = y == 0.0 and absf(lateral) > half
-	var limit := half + C.OFFROAD_MARGIN
-	if rescued and ramped:
-		# Second try at a jump after falling in: carried over the gap along the line of the road.
+	var limit: float = half + (on.margin if on else C.OFFROAD_MARGIN)
+	if s.get("air", false) or (rescued and ramped):
+		# In the open air after a skyway's spring pad, or on a second try at a jump after falling in:
+		# nothing solid here, and the kart is carried along the line of the road it is heading for.
 		var pull := 1.0 - exp(-C.SKY_GUIDE * dt)
 		heading = atan2(s.tx, s.tz)
 		travel = heading
@@ -148,22 +165,39 @@ func step(input: Dictionary, dt: float) -> void:
 	var on_ramp := false
 	var in_gap := false
 	var gap_jump := 0
-	for j in track.jumps:
-		if track.in_zone(track_index, j, C.RAMP_SAMPLES):
-			on_ramp = true
-		if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.WATER_SAMPLES):
-			in_gap = true
-			gap_jump = j
-	if y > 0.0 or vy > 0.0:
+	if on == null:
+		for j in track.jumps:
+			if track.in_zone(track_index, j, C.RAMP_SAMPLES):
+				on_ramp = true
+			if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.WATER_SAMPLES):
+				in_gap = true
+				gap_jump = j
+	if y != 0.0 or vy > 0.0:
 		y += vy * dt
 		vy -= C.GRAVITY * dt
-		if y <= 0.0:
+		# Under an elevated road there is only something to land on where the road is actually drawn. Over the open
+		# air at either end of it, or when coming at it from underneath, the kart falls on down to the ground below.
+		var no_road := false
+		if s.get("high", false):
+			var rows: Array = on.samples
+			no_road = s.get("air", false) or (along < 0.0 and rows[maxi(branch_at - 1, 0)].get("air", false)) \
+				or (along > 0.0 and not rows[mini(branch_at + 1, rows.size() - 1)].get("high", false)) or y < -C.DROP_STEP
+		var floor_y: float = -on.lift if no_road else 0.0
+		if y <= floor_y and vy <= 0.0:
+			if no_road:  # down on the ground under the skyway: back on the lower level
+				branch = -1
+				surface -= on.lift
 			y = 0.0
 			vy = 0.0
 			if ramped and not in_gap:
 				boost_time = maxf(boost_time, C.LAND_BOOST_TIME)  # cleared the gap: landing boost
 				rescued = false
 			ramped = false
+	elif on and on.lift > 0.0 and branch_at < C.SKY_PAD_SAMPLES:
+		vy = C.SKY_JUMP  # a skyway's spring pad
+		speed = maxf(speed, C.SKY_LAUNCH_SPEED)
+	elif on:
+		pass  # branches have no jumps
 	elif on_ramp:
 		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, 0.0, 1.0)  # slow karts barely leave the ground
 		ramped = true
@@ -186,16 +220,21 @@ func step(input: Dictionary, dt: float) -> void:
 		drift_dir = 0
 		drift_time = 0.0
 		y = C.RESPAWN_DROP
+		surface = back.y
 		boost_time = 0.0
 		rescued = true
 		offroad = false
 		return
 
-	# Treat Strips.
+	# Treat Strips: the main road's, or the one half way along a branch.
 	if y == 0.0:
-		for p in track.pads:
-			if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - p.offset) < C.PAD_WIDTH / 2.0:
+		if on:
+			if on.pad >= 0 and branch_at >= on.pad and branch_at < on.pad + C.PAD_SAMPLES and absf(lateral) < C.PAD_WIDTH / 2.0:
 				boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
+		else:
+			for p in track.pads:
+				if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - p.offset) < C.PAD_WIDTH / 2.0:
+					boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
 
 	# Progress round the lap, allowing for crossing the start line either way.
 	var n: int = track.samples.size()
@@ -211,9 +250,28 @@ func step(input: Dictionary, dt: float) -> void:
 ## edges, and drift when the turn needed is sharp. Returns the same shape as player input.
 func bot_input() -> Dictionary:
 	var n: int = track.samples.size()
-	var aim: Dictionary = track.samples[(track_index + C.BOT_LOOK_AHEAD) % n]
-	var diff := wrapf(atan2(aim.x + aim.nx * lane - x, aim.z + aim.nz * lane - z) - heading, -PI, PI)
-	var off: float = (lateral - lane) / (track.width / 2.0)  # how far from its lane, as a share of half the road
+	var ahead := C.BOT_LOOK_AHEAD
+	var lap := int(floor(progress / n))
+	var on = track.branches[branch] if branch >= 0 else null
+	var next = on  # the branch it is on, or the one it is about to enter
+	if next == null and is_bot:
+		for i in track.branches.size():
+			var b: Dictionary = track.branches[i]
+			# Bots take about half the branches, differently each lap: decided from the lane, the lap and the branch number.
+			var takes: bool = (absi(roundi(lane * 10.0)) + lap + i) % 2 == 0
+			if takes and track_index < b.from and track_index + (C.BOT_PAD_AHEAD if b.lift > 0.0 else ahead) >= b.from:
+				next = b
+				break
+	var aim: Dictionary = track.samples[(track_index + ahead) % n]  # the sample being aimed at: on the main loop...
+	if next:
+		var j: int = branch_at + ahead if on else track_index + ahead - next.from  # ...or this far along the branch...
+		aim = next.samples[j] if j < next.samples.size() and j >= 0 else track.samples[(next.to + maxi(0, j - next.samples.size())) % n]  # ...or back on the main loop past its end
+		if next.lift > 0.0 and on == null:
+			aim = next.samples[1]  # a skyway is entered by its spring pad, off to one side: drive straight at it
+	var wide: float = next.width if next else track.width
+	var my_lane: float = 0.0 if next and next.lift > 0.0 else lane * wide / track.width  # squeezed in on narrow roads; dead centre on a skyway
+	var diff := wrapf(atan2(aim.x + aim.nx * my_lane - x, aim.z + aim.nz * my_lane - z) - heading, -PI, PI)
+	var off: float = (lateral - my_lane) / (wide / 2.0)  # how far from its lane, as a share of half the road
 	var away := signf(off) * maxf(0.0, absf(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN
 	var wheel := clampf(-diff * C.BOT_STEER_GAIN + away, -1.0, 1.0)
 	var drift: bool = signf(wheel) == drift_dir if drift_dir != 0 else absf(diff) > C.BOT_DRIFT_ANGLE
@@ -223,7 +281,7 @@ func bot_input() -> Dictionary:
 ## Moves the model to match the physics. dt is only used to smooth the leaning and to spin the wheels.
 func draw(dt: float) -> void:
 	var ease := 1.0 - exp(-10.0 * dt)
-	position = Vector3(x, track.ground_y(x, z, track_index) + y, z)
+	position = Vector3(x, track.ground_y(x, z, track_index, branch) + y, z)
 	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, 0.0, ease))
 	_body.rotation.y = stun_time * 14.0 if stun_time > 0.0 else lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)  # spins while spun out
 	_body.rotation.z = steer * C.BODY_ROLL

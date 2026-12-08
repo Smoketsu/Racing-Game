@@ -110,6 +110,17 @@ const SLIP_TIME := 1.5  ## how long a kart has almost no grip after a 'slip' haz
 const SLIP_GRIP_MULT := 0.12  ## grip multiplier during that time
 const BOUNCE_JUMP := 14.0  ## upward speed a 'bounce' hazard gives a kart (m/s)
 const HAZARD_SAFE_TIME := 1.5  ## after a track hazard affects a kart, track hazards leave it alone this long (s)
+# ---- Shortcuts and skyways (track.gd, kart.gd) ----
+const SKY_HEIGHT := 11.0  ## how far above the main road a skyway runs (m)
+const SKY_PAD_SAMPLES := 5  ## length of a skyway's spring pad, in track samples
+const SKY_GAP_SAMPLES := 12  ## after the pad there is open air for this many samples before the elevated road begins
+const SKY_EXIT_SAMPLES := 2  ## the last samples of a skyway are back at ground level: karts fall off the end onto them
+const SKY_JUMP := 27.0  ## upward speed the spring pad gives (m/s)
+const SKY_LAUNCH_SPEED := 48.0  ## the spring pad also brings a slower kart up to this forward speed (m/s)
+const SKY_MARGIN := 3.0  ## run-off between the edge of an elevated road and its guard rail (m)
+const DROP_STEP := 1.5  ## a kart on the ground whose road drops away by more than this in one step is in the air (m)
+const BRANCH_BLEND := 12  ## a branch's surface eases into the main road's over this many samples at each end
+const BOT_PAD_AHEAD := 26  ## a bot heading for a skyway starts steering at its spring pad this many samples before it
 const LAPS := 3  ## laps per race
 
 # ---- Camera and kart look (main.gd, kart.gd) ----

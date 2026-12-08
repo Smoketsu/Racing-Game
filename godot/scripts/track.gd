@@ -48,8 +48,20 @@ var bags: Array[int] = []  ## the sample each row of Treat Bags sits at
 ## plus: is_zone, index (the sample it starts at) and lateral (metres left of the centre line).
 var hazards: Array[Dictionary] = []
 var hazard_looks: Array[Node3D] = []  ## what draws each hazard: a mover's model, or a zone's patch on the road
-var _hole: Array[bool] = []  ## per sample: true in the gap after a jump, where there is no road
-var _cut := false  ## while true, _ribbon leaves the gaps out
+## Shortcuts, alternate routes and skyways, from the branch.gd paths under this track. Each is a Dictionary:
+##   from, to - the main-loop samples where it leaves and rejoins
+##   width, margin - road width, and run-off between road edge and wall (m)
+##   samples  - its own samples, like the main ones, plus main (the main-loop sample each counts as for
+##              progress), and for a skyway high (up in the air there) and air (no road there yet)
+##   pad      - the sample its Treat Strip starts at, or -1
+##   lift     - above 0 for a skyway: how high it runs (m); side: which side of the main road its pad is on
+var branches: Array[Dictionary] = []
+@export var shelf_color := Color("b98b5a"):  ## colour of the shelf a skyway runs along
+	set(v): shelf_color = v; _queue()
+var _hole: Array[bool] = []  ## per main sample: true in the gap after a jump, where there is no road
+var _rs: Array = []  ## the samples _ribbon draws along: the main loop's, or a branch's
+var _open := false  ## whether that road is open-ended (a branch) rather than a loop
+var _mask: Array = []  ## per sample of that road: true where _ribbon draws nothing
 var _queued := false  ## a rebuild is already waiting for the end of this frame
 
 
@@ -91,6 +103,7 @@ func build() -> void:
 		samples.append({ "x": a.x, "z": a.z, "y": a.y, "tx": d.x, "tz": d.y, "nx": d.y, "nz": -d.x, "grade": 0.0, "slope": 0.0, "bank": 0.0 })
 	_features()
 	_bank()
+	_branches()
 	_mesh()
 
 
@@ -106,7 +119,7 @@ func _features() -> void:
 		if not "kind" in marker:
 			continue
 		var at: Vector3 = to_local(marker.global_position) if marker.is_inside_tree() else marker.position
-		var loc := locate(at.x, at.z)
+		var loc := _nearest_main(at.x, at.z, -1)
 		match marker.kind:
 			0: jumps.append(loc[0])
 			1: pads.append({ "index": loc[0], "offset": clampf(loc[1], -width / 2.0 + C.PAD_WIDTH / 2.0, width / 2.0 - C.PAD_WIDTH / 2.0) })
@@ -183,17 +196,18 @@ func point(s: Dictionary, lateral: float, up := 0.0) -> Vector3:
 ##   start, count - the stretch of samples it covers (count -1 = the whole lap)
 ##   dash         - 0 for a solid strip, or draw this many samples then skip as many
 func _ribbon(st: SurfaceTool, a: Array, b: Array, color: Color, start := 0, count := -1, dash := 0) -> void:
-	var n := samples.size()
+	var n := _rs.size()
 	if count < 0:
-		count = n
+		count = n - 1 if _open else n
 	st.set_color(color)
 	for i in count:
 		if dash > 0 and (i / dash) % 2 == 1:
 			continue
-		if _cut and _hole[posmod(start + i, n)]:
+		var at := mini(start + i, n - 1) if _open else posmod(start + i, n)
+		if _mask.size() > 0 and _mask[at]:
 			continue
-		var s0 := samples[posmod(start + i, n)]
-		var s1 := samples[posmod(start + i + 1, n)]
+		var s0: Dictionary = _rs[at]
+		var s1: Dictionary = _rs[mini(at + 1, n - 1)] if _open else _rs[posmod(at + 1, n)]
 		var p := [_edge(s0, a), _edge(s0, b), _edge(s1, a), _edge(s1, b)]
 		for k in [0, 1, 2, 1, 3, 2]:
 			st.add_vertex(p[k])
@@ -212,18 +226,62 @@ func _mesh() -> void:
 	var wall := half + C.OFFROAD_MARGIN
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_cut = true
-	_ribbon(st, [-half, 0.02], [half, 0.02], road_color)
-	_ribbon(st, [-0.25, 0.04], [0.25, 0.04], Color.WHITE, 0, -1, 2)  # dashed centre line
-	for side in [-1.0, 1.0]:
-		_ribbon(st, [side * half, 0.012], [side * wall, 0.012], shoulder_color)  # run-off
-		_ribbon(st, [side * half, 0.04], [side * (half - 1.0), 0.04], Color.WHITE)  # kerb
-		_ribbon(st, [side * half, 0.05], [side * (half - 1.0), 0.05], Color("ff6f61"), 0, -1, 1)  # kerb stripes
-		_ribbon(st, [side * wall, 0.0], [side * wall, 1.2], Color("fff4e0"))  # wall
-		_ribbon(st, [side * (wall - 0.05), 0.35], [side * (wall - 0.05), 0.85], Color("ff9d3c"), 0, -1, 2)  # wall stripes
-		_ribbon(st, [side * wall, 1.2], [side * (wall + 0.5), 1.2], Color("3a2a1a"))  # wall top
-		_ribbon(st, [side * wall, 0.0], [side * (wall + C.BERM_WIDTH), -0.02, true], shoulder_color)  # slope down to the floor
-	_cut = false
+	# Every road is drawn the same way: the main loop, then each branch. Kerbs, run-off and walls
+	# stop where they would stand on another road, which opens the junctions.
+	var roads: Array[Dictionary] = [{ "samples": samples, "width": width, "margin": C.OFFROAD_MARGIN, "open": false, "hole": _hole, "lift": 0.0 }]
+	for b in branches:
+		var gone: Array[bool] = []  # a skyway has no road in the open air after its pad, nor at the step down at its end
+		for i in b.samples.size():
+			var s: Dictionary = b.samples[i]
+			var next: Dictionary = b.samples[mini(i + 1, b.samples.size() - 1)]
+			gone.append(s.get("air", false) or next.get("air", false) or (s.get("high", false) and not next.get("high", false)))
+		roads.append({ "samples": b.samples, "width": b.width, "margin": b.margin, "open": true, "hole": gone, "lift": b.lift })
+	for road in roads:
+		road.foot = road.samples.filter(func(s): return not s.get("high", false))  # where it stands on the ground
+	for road in roads:
+		_rs = road.samples
+		_open = road.open
+		var edge: float = road.width / 2.0
+		var side0: float = edge + road.margin
+		_mask = road.hole
+		_ribbon(st, [-edge, 0.02], [edge, 0.02], road_color)
+		_ribbon(st, [-0.25, 0.04], [0.25, 0.04], Color.WHITE, 0, -1, 2)  # dashed centre line
+		for side in [-1.0, 1.0]:
+			var cuts := _junction_cuts(road, roads, side)
+			_mask = cuts.shoulder
+			_ribbon(st, [side * edge, 0.012], [side * side0, 0.012], shoulder_color)  # run-off
+			_mask = cuts.kerb
+			_ribbon(st, [side * edge, 0.04], [side * (edge - 1.0), 0.04], Color.WHITE)  # kerb
+			_ribbon(st, [side * edge, 0.05], [side * (edge - 1.0), 0.05], Color("ff6f61"), 0, -1, 1)  # kerb stripes
+			_mask = cuts.wall
+			_ribbon(st, [side * side0, 0.0], [side * side0, 1.2], Color("fff4e0"))  # wall
+			_ribbon(st, [side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], Color("ff9d3c"), 0, -1, 2)  # wall stripes
+			_ribbon(st, [side * side0, 1.2], [side * (side0 + 0.5), 1.2], Color("3a2a1a"))  # wall top
+			if road.lift == 0.0:
+				_mask = cuts.berm
+				_ribbon(st, [side * side0, 0.0], [side * (side0 + C.BERM_WIDTH), -0.02, true], shoulder_color)  # slope down to the floor
+		_mask = road.hole
+	for b in branches:
+		_rs = b.samples
+		_open = true
+		_mask = []
+		if b.pad >= 0:
+			_ribbon(st, [-C.PAD_WIDTH / 2.0, 0.05], [C.PAD_WIDTH / 2.0, 0.05], Color("ffd23f"), b.pad, C.PAD_SAMPLES)
+			_ribbon(st, [-C.PAD_WIDTH / 4.0, 0.056], [C.PAD_WIDTH / 4.0, 0.056], Color("ff9d3c"), b.pad, C.PAD_SAMPLES, 1)
+		if b.lift > 0.0:
+			# A skyway: the pink spring pad, and the shelf its elevated road runs along.
+			var edge: float = b.width / 2.0
+			_ribbon(st, [-edge, 0.06], [edge, 0.06], Color("ff4fa3"), 0, C.SKY_PAD_SAMPLES - 1)
+			_ribbon(st, [-edge + 2.0, 0.07], [edge - 2.0, 0.07], Color.WHITE, 0, C.SKY_PAD_SAMPLES - 1, 1)
+			_mask = roads[branches.find(b) + 1].hole
+			var out: float = edge + b.margin + 1.5
+			_ribbon(st, [-out, -0.06], [out, -0.06], shelf_color)
+			_ribbon(st, [-out, -2.0], [out, -2.0], shelf_color.darkened(0.25))
+			for side in [-1.0, 1.0]:
+				_ribbon(st, [side * out, -0.06], [side * out, -2.0], shelf_color.darkened(0.25))
+	_rs = samples
+	_open = false
+	_mask = []
 	var n := samples.size()
 	var extras: Array[Node3D] = []  # hoops, added beside the mesh below
 	for j in jumps:
@@ -257,6 +315,25 @@ func _mesh() -> void:
 		hoop.position = Vector3(mid.x, mid.y + 4.0, mid.z)
 		hoop.rotation = Vector3(PI / 2.0, atan2(mid.tx, mid.tz), 0.0)  # stood up, facing along the road
 		extras.append(hoop)
+	for b in branches:
+		if b.lift == 0.0:
+			continue
+		for i in b.samples.size():  # a leg under the shelf every few samples, unless it would stand on a road
+			var s: Dictionary = b.samples[i]
+			if i % 7 != 0 or not s.get("high", false) or s.get("air", false):
+				continue
+			if roads.any(func(r): return r.foot.any(func(o): return Vector2(o.x - s.x, o.z - s.z).length() < r.width / 2.0 + 4.0)):
+				continue
+			var leg := MeshInstance3D.new()
+			var post := BoxMesh.new()
+			post.size = Vector3(3.0, s.y - 2.0, 3.0)
+			var wood := StandardMaterial3D.new()
+			wood.albedo_color = shelf_color.darkened(0.25)
+			post.material = wood
+			leg.mesh = post
+			leg.position = Vector3(s.x, (s.y - 2.0) / 2.0, s.z)
+			leg.rotation.y = atan2(s.tx, s.tz)
+			extras.append(leg)
 	for p in pads:
 		_ribbon(st, [p.offset - C.PAD_WIDTH / 2.0, 0.05], [p.offset + C.PAD_WIDTH / 2.0, 0.05], Color("ffd23f"), p.index, C.PAD_SAMPLES)
 		_ribbon(st, [p.offset - C.PAD_WIDTH / 4.0, 0.056], [p.offset + C.PAD_WIDTH / 4.0, 0.056], Color("ff9d3c"), p.index, C.PAD_SAMPLES, 1)
@@ -357,9 +434,9 @@ func _arch(turn: float, wall: float) -> Array:
 	return [-wall * cos(turn), 1.2 + (C.TUNNEL_HEIGHT - 1.2) * sin(turn)]
 
 
-## Finds where a point is relative to the track: [index of the nearest sample, metres left of the centre line].
+## The main-loop sample nearest a point: [index, metres left of the centre line].
 ## hint is the sample found last time (only nearby samples are checked), or -1 to search the whole lap.
-func locate(x: float, z: float, hint := -1) -> Array:
+func _nearest_main(x: float, z: float, hint: int) -> Array:
 	var n := samples.size()
 	var from := 0 if hint < 0 else hint - C.LOCATE_WINDOW
 	var count := n if hint < 0 else 2 * C.LOCATE_WINDOW + 1
@@ -373,13 +450,158 @@ func locate(x: float, z: float, hint := -1) -> Array:
 			best_dist = dist
 			best = i
 	var b := samples[best]
-	return [best, (x - b.x) * b.nx + (z - b.z) * b.nz]
+	return [best, (x - b.x) * b.nx + (z - b.z) * b.nz, best_dist]
 
 
-## Height of the road surface under a point (m).
-func ground_y(x: float, z: float, hint := -1) -> float:
-	var loc := locate(x, z, hint)
-	var s := samples[loc[0]]
+## Finds where a point is relative to the track. Returns [index, lateral, branch, at]:
+##   index   - nearest main-loop sample; on a branch, the main sample that spot counts as
+##   lateral - metres left of the centre line of the road it is on
+##   branch  - which branch it is on (index into branches), or -1 on the main loop
+##   at      - on a branch, the nearest branch sample
+## hint is the main-loop sample found last time, or -1 to search everything. `on` is the branch the point
+## was on last time: a skyway's elevated part can only be reached from the skyway itself, never from below.
+func locate(x: float, z: float, hint := -1, on := -1) -> Array:
+	var best := [0, 0.0, -1, 0]
+	var best_dist := INF
+	if on >= 0 and branches[on].lift > 0.0:
+		var rows: Array = branches[on].samples
+		for at in rows.size():
+			var s: Dictionary = rows[at]
+			var dist: float = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z)
+			if dist < best_dist:
+				best_dist = dist
+				best = [s.main, (x - s.x) * s.nx + (z - s.z) * s.nz, on, at]
+		if rows[best[3]].get("high", false):
+			return best
+		best_dist = INF  # at its pad or its exit: the roads below count too
+	var main := _nearest_main(x, z, hint)
+	best = [main[0], main[1], -1, 0]
+	best_dist = main[2]
+	for number in branches.size():
+		var b := branches[number]
+		if hint >= 0 and (hint < b.from - C.LOCATE_WINDOW or hint > b.to + C.LOCATE_WINDOW):
+			continue  # this branch is elsewhere on the lap
+		for at in b.samples.size():
+			var s: Dictionary = b.samples[at]
+			var lateral: float = (x - s.x) * s.nx + (z - s.z) * s.nz
+			if b.lift > 0.0:
+				if s.get("high", false):
+					continue  # only reachable from the skyway itself
+				if at >= C.SKY_PAD_SAMPLES and number != on:
+					continue  # its exit is where it lands on the main road: only karts coming off it are there
+				if at < C.SKY_PAD_SAMPLES and absf(lateral) > b.width / 2.0:
+					continue  # only on the pad itself, not beside it
+			var dist: float = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z)
+			if dist < best_dist:
+				best_dist = dist
+				best = [s.main, lateral, number, at]
+	return best
+
+
+## The sample a locate() result refers to: a branch's, or the main loop's.
+func sample_of(loc: Array) -> Dictionary:
+	return branches[loc[2]].samples[loc[3]] if loc[2] >= 0 else samples[loc[0]]
+
+
+## Height of the road surface under a point (m). hint and on are as for locate.
+func ground_y(x: float, z: float, hint := -1, on := -1) -> float:
+	var loc := locate(x, z, hint, on)
+	var s := sample_of(loc)
 	var along: float = (x - s.x) * s.tx + (z - s.z) * s.tz
-	var reach := width / 2.0 + C.OFFROAD_MARGIN
+	var reach: float = (branches[loc[2]].width / 2.0 + branches[loc[2]].margin) if loc[2] >= 0 else width / 2.0 + C.OFFROAD_MARGIN
 	return s.y + along * s.grade - clampf(loc[1], -reach, reach) * s.slope
+
+
+## Reads the branch.gd paths under this track and cuts each into samples.
+func _branches() -> void:
+	branches.clear()
+	var n := samples.size()
+	for node in find_children("*", "Path3D", true, false):
+		if not "skyway" in node or node.curve == null or node.curve.point_count < 2:
+			continue
+		var length: float = node.curve.get_baked_length()
+		var count := int(round(length / C.SAMPLE_SPACING))
+		if count < 8:
+			continue
+		var pts: Array[Vector3] = []
+		for i in count + 1:
+			var p: Vector3 = node.curve.sample_baked(length * i / count, true)
+			pts.append(to_local(node.to_global(p)) if node.is_inside_tree() else node.transform * p)
+		var from: int = _nearest_main(pts[0].x, pts[0].z, -1)[0]
+		var to: int = _nearest_main(pts[count].x, pts[count].z, -1)[0]
+		if to <= from:
+			push_warning("Branch %s must rejoin the main road further round the lap than it leaves it (and not across the start line)." % node.name)
+			continue
+		var lift: float = C.SKY_HEIGHT if node.skyway else 0.0
+		var rows: Array[Dictionary] = []
+		for i in count:
+			var d := Vector2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z).normalized()
+			rows.append({ "x": pts[i].x, "z": pts[i].z, "tx": d.x, "tz": d.y, "nx": d.y, "nz": -d.x, "grade": 0.0, "slope": 0.0, "bank": 0.0,
+				"y": lerpf(samples[from].y, samples[to].y, float(i) / count),  # evenly from the main road's height where it leaves to where it rejoins
+				"main": from + (to - from) * i / count })
+		# Near each end, ease its surface into the main road's there, so the two meet without a step even on a banked turn.
+		for i in count:
+			var from_end := mini(i, count - 1 - i)
+			if from_end >= C.BRANCH_BLEND:
+				continue
+			var s := rows[i]
+			var near := _nearest_main(s.x, s.z, from if i < C.BRANCH_BLEND else to)
+			var m := samples[near[0]]
+			var w := 1.0 - float(from_end) / C.BRANCH_BLEND
+			s.y += (m.y - near[1] * m.slope - s.y) * w
+			s.slope += (m.slope - s.slope) * w
+		if lift > 0.0:
+			# A skyway: everything between the spring pad and the exit is lifted; just after the pad there is no road yet.
+			for i in range(C.SKY_PAD_SAMPLES, count - C.SKY_EXIT_SAMPLES):
+				rows[i].y += lift
+				rows[i].high = true
+				rows[i].air = i < C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES
+		for i in count:
+			var next := rows[mini(i + 1, count - 1)]
+			# (the step up to or down from a skyway is a cliff, not a slope)
+			rows[i].grade = (next.y - rows[i].y) / C.SAMPLE_SPACING if next.get("high", false) == rows[i].get("high", false) else 0.0
+		var first := _nearest_main(pts[0].x, pts[0].z, from)
+		branches.append({ "from": from, "to": to, "width": node.width, "margin": C.SKY_MARGIN if lift > 0.0 else C.OFFROAD_MARGIN, "samples": rows,
+			"pad": count / 2 if node.treat_strip else -1, "lift": lift, "side": signf(first[1]) })
+
+
+## Works out where one side of a road must leave out its run-off, kerb, wall and slope because another road is there.
+## Returns { shoulder, kerb, wall, berm }: for each, one true/false per sample of the road (true = leave it out).
+func _junction_cuts(road: Dictionary, roads: Array[Dictionary], side: float) -> Dictionary:
+	var count: int = road.samples.size()
+	var edge: float = road.width / 2.0
+	var side0: float = edge + road.margin
+	var out := { "shoulder": [], "kerb": [], "wall": [], "berm": [] }
+	for i in count:
+		var s: Dictionary = road.samples[i]
+		var cut := { "shoulder": road.hole[i], "kerb": road.hole[i], "wall": road.hole[i], "berm": road.hole[i] }
+		if not s.get("high", false):
+			for other in roads:
+				if other == road:
+					continue
+				var reach: float = other.width / 2.0 + other.margin
+				# A quick look first: is any of the other road near this sample at all?
+				var close := false
+				for o in other.foot:
+					if absf(o.x - s.x) < side0 + reach + C.BERM_WIDTH and absf(o.z - s.z) < side0 + reach + C.BERM_WIDTH:
+						close = true
+						break
+				if not close:
+					continue
+				var kerb := Vector2(s.x + s.nx * side * (edge - 0.5), s.z + s.nz * side * (edge - 0.5))
+				var mid := Vector2(s.x + s.nx * side * (edge + side0) / 2.0, s.z + s.nz * side * (edge + side0) / 2.0)
+				var wall := Vector2(s.x + s.nx * side * side0, s.z + s.nz * side * side0)
+				var far := Vector2(s.x + s.nx * side * (side0 + C.BERM_WIDTH), s.z + s.nz * side * (side0 + C.BERM_WIDTH))
+				for o in other.foot:
+					var at := Vector2(o.x, o.z)
+					if at.distance_to(kerb) < other.width / 2.0 - 0.3:
+						cut.kerb = true
+					if at.distance_to(wall) < reach - 0.3:
+						cut.wall = true
+					if at.distance_to(kerb) < other.width / 2.0 + 0.5 or at.distance_to(mid) < other.width / 2.0 + 0.5 or at.distance_to(wall) < other.width / 2.0 + 0.5:
+						cut.shoulder = true
+					if at.distance_to(far) < reach + 1.0 or at.distance_to(wall) < reach + 1.0:
+						cut.berm = true
+		for key in out:
+			out[key].append(cut[key])
+	return out

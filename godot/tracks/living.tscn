@@ -1,7 +1,8 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=32 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
+[ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
 [ext_resource type="PackedScene" path="res://models/prop-couch.glb" id="m_couch"]
 [ext_resource type="PackedScene" path="res://models/prop-tv.glb" id="m_tv"]
 [ext_resource type="PackedScene" path="res://models/prop-bookshelf.glb" id="m_bookshelf"]
@@ -15,6 +16,20 @@ _data = {
 "tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
 point_count = 12
+
+[sub_resource type="Curve3D" id="branch_0"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 6.27, 0, 0.893, 142.724, 0, -27.358, -6.288, 0, -0.751, 6.292, 0, 0.752, 161.533, 0, -24.679, -6.259, 0, -0.993, 6.249, 0, 0.991, 180.456, 0, -22.851, -5.963, 0, -2.113, 5.953, 0, 2.11, 198.985, 0, -18.737, -5.313, 0, -3.414, 5.328, 0, 3.423, 215.939, 0, -10.277, -4.715, 0, -4.227, 4.718, 0, 4.23, 230.721, 0, 1.656, -4.357, 0, -4.601, 4.358, 0, 4.602, 244.201, 0, 15.059, -4.116, 0, -4.819, 4.116, 0, 4.819, 256.854, 0, 29.25, -3.926, 0, -4.975, 3.926, 0, 4.975, 268.89, 0, 43.969, -3.76, 0, -5.102, 3.76, 0, 5.101, 280.409, 0, 59.096, -3.599, 0, -5.216, 3.599, 0, 5.217, 291.449, 0, 74.574, -3.421, 0, -5.335, 3.422, 0, 5.336, 301.998, 0, 90.391, -3.192, 0, -5.476, 3.19, 0, 5.473, 311.976, 0, 106.579, -2.772, 0, -5.696, 2.771, 0, 5.692, 321.139, 0, 123.228, -1.623, 0, -6.119, 1.617, 0, 6.096, 328.584, 0, 140.698, -0.275, 0, -6.301, 0.276, 0, 6.327, 330.758, 0, 159.493, 0.176, 0, -6.33, 0, 0, 0, 330.231, 0, 178.484),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 17
+
+[sub_resource type="Curve3D" id="branch_1"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, -3.326, 0, 5.358, 293.3, 0, 255.257, 3.137, 0, -5.471, -3.138, 0, 5.474, 283.322, 0, 271.332, 2.906, 0, -5.6, -2.907, 0, 5.601, 274.487, 0, 288.071, 2.966, 0, -5.569, -2.965, 0, 5.569, 265.884, 0, 304.933, 3.341, 0, -5.352, -3.338, 0, 5.347, 256.695, 0, 321.481, 4.182, 0, -4.716, -4.167, 0, 4.7, 245.872, 0, 336.987, 5.496, 0, -3.039, -5.459, 0, 3.019, 231.819, 0, 349.539, 6.217, 0, -0.522, -6.27, 0, 0.526, 213.831, 0, 354.705, 6.161, 0, 1.276, -6.174, 0, -1.278, 195.071, 0, 352.623, 5.928, 0, 2.149, -5.931, 0, -2.15, 176.986, 0, 347.076, 5.738, 0, 2.621, -5.739, 0, -2.621, 159.541, 0, 339.74, 5.604, 0, 2.899, -5.605, 0, -2.899, 142.569, 0, 331.359, 5.521, 0, 3.056, -5.52, 0, -3.056, 125.921, 0, 322.349, 5.496, 0, 3.1, -5.495, 0, -3.1, 109.449, 0, 313.023, 5.389, 0, 3.281, -5.386, 0, -3.279, 92.948, 0, 303.749, 5.102, 0, 3.706, -5.104, 0, -3.708, 77.143, 0, 293.353, 4.899, 0, 3.974, -6.859, 0, -5.564, 62.364, 0, 281.53, 6.832, 0, 5.597, 0, 0, 0, 41.867, 0, 264.739),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 18
 
 [sub_resource type="BoxMesh" id="box_0"]
 size = Vector3(1180.848, 390, 2)
@@ -86,6 +101,7 @@ ground_color = Color(0.851, 0.627, 0.4, 1)
 sky_color = Color(0.851, 0.925, 1, 1)
 gap_color = Color(1, 0.541, 0.396, 1)
 tunnel_color = Color(0.788, 0.6, 0.361, 1)
+shelf_color = Color(0.553, 0.353, 0.227, 1)
 ground_margin = 260
 
 [node name="Features" type="Node3D" parent="."]
@@ -157,6 +173,22 @@ size = 5
 along = -5
 sweep = 7
 rate = 0.8
+
+[node name="Branches" type="Node3D" parent="."]
+
+[node name="Skyway1" type="Path3D" parent="Branches"]
+curve = SubResource("branch_0")
+script = ExtResource("branch")
+width = 14
+treat_strip = true
+skyway = true
+
+[node name="Alternate2" type="Path3D" parent="Branches"]
+curve = SubResource("branch_1")
+script = ExtResource("branch")
+width = 28
+treat_strip = true
+skyway = false
 
 [node name="Room" type="Node3D" parent="."]
 
