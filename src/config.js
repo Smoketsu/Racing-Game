@@ -106,6 +106,9 @@ const model = (id, where, size, opts) => ({ kind: 'model', id, size, ...place(wh
 const box = (where, size, color, opts) => ({ kind: 'box', size, color, ...place(where), ...opts });
 // A table on four legs that the road can run under: size is [width, height, length] of the whole table.
 const table = (where, size, color, opts) => ({ kind: 'table', size, color, ...place(where), ...opts });
+// Something to drive under: a stand over the road at lap fraction "at", with a furniture model on top.
+//   id, size - the model and how big it is (m); color - the stand's colour
+const over = (at, id, size, color) => [table({ at, out: 0 }, [72, 40, 80], color), model(id, { at, out: 0 }, size, { y: 40 })];
 export const TABLE_LEG = 5; // thickness of a table leg (m)
 
 // Branch builders. Every track has a "branches" list: roads that leave the main loop and rejoin it further on.
@@ -167,6 +170,7 @@ export const TRACKS = {
       raised: { height: 90, edge: 60, side: '#f4f1ea', floor: { pattern: 'checker', a: '#f5f5f5', b: '#4a4a4a', tile: 80 } },
     },
     scenery: [
+      ...over(0.219, 'toaster', 60, '#c9995c'), // a bread board bridge with the toaster on it
       box([22, 481], [590, 330, 20], '#b3d4e0', { y: -90, turn: 180 }), // tiled backsplash behind the counter
       box([22, 448], [590, 90, 50], '#8d6e63', { y: 130, turn: 180 }), // wall cupboards above it
       model('fridge', [488, 188], 340, { y: -90 }),
@@ -202,6 +206,7 @@ export const TRACKS = {
       walls: { pattern: 'stripes', a: '#cfe3c8', b: '#bcd6b4', tile: 40, height: 300 },
     },
     scenery: [
+      ...over(0.84, 'couch', 95, '#8d5a3a'), // under the sofa
       table([0, 0], [150, 42, 110], '#8d5a3a', { turn: 0 }), // coffee table over the start straight
       box([0, 105], [300, 0.4, 100], '#c0392b', { turn: 0 }), // rug in the middle of the room
       box([0, 105], [270, 0.6, 76], '#e6b89c', { turn: 0 }),
@@ -262,6 +267,7 @@ export const TRACKS = {
       walls: { pattern: 'plain', a: '#c8e6c9', b: '#c8e6c9', tile: 50, height: 220 },
     },
     scenery: [
+      ...over(0.864, 'carrier', 60, '#b0bec5'),
       table({ at: 0.08, out: 0 }, [90, 50, 110], '#b0bec5'), // steel examination tables over the road
       table({ at: 0.6, out: 0 }, [90, 50, 110], '#b0bec5'),
       model('desk', [165, 95], 110),
@@ -292,6 +298,7 @@ export const TRACKS = {
       pool: { color: '#4fc3f7', depth: 5 },
     },
     scenery: [
+      ...over(0.06, 'shampoo', 60, '#f8bbd0'), // a bath caddy
       model('faucet', [-295, -140], 110),
       model('rubberduck', [-90, 10], 80, { y: -5, turn: 60, bob: 1.5, spin: 0.15, sway: 0.06 }), model('rubberduck', [110, -30], 50, { y: -5, turn: -120, bob: 1.2, spin: -0.2, sway: 0.08 }),
       model('shampoo', [315, 165], 60), model('soap', [-315, 165], 50),
@@ -320,6 +327,7 @@ export const TRACKS = {
       raised: { height: 60, edge: 40, side: '#9575cd', floor: { pattern: 'planks', a: '#a1887f', b: '#795548', tile: 60 } },
     },
     scenery: [
+      ...over(0.205, 'teddy', 70, '#f06292'), // a breakfast tray with teddy sitting on it
       box([5, 440], [560, 200, 24], '#6d4c41', { y: -60, turn: 180 }), // headboard
       model('pillow', [-165, 365], 110, { turn: 180 }), model('pillow', [-55, 365], 110, { turn: 180 }),
       model('teddy', [-110, 265], 120, { turn: 180, sway: 0.04 }),
@@ -348,6 +356,7 @@ export const TRACKS = {
       walls: { pattern: 'planks', a: '#a1887f', b: '#6d4c41', tile: 30, height: 50 }, // garden fence
     },
     scenery: [
+      ...over(0.47, 'flowerpot', 60, '#8d6e63'), ...over(0.7, 'wateringcan', 60, '#8d6e63'), // garden benches
       model('doghouse', [-20, -30], 120),
       model('tree', [-350, 250], 230, { sway: 0.02 }), model('tree', [310, -310], 230, { sway: 0.02 }), model('tree', [80, 40], 150, { sway: 0.03 }),
       model('shed', [320, 255], 150),
@@ -373,6 +382,7 @@ export const TRACKS = {
       walls: { pattern: 'checker', a: '#e3f2fd', b: '#ffffff', tile: 30, height: 260 },
     },
     scenery: [
+      box([0, 60], [640, 2, 2], '#eceff1', { y: 95, turn: 0 }), ...[-250, -160, -70, 20, 110, 200].map((x) => model('sock', [x, 60], 50, { y: 46, turn: 0, sway: 0.25 })), // a second washing line
       // A row of machines along the back wall.
       ...[-300, -150, 0, 150, 300].map((x, i) => model(i % 2 ? 'tumbledryer' : 'washer', [x, 222], 140)),
       model('ironingboard', [0, 0], 200, { turn: 90 }),
@@ -402,6 +412,7 @@ export const TRACKS = {
       walls: { pattern: 'planks', a: '#5d4037', b: '#3e2723', tile: 40, height: 265 },
     },
     scenery: [
+      ...[30, 120, 210].map((z) => box([0, z], [430, 8, 8], '#4e342e', { y: 92, turn: 0 })), // roof beams across the room, over the track
       // The sloping roof: two big panels leaning together over the middle, and the post that holds the ridge up.
       box([-172, 129], [425, 6, 460], '#6d4c41', { y: 140, turn: 0, tilt: 35 }),
       box([172, 129], [425, 6, 460], '#6d4c41', { y: 140, turn: 0, tilt: -35 }),
@@ -434,6 +445,7 @@ export const TRACKS = {
       walls: { pattern: 'stripes', a: '#b2dfdb', b: '#e0f2f1', tile: 50, height: 240 },
     },
     scenery: [
+      ...[-130, 0, 130].map((x, i) => box([x, 0], [80, 26, 3], ['#ef5350', '#ffa726', '#42a5f5'][i], { y: 55, turn: 90 })), // sale banners hanging over the start straight
       // Shelf units between the aisles, stacked with stock.
       ...[[165, 135, '#ef5350'], [55, 255, '#42a5f5'], [-55, 150, '#66bb6a'], [-165, 255, '#ffa726']].flatMap(([x, z, color]) => [
         box([x, z], [32, 70, 130], color, { turn: 0 }),
@@ -463,6 +475,7 @@ export const TRACKS = {
       walls: { pattern: 'bricks', a: '#8d4a3a', b: '#5d2f25', tile: 22, height: 320 }, // the buildings either side
     },
     scenery: [
+      ...over(0.935, 'trashcan', 50, '#5d4037'),
       // Lit windows in the buildings.
       ...[-300, -180, -60, 60, 180, 300].flatMap((x, i) => [
         box([x, -108], [34, 46, 3], i % 3 ? '#ffd54f' : '#37474f', { y: 80 }), box([x, -108], [34, 46, 3], i % 2 ? '#37474f' : '#ffd54f', { y: 190 }),
@@ -492,6 +505,7 @@ export const TRACKS = {
       walls: { pattern: 'stripes', a: '#f8bbd0', b: '#f48fb1', tile: 44, height: 260 },
     },
     scenery: [
+      ...over(0.59, 'pettub', 70, '#ce93d8'),
       ...[-130, 10, 150].map((z) => model('vanity', [-286, z], 110)), // dressing tables along one wall
       model('salonchair', [-50, -10], 110, { spin: 0.3 }),
       model('pettub', [75, 30], 120),
