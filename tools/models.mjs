@@ -17,7 +17,7 @@ const STYLE = 'cute chibi anime toy style, smooth rounded simple shapes, bright 
 
 // Every model: id (file name), prompt (what to make), faces (triangle budget).
 const cat = (id, coat) => ({ id: `cat-${id}`, faces: 6000, prompt: `A ${coat} cat sitting upright facing forward, front paws together, big head, big eyes, ${STYLE}` });
-const kart = (id, what) => ({ id: `kart-${id}`, faces: 6000, prompt: `A tiny go-kart made from ${what}, four chunky black wheels, empty open top with no driver, ${STYLE}` });
+const kart = (id, what) => ({ id: `kart-${id}`, faces: 6000, prompt: `A tiny toy car body made from ${what}, with no wheels at all and a flat underside, empty open top with no driver, ${STYLE}` }); // no wheels: the game adds its own, which spin
 const prop = (id, what) => ({ id: `prop-${id}`, faces: 3000, prompt: `${what}, single object, ${STYLE}` });
 const big = (id, what) => ({ id: `prop-${id}`, faces: 5000, prompt: `${what}, single object, ${STYLE}` }); // furniture that stands huge in a room
 export const MODELS = [

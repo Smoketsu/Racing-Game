@@ -468,6 +468,7 @@ export const TRACKS = {
       // Shelf units between the aisles, stacked with stock.
       ...[[165, 135, '#ef5350'], [55, 255, '#42a5f5'], [-55, 150, '#66bb6a'], [-165, 255, '#ffa726']].flatMap(([x, z, color]) => [
         box([x, z], [32, 70, 130], color, { turn: 0 }),
+        ...[18, 36, 54, 70].map((y) => box([x, z], [36, 2.5, 134], '#fff4e0', { y, turn: 0 })), // shelf boards
         model('kibblebag', [x, z - 35], 36, { y: 70 }), model('fishbowl', [x, z + 30], 30, { y: 70 }),
       ]),
       ...[-200, -60, 80, 220].map((x) => model('aquarium', [x, 345], 110)), // fish tanks along the back wall
@@ -671,24 +672,24 @@ export const FINISH_GRACE = 20; // seconds the server keeps a race running after
 // ---- 3D models (src/main.js; files are made by tools/models.mjs) ----
 export const CAT_HEIGHT = 2.1; // how tall a cat model stands in its kart (m)
 export const CAT_SINK = 0.45; // how far the cat sits down into the kart, as a share of the kart model's height (0-1)
+export const KART_CLEARANCE = 0.3; // how far the kart body rides above the ground, on its wheels (m)
 export const KART_LENGTH_PAD = 0.9; // a kart model is this much longer than its physics body, so wheels and trim stick out (m)
 export const GATE_COUNT = 5; // pairs of giant props standing either side of the road, spread round the lap
 export const GATE_SIZE = 16; // how big those giant props are (m)
 export const MODEL_FACING = -Math.PI / 2; // turn applied to every model: the generator makes them facing +X, the game wants +Z (rad)
 // Turn for single models that came out facing some other way, by model id (rad); replaces MODEL_FACING for that model.
 export const MODEL_YAW = {
-  'kart-can': 0, // generated lengthwise along +X with the lid at +X; this puts the open lid at the back
-  'kart-sink': 0, // generated lengthwise along X; this puts the tap at the back
+  'kart-can': Math.PI, // generated lengthwise along X; this puts its open lid at the front, where it does not hide the cat from the camera
 };
 
 // ---- Camera and visuals (src/main.js) ----
-export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)
+export const CAM_DISTANCE = 7.5; // how far behind the kart the camera sits (m)
 export const CAM_HEIGHT = 3.2; // how high above the ground the camera sits (m)
 export const CAM_LOOK_AHEAD = 6; // the camera aims at a point this far in front of the kart (m)
-export const CAM_FOLLOW = 6; // how quickly the camera catches up with the kart (higher = stiffer)
+export const CAM_FOLLOW = 8; // how quickly the camera catches up with the kart (higher = stiffer)
 export const CAM_FOV = 58; // field of view when standing still (degrees)
-export const CAM_SPEED_FOV = 78; // field of view at top speed; the view widens as the kart speeds up, which is most of the sense of speed (degrees)
-export const CAM_BOOST_FOV = 92; // field of view while boosting (degrees)
+export const CAM_SPEED_FOV = 70; // field of view at top speed; the view widens as the kart speeds up, which is most of the sense of speed (degrees)
+export const CAM_BOOST_FOV = 80; // field of view while boosting (degrees)
 export const SPEED_LINES_FROM = 0.8; // share of top speed at which anime speed lines start to fade in (0-1)
 export const SPEED_LINES_OPACITY = [0.25, 0.8]; // speed-line strength at top speed, and while boosting (0-1)
 export const BODY_ROLL = 0.2; // how far the kart body leans at full steering lock (rad)
@@ -699,7 +700,7 @@ export const WHEEL_STEER = 0.5; // how far the front wheels turn at full steerin
 export const DRIFT_YAW = 0.3; // extra angle the kart body swings into a drift, on top of the real slide (rad)
 export const LAND_SQUASH = 0.3; // how much the kart squashes flat when it lands from a jump, as a share of its height (0-1)
 export const PUFF_COUNT = 260; // most smoke and dust puffs on screen at once; the oldest are reused
-export const PUFF_LIFE = 0.55; // how long a puff lasts (s)
+export const PUFF_LIFE = 0.4; // how long a puff lasts (s)
 export const PUFF_EVERY = 0.05; // a drifting, boosting or off-road kart makes puffs this often (s)
 export const SKID_COUNT = 500; // most tyre marks on the road at once; the oldest are reused
 export const SKID_EVERY = 1.3; // a drifting kart leaves a pair of tyre marks every this many metres

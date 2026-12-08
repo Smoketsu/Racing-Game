@@ -496,6 +496,17 @@ function showTrack(id) {
     piece.position.set(p.x, y, p.z);
     piece.rotation.y = p.turn;
     trackGroup.add(piece);
+    // A soft shadow on the floor under anything standing on it, so furniture looks planted and not pasted on.
+    if (y <= 1 && (p.kind !== 'box' || p.size[1] > 3)) {
+      const [sw, sl] = p.kind === 'model' ? [p.size * 0.8, p.size * 0.8] : [p.size[0] * 1.1, p.size[2] * 1.1]; // the shadow's width and length (m)
+      const shade = new THREE.Mesh(p.kind === 'model' ? new THREE.CircleGeometry(0.5, 24) : new THREE.PlaneGeometry(1, 1), shadowMat);
+      shade.userData.shared = true; // (shares the karts' shadow material; its small geometry is left to the garbage collector)
+      shade.scale.set(sw, sl, 1);
+      shade.rotation.set(-Math.PI / 2, 0, p.turn);
+      shade.position.set(p.x, y + 0.09, p.z);
+      shade.renderOrder = -0.5; // over the floor, under everything else
+      trackGroup.add(shade);
+    }
     if (p.bob || p.spin || p.sway) moving.push({ piece, y, turn: p.turn, tilt: piece.rotation.z, ...p, phase: moving.length * 1.7 });
   }
 
@@ -585,14 +596,14 @@ function makeKart(driver) {
   // Swap in the real models when they have loaded. The cat sits partly sunk into the kart.
   loadModel(`kart-${kart.id}`).then(() => {
     const model = getModel(`kart-${kart.id}`, l + C.KART_LENGTH_PAD, 'z');
-    if (model) { body.remove(kartShape); body.add(model); }
+    if (model) { model.position.y = C.KART_CLEARANCE; body.remove(kartShape); body.add(model); } // (the models have no wheels of their own: the body rides above the ground on the game's)
   });
   Promise.all([loadModel(`cat-${cat.id}`), loadModel(`kart-${kart.id}`)]).then(() => {
     const model = getModel(`cat-${cat.id}`, C.CAT_HEIGHT);
     if (!model) return;
     const kartModel = templates[`kart-${kart.id}`]; // null if only the cat loaded
     const kartHeight = kartModel ? kartModel.size.y * (l + C.KART_LENGTH_PAD) / kartModel.size.z : top; // height of the kart on screen (m)
-    model.position.y = Math.min(kartHeight * (1 - C.CAT_SINK), top); // never above the physics body's top, so tall trim (a tap, a lid) does not lift the cat
+    model.position.y = C.KART_CLEARANCE + Math.min(kartHeight * (1 - C.CAT_SINK), top); // never above the physics body's top, so tall trim (a tap, a lid) does not lift the cat
     body.remove(catShape);
     body.add(model);
   });
@@ -624,7 +635,7 @@ scene.add(puffMesh);
 const puffs = Array.from({ length: C.PUFF_COUNT }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, size: 0 }));
 let nextPuff = 0; // which puff is reused next
 const puffColor = new THREE.Color(), puffMatrix = new THREE.Matrix4();
-function puff(x, y, z, color, size = 0.65, spread = 1.5) {
+function puff(x, y, z, color, size = 0.45, spread = 1.5) {
   Object.assign(puffs[nextPuff], { x, y, z, vx: (Math.random() - 0.5) * spread, vy: 0.8 + Math.random() * 1.2, vz: (Math.random() - 0.5) * spread, life: C.PUFF_LIFE, size: size * (0.7 + Math.random() * 0.6) });
   puffMesh.setColorAt(nextPuff, puffColor.set(color));
   puffMesh.instanceColor.needsUpdate = true;
