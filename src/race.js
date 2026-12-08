@@ -108,7 +108,11 @@ export function botInput(k, track) {
   const lane = k.lane * (next?.width ?? track.width) / track.width; // squeezed in on narrow roads
   let diff = Math.atan2(s.x + s.nx * lane - k.x, s.z + s.nz * lane - k.z) - k.heading; // heading error (rad)
   diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrapped to -pi..pi
-  const steer = Math.max(-1, Math.min(1, -diff * C.BOT_STEER_GAIN));
+  // Aiming ahead cuts corners, so also steer away from whichever road edge the kart has drifted close to.
+  const half = (next?.width ?? track.width) / 2;
+  const off = (k.lateral - lane) / half; // how far from its lane, as a share of half the road (+ is left)
+  const away = Math.sign(off) * Math.max(0, Math.abs(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN; // + steers right, back from the left edge
+  const steer = Math.max(-1, Math.min(1, -diff * C.BOT_STEER_GAIN + away));
   // Keep an existing drift while still turning the same way; start one for a sharp turn.
   const drift = k.driftDir ? Math.sign(steer) === k.driftDir : Math.abs(diff) > C.BOT_DRIFT_ANGLE;
   return { steer, brake: false, drift };

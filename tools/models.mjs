@@ -36,7 +36,7 @@ export const MODELS = [
   kart('basket', 'a blue plastic laundry basket'),
   kart('litter', 'a grey plastic cat litter tray'),
   prop('mug', 'A big coffee mug'), prop('toaster', 'A retro toaster with toast popping out'),
-  prop('sofa', 'A plump red sofa'), prop('yarnbasket', 'A wicker basket full of colourful yarn balls'),
+  prop('yarnbasket', 'A wicker basket full of colourful yarn balls'),
   prop('coffeecup', 'A takeaway coffee cup with a cat face latte art lid'), prop('cupcake', 'A pink frosted cupcake with cat ears'),
   prop('carrier', 'A blue plastic pet carrier crate'), prop('pillbottle', 'A medicine pill bottle with a paw print label'),
   prop('rubberduck', 'A yellow rubber duck'), prop('soap', 'A bar of soap with bubbles on a soap dish'),

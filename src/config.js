@@ -32,10 +32,10 @@ export const BOOST_SPEED_MULT = 1.35; // top-speed multiplier during any boost
 export const PAD_BOOST_TIME = 1.0; // boost duration from driving over a Treat Strip (s)
 
 // ---- Tracks (src/track.js) ----
-export const BANK_MAX = 0.3; // steepest banking on the tightest turns: how far the road tilts, outside edge up (rad)
-export const BANK_FROM = 1 / 220; // turns gentler than this are not banked at all (curvature, 1 / turn radius in m)
-export const BANK_FULL = 1 / 90; // turns at least this tight get the full BANK_MAX
-export const BANK_WINDOW = 8; // banking is worked out from the turn averaged over this many samples either side, so it eases in and out
+export const BANK_MAX = 0.2; // steepest banking on the tightest turns: how far the road tilts, outside edge up (rad)
+export const BANK_FROM = 1 / 125; // turns gentler than this are not banked at all (curvature, 1 / turn radius in m)
+export const BANK_FULL = 1 / 85; // turns at least this tight get the full BANK_MAX
+export const BANK_WINDOW = 12; // banking is worked out from the turn averaged over this many samples either side, so it eases in and out
 export const BANK_GRIP = 0.8; // on a fully banked turn, this share of the usual weakening of steering at speed is taken away, so the turn can be held flat out without a drift (0-1)
 export const SLOPE_SPEED = 0.5; // top speed changes by this share of the road's gradient: with 0.5, a 10% climb is 5% slower and a 10% descent 5% faster
 export const MAP_SCALE = 1.3; // every track's layout, room and scenery below is written at its original size and enlarged by this
@@ -191,7 +191,7 @@ export const TRACKS = {
     jumps: [0.49, 0.91],
     bags: [0.2, 0.44, 0.8],
     colors: { road: '#7a4b3a', groundA: '#d9a066', groundB: '#b97a45', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'] },
-    props: ['sofa', 'yarnbasket'],
+    props: ['couch', 'yarnbasket'],
     room: {
       margin: 200, ground: { pattern: 'planks', tile: 36 }, // wooden floorboards
       walls: { pattern: 'stripes', a: '#cfe3c8', b: '#bcd6b4', tile: 40, height: 300 },
@@ -555,6 +555,8 @@ export const BOT_SKILLS = [0.8, 0.82, 0.84, 0.86, 0.88, 0.91, 0.94]; // share of
 export const MAX_PLAYERS = 8; // karts per race, humans plus bots
 export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
 export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
+export const BOT_EDGE_FROM = 0.4; // a bot starts steering back toward its lane once it is this far from it, as a share of half the road width (0-1)
+export const BOT_EDGE_GAIN = 2; // how hard it steers back, per half road width beyond that
 export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
 export const BOT_LANE_SPREAD = 8; // bots' preferred lanes are spread this far either side of the centre line (m)
 

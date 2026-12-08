@@ -228,12 +228,13 @@ function showTrack(id) {
     ribbonRoad = road;
     // Kerbs and walls stop where they would stand on another road, which opens the junctions.
     // (Only strips that lie wholly on one side of the centre line: the road surface itself is never cut.)
-    ribbonGap = (s, lateral, far) => lateral * far > 0 && Math.abs(lateral) > edge - 1.5 && roads.some((other) => {
+    const gap = (s, lateral, far) => lateral * far > 0 && Math.abs(lateral) > edge - 1.5 && roads.some((other) => {
       if (other === road) return false;
       const reach = other.width / 2 + (Math.abs(lateral) > edge ? C.OFFROAD_MARGIN : 0) - 0.3; // inside the other road (kerbs) or its walls (walls)
       const x = s.x + s.nx * lateral, z = s.z + s.nz * lateral;
       return other.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < reach * reach);
     });
+    ribbonGap = null;
     ribbon([-edge, 0.02], [edge, 0.02], colors.road); // road
     // Surface pattern (tiles, planks, lino): bands of a darker shade across the road, and thin lines along it.
     if (band) ribbon([-edge + 1, 0.028], [edge - 1, 0.028], seam, 0, undefined, band);
@@ -243,13 +244,15 @@ function showTrack(id) {
     }
     ribbon([-0.25, 0.04], [0.25, 0.04], '#ffffff', 0, undefined, 2); // dashed centre line
     for (const side of [-1, 1]) {
+      ribbon([side * edge, 0.012], [side * side0, 0.012], colors.groundB); // the strip between road and wall, which has to rise and tilt with the road
+      ribbonGap = gap; // from here on: kerbs, walls and embankments, which open up at junctions
       ribbon([side * edge, 0.04], [side * (edge - 1), 0.04], '#ffffff'); // kerb
       ribbon([side * edge, 0.05], [side * (edge - 1), 0.05], '#ff6f61', 0, undefined, 1); // kerb stripes
       ribbon([side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
       ribbon([side * side0, 0], [side * side0, 1.2], '#fff4e0'); // wall
-      ribbon([side * edge, 0.012], [side * side0, 0.012], colors.groundB); // the strip between road and wall, which has to rise and tilt with the road
-      ribbon([side * side0, 0], [side * side0, -0.5, true], colors.groundB); // embankment: fills in under the wall wherever the road is above the floor
+      ribbon([side * side0, 0], [side * side0, -(C.TRACKS[id].room.pool?.depth ?? 0) - 0.5, true], colors.groundB); // embankment: fills in under the wall wherever the road is above the floor (and forms the side of a pool)
       ribbon([side * side0, 1.2], [side * (side0 + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
+      ribbonGap = null;
     }
     if (road.pad != null) ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
   }
@@ -324,7 +327,6 @@ function showTrack(id) {
     // A sunken pool fills the inside of the loop: cut a hole in the surface along the inner wall, and put water below.
     const inner = Math.sign(locate(track, (minX + maxX) / 2, (minZ + maxZ) / 2, null).lateral) * wall; // the inner wall, as a lateral offset
     top.holes.push(new THREE.Path(track.samples.map((s) => new THREE.Vector2(s.x + s.nx * inner, -(s.z + s.nz * inner)))));
-    ribbon([inner, 0], [inner, -def.pool.depth, true], '#ffffff'); // the pool's side, from the rim down to the water
     const water = flat(new THREE.PlaneGeometry(maxX - minX, maxZ - minZ), new THREE.MeshBasicMaterial({ color: def.pool.color }));
     water.position.set((minX + maxX) / 2, -def.pool.depth, (minZ + maxZ) / 2);
     water.renderOrder = -2; // before the surface round it, which is drawn without depth and would otherwise be painted over
@@ -845,7 +847,8 @@ if (location.hash.startsWith('#view-') && C.TRACKS[location.hash.slice(6)]) {
   camera.updateProjectionMatrix();
   camera.position.set(x0 + w * 0.3, Math.max(w, l) * 0.55, z0 - l * 0.25);
   camera.lookAt(x0 + w / 2, 0, z0 + l * 0.45);
-  window.__camera = camera; // debug handle, so a test script can move the view
+  window.__camera = camera; // debug handles, so a test script can move the view
+  window.__view = { x0, z0, w, l, track };
   renderer.setAnimationLoop(() => renderer.render(scene, camera));
   throw new Error('track overview shown; the game is not started'); // stops the game loop from starting
 }

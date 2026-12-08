@@ -337,11 +337,11 @@ test('elevation: tight turns are banked, hills slow the climb, and the surface h
     }
     assert.ok(course.samples.every((s) => s.y >= -0.01), `${id}: the road never dips under the floor`);
   }
-  // The alley's hairpin ends are fully banked, inside edge low; its long straights are flat.
+  // The alley's hairpin ends are banked, inside edge low; its long straights are flat.
   const alley = buildTrack(C.TRACKS.alley);
-  assert.ok(Math.max(...alley.samples.map((s) => s.bank)) > 0.95);
+  assert.ok(Math.max(...alley.samples.map((s) => s.bank)) > 0.5);
   assert.ok(alley.samples.filter((s) => s.bank < 0.1).length > alley.samples.length / 4);
-  const banked = alley.samples.find((s) => s.bank > 0.95);
+  const banked = alley.samples.find((s) => s.bank > 0.5);
   const here = alley.samples.indexOf(banked), next = alley.samples[here + 1];
   const turningLeft = (next.tx - banked.tx) * banked.nx + (next.tz - banked.tz) * banked.nz > 0;
   assert.equal(banked.slope > 0, turningLeft, 'the inside of the turn is the low side');
