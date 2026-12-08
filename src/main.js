@@ -180,6 +180,7 @@ let mapPath = null; // the track outline for the minimap, in minimap pixels
 let ribbonRoad = null; // the road ribbon() draws along: { samples, open } - the main loop, or a branch (open = does not join up with itself)
 let ribbonGap = null; // (sample, lateral of one edge, lateral of the other) => true where ribbon() should leave a gap: kerbs and walls that would block another road
 let ribbonHole = null; // per-sample flags for the road being drawn: true where ribbon() leaves it out altogether (the gap after a jump)
+let moving = []; // scenery of the current track that moves: { piece, y, turn, tilt, bob, spin, sway, pulse, phase } (see animateScenery)
 let hazardLooks = []; // hazardLooks[i] draws track.hazards[i]: a mover's model, or a zone's patch on the road
 let toMap = null; // converts a world position to minimap pixels: (x, z) -> [px, py]
 
@@ -217,6 +218,7 @@ function showTrack(id) {
   track = builtTracks[id] ??= buildTrack(C.TRACKS[id]);
   const colors = C.TRACKS[id].colors;
   clear(trackGroup);
+  moving = [];
   scene.background.set(colors.sky);
   scene.fog.color.set(colors.sky);
 
@@ -327,6 +329,7 @@ function showTrack(id) {
     hoop.position.set(mid.x, mid.y + 4, mid.z);
     hoop.rotation.y = Math.atan2(mid.tx, mid.tz); // facing along the road
     trackGroup.add(hoop);
+    moving.push({ piece: hoop, pulse: 0.06, phase: j });
   }
   for (const p of track.pads) {
     ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
@@ -448,6 +451,7 @@ function showTrack(id) {
     piece.position.set(p.x, y, p.z);
     piece.rotation.y = p.turn;
     trackGroup.add(piece);
+    if (p.bob || p.spin || p.sway) moving.push({ piece, y, turn: p.turn, tilt: piece.rotation.z, ...p, phase: moving.length * 1.7 });
   }
 
   // Minimap outline. North (+Z) is up; X is flipped so left turns look like left turns.
@@ -469,6 +473,18 @@ function drawHazards(time) {
     if (p.x !== look.position.x || p.z !== look.position.z) look.rotation.y = Math.atan2(p.x - look.position.x, p.z - look.position.z); // face the way it moves
     look.position.set(p.x, groundAt(track, p.x, p.z, null).y, p.z);
   });
+}
+
+// Moves the scenery that has motion (see bob, spin, sway in the scenery builders in config.js, and the hoops, which pulse).
+//   time - seconds; each piece is given its own phase so they do not all move together
+function animateScenery(time) {
+  for (const m of moving) {
+    const t = time + m.phase;
+    if (m.bob) m.piece.position.y = m.y + Math.sin(t * 1.6) * m.bob;
+    if (m.spin) m.piece.rotation.y = m.turn + t * m.spin;
+    if (m.sway) m.piece.rotation.z = m.tilt + Math.sin(t * 1.3) * m.sway;
+    if (m.pulse) m.piece.scale.setScalar(1 + Math.sin(t * 4) * m.pulse);
+  }
 }
 
 // ---- Placeholder cats and karts (primitives; see README for the plan to swap in real models) ----
@@ -563,7 +579,7 @@ scene.add(puffMesh);
 const puffs = Array.from({ length: C.PUFF_COUNT }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, size: 0 }));
 let nextPuff = 0; // which puff is reused next
 const puffColor = new THREE.Color(), puffMatrix = new THREE.Matrix4();
-function puff(x, y, z, color, size = 0.9, spread = 1.5) {
+function puff(x, y, z, color, size = 0.65, spread = 1.5) {
   Object.assign(puffs[nextPuff], { x, y, z, vx: (Math.random() - 0.5) * spread, vy: 0.8 + Math.random() * 1.2, vz: (Math.random() - 0.5) * spread, life: C.PUFF_LIFE, size: size * (0.7 + Math.random() * 0.6) });
   puffMesh.setColorAt(nextPuff, puffColor.set(color));
   puffMesh.instanceColor.needsUpdate = true;
@@ -942,6 +958,7 @@ function drawRace(dt) {
 function frame(now) {
   const dt = Math.min((now - last) / 1000, C.MAX_FRAME_TIME); // seconds since last frame, capped
   last = now;
+  animateScenery(now / 1000);
   if (race) {
     stepRace(race, input, dt);
     if (socket && !race.authority) {

@@ -99,6 +99,10 @@ Each track is built as the place it is named after, not a road with props:
 | Alley Cat Alley | Cobbles between tall brick buildings with lit windows, dumpsters and street lamps |
 | Grooming Salon | Checkered floor, dressing tables with mirrors, salon chair, pet tub, and grooming tables over the road |
 
+Some scenery moves: the bathtub ducks bob and drift round, the laundry socks
+swing on their line, the rocking horse rocks, trees sway, and the hoops over
+the jumps pulse. Any piece can be given `bob`, `spin` or `sway`.
+
 A room is two entries per track in `TRACKS` in `src/config.js`: `room` (floor and
 wall patterns, how far out the walls stand, whether the track is raised on top
 of something, a sunken pool) and `scenery` (furniture models, plain blocks, and

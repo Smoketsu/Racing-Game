@@ -97,6 +97,8 @@ const zone = (at, length, color, opts) => ({ kind: 'zone', at, length, color, ..
 // opts may give: y (height of its underside above the track, m; negative for things standing on the floor
 // below a raised track), turn (degrees; left out, it faces into the room away from the nearest wall, or the road),
 // and for box only tilt (degrees it leans over sideways).
+// Motion, for any piece: bob (it floats up and down this many metres), spin (it turns steadily, rad/s),
+// sway (it rocks from side to side by this many radians).
 const place = (where) => (Array.isArray(where) ? { x: where[0], z: where[1] } : where);
 // A furniture model (public/models/prop-<id>.glb), size metres along its longest side.
 const model = (id, where, size, opts) => ({ kind: 'model', id, size, ...place(where), ...opts });
@@ -169,7 +171,7 @@ export const TRACKS = {
       box([22, 448], [590, 90, 50], '#8d6e63', { y: 130, turn: 180 }), // wall cupboards above it
       model('fridge', [488, 188], 340, { y: -90 }),
       model('faucet', { at: 0.49, out: 39 }, 34), // the tap over the sink jump
-      model('kettle', [38, 188], 70),
+      model('kettle', [38, 188], 70, { sway: 0.03, bob: 0.4 }),
       model('toaster', [-88, 88], 55),
       model('mug', [88, 300], 40),
     ],
@@ -207,7 +209,7 @@ export const TRACKS = {
       model('tv', [0, 420], 200),
       model('bookshelf', [-370, 150], 230),
       model('armchair', [340, 150], 120),
-      model('yarnbasket', [-140, 105], 50),
+      model('yarnbasket', [-140, 105], 50, { sway: 0.05 }),
     ],
     branches: [shortcut(0.12, 0.28), alternate(0.3, 0.46, [[0.348, 54], [0.412, 54]])],
     tunnels: [[0.62, 30]], // a cardboard box
@@ -236,7 +238,7 @@ export const TRACKS = {
         model('chair', { at, out: 78 }, 80), model('chair', { at, out: -78 }, 80),
       ]),
       table([0, -10], [130, 55, 130], '#6d4c41', { turn: 0 }), // the big table in the middle
-      model('coffeecup', [-20, -20], 45, { y: 55 }), model('cupcake', [25, 10], 40, { y: 55 }),
+      model('coffeecup', [-20, -20], 45, { y: 55 }), model('cupcake', [25, 10], 40, { y: 55, spin: 0.5 }),
       box([0, 270], [330, 60, 50], '#8d6e63'), // the serving counter
       model('espresso', [-80, 270], 80, { y: 60 }), model('cupcake', [40, 270], 45, { y: 60 }), model('coffeecup', [110, 270], 40, { y: 60 }),
     ],
@@ -263,7 +265,7 @@ export const TRACKS = {
       table({ at: 0.08, out: 0 }, [90, 50, 110], '#b0bec5'), // steel examination tables over the road
       table({ at: 0.6, out: 0 }, [90, 50, 110], '#b0bec5'),
       model('desk', [165, 95], 110),
-      model('carrier', [-185, 95], 80),
+      model('carrier', [-185, 95], 80, { sway: 0.05 }),
       model('cabinet', [-378, 100], 130), model('cabinet', [378, 100], 130),
       box([-150, 333], [70, 150, 5], '#80cbc4'), box([150, 333], [70, 150, 5], '#80cbc4'), // doors
       box([0, 333], [50, 16, 5], '#ef5350', { y: 120 }), box([0, 333], [16, 50, 5], '#ef5350', { y: 103 }), // red cross
@@ -291,7 +293,7 @@ export const TRACKS = {
     },
     scenery: [
       model('faucet', [-295, -140], 110),
-      model('rubberduck', [-90, 10], 80, { y: -5, turn: 60 }), model('rubberduck', [110, -30], 50, { y: -5, turn: -120 }),
+      model('rubberduck', [-90, 10], 80, { y: -5, turn: 60, bob: 1.5, spin: 0.15, sway: 0.06 }), model('rubberduck', [110, -30], 50, { y: -5, turn: -120, bob: 1.2, spin: -0.2, sway: 0.08 }),
       model('shampoo', [315, 165], 60), model('soap', [-315, 165], 50),
       model('toilet', [440, -250], 250, { y: -70 }),
       box([0, -290], [260, 1, 120], '#f8bbd0', { y: -70, turn: 0 }), // bath mat on the floor
@@ -320,7 +322,7 @@ export const TRACKS = {
     scenery: [
       box([5, 440], [560, 200, 24], '#6d4c41', { y: -60, turn: 180 }), // headboard
       model('pillow', [-165, 365], 110, { turn: 180 }), model('pillow', [-55, 365], 110, { turn: 180 }),
-      model('teddy', [-110, 265], 120, { turn: 180 }),
+      model('teddy', [-110, 265], 120, { turn: 180, sway: 0.04 }),
       model('nightstand', [385, 420], 210, { y: -60, turn: 180 }),
       model('wardrobe', [-405, 120], 330, { y: -60 }),
       model('slipper', [360, -130], 110, { y: -60 }), model('slipper', [400, -40], 110, { y: -60 }),
@@ -347,7 +349,7 @@ export const TRACKS = {
     },
     scenery: [
       model('doghouse', [-20, -30], 120),
-      model('tree', [-350, 250], 230), model('tree', [310, -310], 230), model('tree', [80, 40], 150),
+      model('tree', [-350, 250], 230, { sway: 0.02 }), model('tree', [310, -310], 230, { sway: 0.02 }), model('tree', [80, 40], 150, { sway: 0.03 }),
       model('shed', [320, 255], 150),
       model('wateringcan', [-120, 40], 60), model('flowerpot', [-350, -310], 80),
     ],
@@ -376,7 +378,7 @@ export const TRACKS = {
       model('ironingboard', [0, 0], 200, { turn: 90 }),
       model('detergent', [-150, 20], 70), model('detergent', [330, -215], 90),
       box([0, -60], [640, 2, 2], '#eceff1', { y: 95, turn: 0 }), // washing line across the room
-      ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0 })),
+      ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0, sway: 0.25 })),
     ],
     branches: [shortcut(0.14, 0.33), shortcut(0.7, 0.86), alternate(0.43, 0.57, [[0.472, -54], [0.528, -54]])],
     tunnels: [[0.6, 22]], // a steel air duct
@@ -406,7 +408,7 @@ export const TRACKS = {
       box([0, 75], [10, 258, 10], '#4e342e'),
       box([0, 353], [70, 70, 4], '#ffe082', { y: 120 }), // window in the end wall
       model('boxstack', [-120, 72], 85), model('boxstack', [300, 300], 110),
-      model('rockinghorse', [110, 72], 85),
+      model('rockinghorse', [110, 72], 85, { sway: 0.12 }),
       model('oldtrunk', [-300, 300], 90),
     ],
     branches: [shortcut(0.1, 0.3), alternate(0.36, 0.52, [[0.408, -54], [0.472, -54]])],
@@ -438,7 +440,7 @@ export const TRACKS = {
         model('kibblebag', [x, z - 35], 36, { y: 70 }), model('fishbowl', [x, z + 30], 30, { y: 70 }),
       ]),
       ...[-200, -60, 80, 220].map((x) => model('aquarium', [x, 345], 110)), // fish tanks along the back wall
-      model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120),
+      model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120, { sway: 0.07 }),
     ],
     branches: [shortcut(0.79, 0.91), alternate(0.03, 0.13, [[0.06, -54], [0.1, -54]])],
     tunnels: [[0.29, 22]], // a see-through hamster tube
@@ -468,7 +470,7 @@ export const TRACKS = {
       ]),
       model('dumpster', [-200, 65], 64), model('dumpster', [170, 65], 64),
       model('streetlamp', [-30, 62], 110), model('streetlamp', [-205, 65], 90), model('streetlamp', [205, 65], 90),
-      model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26),
+      model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26, { spin: 0.8, bob: 1, y: 3 }),
     ],
     branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]])],
     tunnels: [[0.83, 28]], // a drain pipe
@@ -491,7 +493,7 @@ export const TRACKS = {
     },
     scenery: [
       ...[-130, 10, 150].map((z) => model('vanity', [-286, z], 110)), // dressing tables along one wall
-      model('salonchair', [-50, -10], 110),
+      model('salonchair', [-50, -10], 110, { spin: 0.3 }),
       model('pettub', [75, 30], 120),
       table({ at: 0.5, out: 0 }, [112, 50, 96], '#ce93d8'), // grooming tables over the road
       table({ at: 0.03, out: 0 }, [112, 50, 96], '#ce93d8'),
@@ -521,7 +523,7 @@ for (const t of Object.values(TRACKS)) {
     room.raised.floor.tile = by(room.raised.floor.tile);
   }
   for (const p of t.scenery) {
-    for (const key of ['x', 'z', 'y', 'out']) if (p[key] != null) p[key] = by(p[key]);
+    for (const key of ['x', 'z', 'y', 'out', 'bob']) if (p[key] != null) p[key] = by(p[key]);
     p.size = p.kind === 'model' ? by(p.size) : p.size.map(by);
   }
 }
@@ -644,7 +646,7 @@ export const MODEL_YAW = {
 export const CAM_DISTANCE = 9; // how far behind the kart the camera sits (m)
 export const CAM_HEIGHT = 3.2; // how high above the ground the camera sits (m)
 export const CAM_LOOK_AHEAD = 6; // the camera aims at a point this far in front of the kart (m)
-export const CAM_FOLLOW = 4.5; // how quickly the camera catches up with the kart (higher = stiffer)
+export const CAM_FOLLOW = 6; // how quickly the camera catches up with the kart (higher = stiffer)
 export const CAM_FOV = 58; // field of view when standing still (degrees)
 export const CAM_SPEED_FOV = 78; // field of view at top speed; the view widens as the kart speeds up, which is most of the sense of speed (degrees)
 export const CAM_BOOST_FOV = 92; // field of view while boosting (degrees)
@@ -659,7 +661,7 @@ export const DRIFT_YAW = 0.3; // extra angle the kart body swings into a drift, 
 export const LAND_SQUASH = 0.3; // how much the kart squashes flat when it lands from a jump, as a share of its height (0-1)
 export const PUFF_COUNT = 260; // most smoke and dust puffs on screen at once; the oldest are reused
 export const PUFF_LIFE = 0.55; // how long a puff lasts (s)
-export const PUFF_EVERY = 0.035; // a drifting, boosting or off-road kart makes puffs this often (s)
+export const PUFF_EVERY = 0.05; // a drifting, boosting or off-road kart makes puffs this often (s)
 export const SKID_COUNT = 500; // most tyre marks on the road at once; the oldest are reused
 export const SKID_EVERY = 1.3; // a drifting kart leaves a pair of tyre marks every this many metres
 export const HOP_TIME = 0.25; // length of the little hop when a drift starts (s)
