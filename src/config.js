@@ -682,7 +682,8 @@ export const GATE_SIZE = 16; // how big those giant props are (m)
 export const MODEL_FACING = -Math.PI / 2; // turn applied to every model: the generator makes them facing +X, the game wants +Z (rad)
 // Turn for single models that came out facing some other way, by model id (rad); replaces MODEL_FACING for that model.
 export const MODEL_YAW = {
-  'kart-can': Math.PI, // generated lengthwise along X; this puts its open lid at the front, where it does not hide the cat from the camera
+  'kart-can': 0, // generated lengthwise along X; this puts its peeled-back lid at the back
+  'kart-basket': Math.PI / 2, // it came out as a little van facing backwards; this points its bonnet forward
 };
 
 // ---- Camera and visuals (src/main.js) ----
