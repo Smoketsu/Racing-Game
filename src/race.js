@@ -94,8 +94,19 @@ export function createRace(track, drivers, me = 0) {
 // Steering for a computer-driven kart: aim at a point further along its lane,
 // and drift when the turn needed is sharp. Returns the same shape as player input.
 export function botInput(k, track) {
-  const s = track.samples[(k.trackIndex + C.BOT_LOOK_AHEAD) % track.samples.length]; // sample being aimed at
-  let diff = Math.atan2(s.x + s.nx * k.lane - k.x, s.z + s.nz * k.lane - k.z) - k.heading; // heading error (rad)
+  const n = track.samples.length, ahead = C.BOT_LOOK_AHEAD;
+  const lap = Math.floor((k.progress ?? 0) / n);
+  // Bots take about half the branches, differently each lap: decided from the kart's lane, the lap and the branch number.
+  const takes = (i) => k.bot && (Math.abs(Math.round(k.lane * 10)) + lap + i) % 2 === 0; // (a finished player's kart, also driven from here, keeps to the main loop)
+  const on = track.branches[k.branch]; // the branch the kart is on, if any
+  const next = on ?? track.branches.find((b, i) => takes(i) && k.trackIndex < b.from && k.trackIndex + ahead >= b.from); // or the one it is about to enter
+  let s = track.samples[(k.trackIndex + ahead) % n]; // sample being aimed at: on the main loop...
+  if (next) {
+    const j = on ? k.branchAt + ahead : k.trackIndex + ahead - next.from; // ...or this far along the branch...
+    s = j < next.samples.length ? next.samples[j] : track.samples[(next.to + j - next.samples.length) % n]; // ...or back on the main loop past its end
+  }
+  const lane = k.lane * (next?.width ?? track.width) / track.width; // squeezed in on narrow roads
+  let diff = Math.atan2(s.x + s.nx * lane - k.x, s.z + s.nz * lane - k.z) - k.heading; // heading error (rad)
   diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrapped to -pi..pi
   const steer = Math.max(-1, Math.min(1, -diff * C.BOT_STEER_GAIN));
   // Keep an existing drift while still turning the same way; start one for a sharp turn.
@@ -174,7 +185,7 @@ export function useItem(race, k) {
 // The zone hazards a kart is in right now: switched on, and the kart on the ground within their stretch.
 function zonesAround(race, k) {
   const n = race.track.samples.length;
-  return race.track.hazards.filter((h) => h.kind === 'zone' && k.y === 0 && zoneOn(h, race.time) && (k.trackIndex - h.index + n) % n < h.length);
+  return race.track.hazards.filter((h) => h.kind === 'zone' && k.y === 0 && k.branch < 0 && zoneOn(h, race.time) && (k.trackIndex - h.index + n) % n < h.length);
 }
 
 // Advances the whole race by dt seconds. playerInput drives karts[race.me] until it finishes.
@@ -265,7 +276,6 @@ export function stepRace(race, playerInput, dt) {
   }
 
   // Loose items: move, bounce off walls, and hit the first kart they touch.
-  const wall = track.width / 2 + C.OFFROAD_MARGIN; // centre line to wall
   race.objects = race.objects.filter((o) => {
     o.life -= dt;
     o.age += dt;
@@ -273,8 +283,8 @@ export function stepRace(race, playerInput, dt) {
     o.z += o.vz * dt;
     const loc = locate(track, o.x, o.z, o.trackIndex);
     o.trackIndex = loc.index;
-    if (Math.abs(loc.lateral) > wall) {
-      const s = track.samples[loc.index];
+    if (Math.abs(loc.lateral) > (loc.branch?.width ?? track.width) / 2 + C.OFFROAD_MARGIN) {
+      const s = loc.sample;
       const into = o.vx * s.nx + o.vz * s.nz; // speed toward the wall, along the track's sideways direction
       if (into * loc.lateral > 0) { o.vx -= 2 * into * s.nx; o.vz -= 2 * into * s.nz; } // reflect, only if still heading outward
     }
@@ -309,7 +319,7 @@ export function stepRace(race, playerInput, dt) {
 
 // ---- Multiplayer snapshots ----
 // Values the machine simulating a kart owns and reports to the server.
-export const PHYSICS_FIELDS = ['x', 'z', 'heading', 'travel', 'speed', 'steer', 'driftDir', 'driftTime', 'boostTime', 'y', 'trackIndex'];
+export const PHYSICS_FIELDS = ['x', 'z', 'heading', 'travel', 'speed', 'steer', 'driftDir', 'driftTime', 'boostTime', 'y', 'trackIndex', 'branch'];
 // Values only the server decides.
 export const RULE_FIELDS = ['place', 'progress', 'finishTime', 'item', 'stunTime', 'slowTime', 'slipTime', 'shieldTime', 'laserTime', 'laserDir', 'zoomiesTime', 'bot'];
 const OBJECT_FIELDS = ['id', 'type', 'x', 'z', 'vx', 'vz', 'trackIndex', 'life', 'owner', 'age'];

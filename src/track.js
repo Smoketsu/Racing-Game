@@ -35,17 +35,27 @@ function straightestSpots(samples) {
 //   bags    - sample index of each row of Treat Bags.
 //   hazards - the track's hazards (see the builders in config.js), each with index added:
 //             the sample it starts at.
-export function buildTrack({ points, width, pads, jumps, bags, hazards = [] }) {
-  const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
-  const sampleCount = Math.round(curve.getLength() / SAMPLE_SPACING);
-  const pts = curve.getSpacedPoints(sampleCount); // sampleCount + 1 points; last equals first
-  const samples = [];
-  for (let i = 0; i < sampleCount; i++) {
-    const a = pts[i], b = pts[i + 1];
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const tx = (b.x - a.x) / len, tz = (b.z - a.z) / len;
-    samples.push({ x: a.x, z: a.z, tx, tz, nx: tz, nz: -tx });
-  }
+//   branches - shortcuts and alternate routes, each { from, to, width, samples, pad }:
+//             the main-loop samples where it leaves and rejoins, its road width (m), its own
+//             samples (like the main ones, plus main: the main-loop sample each counts as for
+//             progress), and the sample its Treat Strip starts at (null = none).
+export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [] }) {
+  // Cuts a curve through the given [x, z] points into evenly spaced samples.
+  const cut = (through, closed) => {
+    const curve = new CatmullRomCurve3(through.map(([x, z]) => new Vector3(x, 0, z)), closed, 'centripetal');
+    const count = Math.round(curve.getLength() / SAMPLE_SPACING);
+    const pts = curve.getSpacedPoints(count); // count + 1 points; on a closed curve the last equals the first
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const tx = (b.x - a.x) / len, tz = (b.z - a.z) / len;
+      out.push({ x: a.x, z: a.z, tx, tz, nx: tz, nz: -tx });
+    }
+    return { samples: out, length: curve.getLength() };
+  };
+  const { samples, length } = cut(points, true);
+  const sampleCount = samples.length;
   if (!jumps) {
     // Not placed by hand: jumps go on the two straightest stretches, a row of Treat Bags
     // just before each jump and one between them, and Treat Strips after each jump and between.
@@ -56,10 +66,18 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [] }) {
     pads = [{ at: wrap(j1 + 0.1), offset: -7 }, { at: wrap(j2 + 0.1), offset: 7 }, { at: (j1 + j2) / 2, offset: 0 }];
   }
   const at = (fraction) => Math.floor(fraction * sampleCount); // lap fraction to sample index
+  const beside = (index, out) => { const s = samples[index]; return [s.x + s.nx * out, s.z + s.nz * out]; }; // a point out metres left of sample index
   return {
-    samples, width, length: curve.getLength(),
+    samples, width, length,
     pads: pads.map((p) => ({ index: at(p.at), offset: p.offset })), jumps: jumps.map(at), bags: bags.map(at),
     hazards: hazards.map((h) => ({ ...h, index: at(h.at) })),
+    branches: branches.map((def) => {
+      const from = at(def.from), to = at(def.to);
+      const path = cut([beside(from, 0), ...def.via.map(([f, out]) => beside(at(f), out)), beside(to, 0)], false).samples;
+      // Each branch sample counts as the main-loop sample the same share of the way from "from" to "to", so progress keeps counting.
+      path.forEach((sample, i) => { sample.main = from + Math.floor((to - from) * i / path.length); });
+      return { from, to, width: def.width ?? width, samples: path, pad: def.pad ? Math.floor(path.length / 2) : null };
+    }),
   };
 }
 
@@ -91,21 +109,31 @@ export function layoutRoom(track, { room, scenery = [] }) {
 }
 
 // Finds where a point is relative to the track.
-//   hint - the sample index found last frame; only nearby samples are checked.
-//          Pass null to search the whole track.
-// Returns { index, lateral }: nearest sample, and signed distance from the
-// centre line in metres (positive = left of the direction of travel).
+//   hint - the main-loop sample index found last frame; only nearby main samples, and
+//          branches that run past there, are checked. Pass null to search everything.
+// Returns { index, lateral, branch, at, sample }:
+//   index   - nearest main-loop sample; on a branch, the main sample that spot counts as
+//   lateral - signed distance from the centre line of the road it is on (m, positive = left)
+//   branch  - the branch it is on (an entry of track.branches), or null on the main loop
+//   at      - on a branch, the index of the nearest branch sample
+//   sample  - the nearest sample itself
 export function locate(track, x, z, hint) {
   const n = track.samples.length;
   const from = hint == null ? 0 : hint - LOCATE_WINDOW;
   const count = hint == null ? n : 2 * LOCATE_WINDOW + 1;
-  let index = 0, bestDist = Infinity;
+  let best = { dist: Infinity };
+  const consider = (sample, index, branch, at) => {
+    const dist = (x - sample.x) ** 2 + (z - sample.z) ** 2;
+    if (dist < best.dist) best = { dist, sample, index, branch, at };
+  };
   for (let j = 0; j < count; j++) {
     const i = (((from + j) % n) + n) % n;
-    const s = track.samples[i];
-    const dist = (x - s.x) ** 2 + (z - s.z) ** 2;
-    if (dist < bestDist) { bestDist = dist; index = i; }
+    consider(track.samples[i], i, null, null);
   }
-  const s = track.samples[index];
-  return { index, lateral: (x - s.x) * s.nx + (z - s.z) * s.nz };
+  for (const b of track.branches ?? []) {
+    if (hint != null && (hint < b.from - LOCATE_WINDOW || hint > b.to + LOCATE_WINDOW)) continue; // this branch is elsewhere on the lap
+    b.samples.forEach((sample, at) => consider(sample, sample.main, b, at));
+  }
+  const { sample, index, branch, at } = best;
+  return { index, lateral: (x - sample.x) * sample.nx + (z - sample.z) * sample.nz, branch, at, sample };
 }

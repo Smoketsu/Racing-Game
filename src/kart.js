@@ -19,12 +19,14 @@ import { locate } from './track.js';
 //   accelMult  - acceleration multiplier from the kart's Accel stat; 1 = normal
 //   turnMult   - turn-rate multiplier from the kart's Handling stat; 1 = normal
 //   gripMult   - grip multiplier set by the race each step (soap, puddles); 1 = normal
+//   branch     - which shortcut or alternate route the kart is on (index into track.branches), or -1 on the main loop
+//   branchAt   - on a branch, the nearest branch sample
 // index and lateral place it on the track: which sample, and metres left of the centre line.
 export function createKart(track, index = 0, lateral = 0) {
   const s = track.samples[index];
   return {
     x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1, branch: -1, branchAt: 0,
   };
 }
 
@@ -87,13 +89,15 @@ export function stepKart(k, input, track, dt) {
   const loc = locate(track, k.x, k.z, k.trackIndex);
   k.trackIndex = loc.index;
   k.lateral = loc.lateral;
-  const half = track.width / 2; // distance from centre line to road edge
+  k.branch = loc.branch ? track.branches.indexOf(loc.branch) : -1;
+  k.branchAt = loc.at ?? 0;
+  const half = (loc.branch?.width ?? track.width) / 2; // distance from centre line to the edge of the road the kart is on
   k.offroad = k.y === 0 && Math.abs(k.lateral) > half;
 
   // Wall: push the kart back inside and cut its speed.
   const limit = half + C.OFFROAD_MARGIN; // distance from centre line to wall
   if (Math.abs(k.lateral) > limit) {
-    const s = track.samples[k.trackIndex];
+    const s = loc.sample;
     const over = k.lateral - Math.sign(k.lateral) * limit; // how far past the wall, signed
     k.x -= s.nx * over;
     k.z -= s.nz * over;
@@ -109,6 +113,8 @@ export function stepKart(k, input, track, dt) {
     k.y += k.vy * dt;
     k.vy -= C.GRAVITY * dt;
     if (k.y <= 0) k.y = k.vy = 0; // landed
+  } else if (loc.branch) {
+    // Branches have no jumps: the main loop's ramps and water are somewhere else.
   } else if (!k.offroad && track.jumps.some((j) => inZone(j, C.RAMP_SAMPLES))) {
     k.vy = C.JUMP_SPEED * Math.max(0, Math.min(1.2, k.speed / C.MAX_SPEED)); // slow karts barely leave the ground
   } else if (track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES, C.WATER_SAMPLES))) {
@@ -116,7 +122,10 @@ export function stepKart(k, input, track, dt) {
   }
 
   // Treat Strips.
-  if (k.y === 0 && track.pads.some((p) => inZone(p.index, C.PAD_SAMPLES) && Math.abs(k.lateral - p.offset) < C.PAD_WIDTH / 2)) {
+  const onPad = loc.branch
+    ? loc.branch.pad != null && loc.at >= loc.branch.pad && loc.at < loc.branch.pad + C.PAD_SAMPLES && Math.abs(k.lateral) < C.PAD_WIDTH / 2 // a branch's strip is on its centre line
+    : track.pads.some((p) => inZone(p.index, C.PAD_SAMPLES) && Math.abs(k.lateral - p.offset) < C.PAD_WIDTH / 2);
+  if (k.y === 0 && onPad) {
     k.boostTime = Math.max(k.boostTime, C.PAD_BOOST_TIME);
   }
 }

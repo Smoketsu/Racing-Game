@@ -177,6 +177,8 @@ const builtTracks = {}; // track id -> physics track, built once each
 let track = null; // physics view of the track on screen
 let trackId = null; // its id in C.TRACKS
 let mapPath = null; // the track outline for the minimap, in minimap pixels
+let ribbonRoad = null; // the road ribbon() draws along: { samples, open } - the main loop, or a branch (open = does not join up with itself)
+let ribbonGap = null; // (sample, lateral of one edge, lateral of the other) => true where ribbon() should leave a gap: kerbs and walls that would block another road
 let hazardLooks = []; // hazardLooks[i] draws track.hazards[i]: a mover's model, or a zone's patch on the road
 let toMap = null; // converts a world position to minimap pixels: (x, z) -> [px, py]
 
@@ -185,13 +187,15 @@ let toMap = null; // converts a world position to minimap pixels: (x, z) -> [px,
 // start and count pick which samples it covers (default: the whole lap).
 // dash, if set, leaves gaps: dash samples drawn, dash samples skipped. Stripes
 // flashing past are what make the ground look fast.
-function ribbon(a, b, color, start = 0, count = track.samples.length, dash = 0) {
-  const n = track.samples.length;
+function ribbon(a, b, color, start = 0, count = undefined, dash = 0) {
+  const { samples, open } = ribbonRoad;
+  const n = samples.length;
+  count ??= open ? n - 1 : n; // a branch stops at its last sample; the main loop joins up with its first
   const pos = [], idx = [];
   for (let i = 0; i <= count; i++) {
-    const s = track.samples[(start + i) % n];
+    const s = samples[(start + i) % n];
     pos.push(s.x + s.nx * a[0], a[1], s.z + s.nz * a[0], s.x + s.nx * b[0], b[1], s.z + s.nz * b[0]);
-    if (i < count && !(dash && Math.floor(i / dash) % 2)) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    if (i < count && !(dash && Math.floor(i / dash) % 2) && !ribbonGap?.(s, a[0], b[0])) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -211,25 +215,42 @@ function showTrack(id) {
   scene.background.set(colors.sky);
   scene.fog.color.set(colors.sky);
 
-  const half = track.width / 2; // centre line to road edge
-  const wall = half + C.OFFROAD_MARGIN; // centre line to wall
-  ribbon([-half, 0.02], [half, 0.02], colors.road); // road
-  // Surface pattern (tiles, planks, lino): bands of a darker shade across the road, and thin lines along it.
+  const half = track.width / 2; // main loop: centre line to road edge
+  const wall = half + C.OFFROAD_MARGIN; // main loop: centre line to wall
+  // Every road is drawn the same way: the main loop first, then each shortcut and alternate route.
   const [band, lineCount] = C.TRACKS[id].seams;
-  const seam = new THREE.Color(colors.road).multiplyScalar(0.72); // the darker shade
-  if (band) ribbon([-half + 1, 0.028], [half - 1, 0.028], seam, 0, undefined, band);
-  for (let i = 1; i <= lineCount; i++) {
-    const x = -half + track.width * i / (lineCount + 1); // this line's place across the road
-    ribbon([x - 0.12, 0.034], [x + 0.12, 0.034], seam);
+  const seam = new THREE.Color(colors.road).multiplyScalar(0.72); // the darker shade of the surface pattern
+  const roads = [{ samples: track.samples, width: track.width, open: false }, ...track.branches.map((b) => ({ ...b, open: true }))];
+  for (const road of roads) {
+    const edge = road.width / 2, side0 = edge + C.OFFROAD_MARGIN; // this road: centre line to road edge, and to wall
+    ribbonRoad = road;
+    // Kerbs and walls stop where they would stand on another road, which opens the junctions.
+    // (Only strips that lie wholly on one side of the centre line: the road surface itself is never cut.)
+    ribbonGap = (s, lateral, far) => lateral * far > 0 && Math.abs(lateral) > edge - 1.5 && roads.some((other) => {
+      if (other === road) return false;
+      const reach = other.width / 2 + (Math.abs(lateral) > edge ? C.OFFROAD_MARGIN : 0) - 0.3; // inside the other road (kerbs) or its walls (walls)
+      const x = s.x + s.nx * lateral, z = s.z + s.nz * lateral;
+      return other.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < reach * reach);
+    });
+    ribbon([-edge, 0.02], [edge, 0.02], colors.road); // road
+    // Surface pattern (tiles, planks, lino): bands of a darker shade across the road, and thin lines along it.
+    if (band) ribbon([-edge + 1, 0.028], [edge - 1, 0.028], seam, 0, undefined, band);
+    for (let i = 1; i <= lineCount; i++) {
+      const x = -edge + road.width * i / (lineCount + 1); // this line's place across the road
+      ribbon([x - 0.12, 0.034], [x + 0.12, 0.034], seam);
+    }
+    ribbon([-0.25, 0.04], [0.25, 0.04], '#ffffff', 0, undefined, 2); // dashed centre line
+    for (const side of [-1, 1]) {
+      ribbon([side * edge, 0.04], [side * (edge - 1), 0.04], '#ffffff'); // kerb
+      ribbon([side * edge, 0.05], [side * (edge - 1), 0.05], '#ff6f61', 0, undefined, 1); // kerb stripes
+      ribbon([side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
+      ribbon([side * side0, 0], [side * side0, 1.2], '#fff4e0'); // wall
+      ribbon([side * side0, 1.2], [side * (side0 + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
+    }
+    if (road.pad != null) ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
   }
-  ribbon([-0.25, 0.04], [0.25, 0.04], '#ffffff', 0, undefined, 2); // dashed centre line
-  for (const side of [-1, 1]) {
-    ribbon([side * half, 0.04], [side * (half - 1), 0.04], '#ffffff'); // kerb
-    ribbon([side * half, 0.05], [side * (half - 1), 0.05], '#ff6f61', 0, undefined, 1); // kerb stripes
-    ribbon([side * (wall - 0.05), 0.35], [side * (wall - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
-    ribbon([side * wall, 0], [side * wall, 1.2], '#fff4e0'); // wall
-    ribbon([side * wall, 1.2], [side * (wall + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
-  }
+  ribbonRoad = roads[0]; // everything below is drawn along the main loop
+  ribbonGap = null;
   ribbon([-half, 0.045], [half, 0.045], '#ffffff', 0, 1); // start / finish line
   for (const j of track.jumps) {
     // Ramp: one sloped panel across the road, from the ground up to rampTop.
@@ -361,6 +382,7 @@ function showTrack(id) {
   mapPath = new Path2D();
   track.samples.forEach((s, i) => { const [px, py] = toMap(s.x, s.z); i ? mapPath.lineTo(px, py) : mapPath.moveTo(px, py); });
   mapPath.closePath();
+  for (const b of track.branches) b.samples.forEach((s, i) => { const [px, py] = toMap(s.x, s.z); i ? mapPath.lineTo(px, py) : mapPath.moveTo(px, py); });
 }
 
 // Puts every hazard of the track on screen where it is at the given race time.
@@ -532,6 +554,7 @@ function startRace(id, drivers, me, authority) {
   race = createRace(track, drivers, me);
   race.authority = authority;
   window.__race = race; // exposed for debugging from the browser console
+  window.__scene = scene; // likewise
   clear(kartGroup);
   models = drivers.map(makeKart);
   clear(itemGroup);

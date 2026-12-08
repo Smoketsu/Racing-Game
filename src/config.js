@@ -100,6 +100,16 @@ const box = (where, size, color, opts) => ({ kind: 'box', size, color, ...place(
 const table = (where, size, color, opts) => ({ kind: 'table', size, color, ...place(where), ...opts });
 export const TABLE_LEG = 5; // thickness of a table leg (m)
 
+// Branch builders. Every track has a "branches" list: roads that leave the main loop and rejoin it further on.
+//   from, to - where it leaves and rejoins, as fractions of one lap (to must be the larger)
+//   via      - points it passes through on the way, each [at, out]: beside the main loop at lap fraction
+//              "at", out metres left of its centre line (negative = right). Empty = a straight line.
+// A shortcut is shorter than the main road but narrow, so it is easy to clip a wall.
+const shortcut = (from, to, via = []) => ({ from, to, via, width: SHORTCUT_WIDTH });
+// An alternate route is as wide as the main road and a little longer, with a Treat Strip half way along.
+const alternate = (from, to, via) => ({ from, to, via, pad: true });
+export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
+
 // Each track:
 //   name   - shown in the menu
 //   points - centre line as [x, z] corner points; a smooth closed curve is drawn through them
@@ -123,6 +133,7 @@ export const TABLE_LEG = 5; // thickness of a table leg (m)
 //                       beyond the track's bounding box (m), the colour of its sides, and the floor's { pattern, a, b, tile }
 //              pool   - { color, depth }: the inside of the loop is sunk and filled with water
 //   scenery - furniture and fittings placed by hand (see the builders above)
+//   branches - shortcuts and alternate routes (see the builders above)
 //   hazards - this track's own hazard, as a list of movers and zones (see the builders above)
 export const TRACKS = {
   kitchen: {
@@ -151,6 +162,7 @@ export const TRACKS = {
       model('toaster', [-70, 70], 55),
       model('mug', [70, 240], 40),
     ],
+    branches: [shortcut(0.36, 0.52), alternate(0.06, 0.17, [[0.093, -54], [0.137, -54]])],
     seams: [3, 3],
     hazards: [
       // Stove burners: they glow on and off; a cat that drives over a hot one jumps and is slowed.
@@ -184,6 +196,7 @@ export const TRACKS = {
       model('armchair', [340, 150], 120),
       model('yarnbasket', [-140, 105], 50),
     ],
+    branches: [shortcut(0.12, 0.28), alternate(0.3, 0.46, [[0.348, 54], [0.412, 54]])],
     seams: [2, 0],
     hazards: [
       // Robot vacuums: they trundle round the track against the traffic, weaving, and spin out karts they bump.
@@ -212,6 +225,7 @@ export const TRACKS = {
       box([0, 270], [330, 60, 50], '#8d6e63'), // the serving counter
       model('espresso', [-80, 270], 80, { y: 60 }), model('cupcake', [40, 270], 45, { y: 60 }), model('coffeecup', [110, 270], 40, { y: 60 }),
     ],
+    branches: [shortcut(0.73, 0.88), alternate(0.37, 0.52, [[0.415, 54], [0.475, 54]])],
     seams: [4, 3],
     hazards: [
       // Spilled coffee: puddles that take away a kart's grip for a moment.
@@ -237,6 +251,7 @@ export const TRACKS = {
       box([-150, 333], [70, 150, 5], '#80cbc4'), box([150, 333], [70, 150, 5], '#80cbc4'), // doors
       box([0, 333], [50, 16, 5], '#ef5350', { y: 120 }), box([0, 333], [16, 50, 5], '#ef5350', { y: 103 }), // red cross
     ],
+    branches: [shortcut(0.12, 0.26), alternate(0.3, 0.48, [[0.354, 54], [0.426, 54]])],
     seams: [0, 3],
     hazards: [
       // Syringes: they slide back and forth across the corridor; a jab makes the cat drowsy (slowed).
@@ -262,6 +277,7 @@ export const TRACKS = {
       model('toilet', [440, -250], 250, { y: -70 }),
       box([0, -290], [260, 1, 120], '#f8bbd0', { y: -70, turn: 0 }), // bath mat on the floor
     ],
+    branches: [shortcut(0.11, 0.3), shortcut(0.7, 0.86), alternate(0.34, 0.52, [[0.394, 54], [0.466, 54]])],
     seams: [2, 5],
     hazards: [
       // Soap slicks: long stretches of the tub rim with almost no grip.
@@ -289,6 +305,7 @@ export const TRACKS = {
       model('slipper', [360, -130], 110, { y: -60 }), model('slipper', [400, -40], 110, { y: -60 }),
       box([5, -150], [300, 1, 130], '#f06292', { y: -60, turn: 0 }), // bedside rug
     ],
+    branches: [shortcut(0.28, 0.45), alternate(0.05, 0.15, [[0.08, -54], [0.12, -54]])],
     seams: [0, 0],
     hazards: [
       // Pillows: drive into one and the kart is thrown high into the air.
@@ -311,6 +328,7 @@ export const TRACKS = {
       model('shed', [320, 255], 150),
       model('wateringcan', [-120, 40], 60), model('flowerpot', [-350, -310], 80),
     ],
+    branches: [shortcut(0.26, 0.41), alternate(0.04, 0.18, [[0.082, 54], [0.138, 54]])],
     seams: [5, 0],
     hazards: [
       // Sprinklers: they switch on and off; wet road is slippery and slow.
@@ -335,6 +353,7 @@ export const TRACKS = {
       box([0, -60], [640, 2, 2], '#eceff1', { y: 95, turn: 0 }), // washing line across the room
       ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0 })),
     ],
+    branches: [shortcut(0.14, 0.33), shortcut(0.7, 0.86), alternate(0.43, 0.57, [[0.472, -54], [0.528, -54]])],
     seams: [4, 3],
     hazards: [
       // Tumble dryer vents: a steady wind blows karts across the road.
@@ -363,6 +382,7 @@ export const TRACKS = {
       model('rockinghorse', [110, 72], 85),
       model('oldtrunk', [-300, 300], 90),
     ],
+    branches: [shortcut(0.1, 0.3), alternate(0.36, 0.52, [[0.408, -54], [0.472, -54]])],
     seams: [1, 0],
     hazards: [
       // Cobwebs: sticky clumps that slow a kart that drives through one.
@@ -388,6 +408,7 @@ export const TRACKS = {
       ...[-200, -60, 80, 220].map((x) => model('aquarium', [x, 345], 110)), // fish tanks along the back wall
       model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120),
     ],
+    branches: [shortcut(0.79, 0.91), alternate(0.03, 0.13, [[0.06, -54], [0.1, -54]])],
     seams: [3, 0],
     hazards: [
       // Hamster balls: escaped hamsters roll along the aisles, slower than the karts, weaving; bumping one spins the kart out.
@@ -414,6 +435,7 @@ export const TRACKS = {
       model('streetlamp', [-30, 62], 110), model('streetlamp', [-250, 65], 110), model('streetlamp', [250, 65], 110),
       model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26),
     ],
+    branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]])],
     seams: [0, 0],
     hazards: [
       // Rats: they dart across the alley, fast; hitting one spins the kart out.
@@ -438,6 +460,7 @@ export const TRACKS = {
       table({ at: 0.03, out: 0 }, [90, 50, 96], '#ce93d8'),
       model('shampoo', [300, 300], 80), model('hairbrush', [300, -300], 80),
     ],
+    branches: [shortcut(0.13, 0.28), alternate(0.72, 0.83, [[0.753, -54], [0.797, -54]])],
     seams: [2, 2],
     hazards: [
       // Hair dryers: they puff on and off, blasting karts sideways.

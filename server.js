@@ -113,6 +113,7 @@ const handlers = {
     if (!PHYSICS_FIELDS.every((f) => Number.isFinite(m.k[f]))) return; // reject anything that is not a plain number
     const n = client.room.race.track.samples.length;
     if (!Number.isInteger(m.k.trackIndex) || m.k.trackIndex < 0 || m.k.trackIndex >= n) return;
+    if (!Number.isInteger(m.k.branch) || m.k.branch < -1 || m.k.branch >= client.room.race.track.branches.length) return;
     // shortcut: positions are trusted as sent, so a modified phone could cheat; fine for friend rooms, validate movement if rooms go public.
     for (const f of PHYSICS_FIELDS) kart[f] = m.k[f];
   },

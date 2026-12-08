@@ -120,7 +120,9 @@ hair dryers (Grooming Salon). The README has what each one does. Every track
 also has two jumps, three Treat Strips and three rows of Treat Bags. All tracks
 are flat. Each track is dressed as its room, with walls, floor and furniture
 placed by hand; the kitchen, bedroom and bathtub tracks run on a raised top
-(counter, bed, tub rim) above the room's floor. The README lists each room.
+(counter, bed, tub rim) above the room's floor. The README lists each room. Every track also has
+at least one narrow shortcut and one wider, slightly longer alternate route
+with a Treat Strip; bots use them too.
 
 A track is a closed centre-line spline plus a width. Road mesh, walls,
 checkpoints, minimap and bot racing line are all generated from that one

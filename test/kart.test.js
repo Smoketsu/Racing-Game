@@ -234,10 +234,13 @@ for (const id of Object.keys(C.TRACKS)) test(`eight bots finish a race on ${id} 
   const race = createRace(course, soloDrivers('Nardy', 'nardy', 'box'));
   race.karts[0].bot = true;
   let hits = 0; // how many times a hazard affected a kart
+  const used = new Set(); // which branches some kart drove on
   for (let t = 0; t < 400 && race.karts.some((k) => k.finishTime == null); t += DT) {
     stepRace(race, idle, DT);
     hits += race.karts.filter((k) => k.safeTime > C.HAZARD_SAFE_TIME - DT / 2).length;
+    for (const k of race.karts) if (k.branch >= 0) used.add(k.branch);
   }
+  assert.equal(used.size, course.branches.length, 'bots drove every branch at some point');
   assert.ok(race.karts.every((k) => k.finishTime != null), 'all karts finished');
   const times = race.order.map((k) => k.finishTime);
   console.log(`${id}: winner ${times[0].toFixed(0)} s, last ${times[7].toFixed(0)} s, ${hits} hazard hits`);
@@ -245,7 +248,6 @@ for (const id of Object.keys(C.TRACKS)) test(`eight bots finish a race on ${id} 
 
 for (const id of Object.keys(C.TRACKS)) test(`scenery on ${id} stands clear of the road and on solid ground`, () => {
   const def = C.TRACKS[id], course = buildTrack(def), room = layoutRoom(course, def);
-  const wall = course.width / 2 + C.OFFROAD_MARGIN; // centre line to wall
   const edge = def.room.raised?.edge; // how far a raised top reaches beyond the track's bounding box
   const onTop = (x, z) => x > room.minX - edge && x < room.maxX + edge && z > room.minZ - edge && z < room.maxZ + edge;
   const problems = new Set(); // everything wrong with this track's scenery, so one run lists it all
@@ -264,12 +266,57 @@ for (const id of Object.keys(C.TRACKS)) test(`scenery on ${id} stands clear of t
     }
     for (const [dx, dz] of points) {
       const x = p.x + dx * Math.cos(p.turn) + dz * Math.sin(p.turn), z = p.z - dx * Math.sin(p.turn) + dz * Math.cos(p.turn);
-      const gap = Math.min(...course.samples.map((c) => Math.hypot(c.x - x, c.z - z))); // distance to the centre line
-      if (gap <= wall) problems.add(`${label} is on the road`);
+      // Clear of the main loop and of every branch, out to their walls.
+      const blocked = [{ samples: course.samples, width: course.width }, ...course.branches]
+        .some((road) => road.samples.some((c) => Math.hypot(c.x - x, c.z - z) <= road.width / 2 + C.OFFROAD_MARGIN));
+      if (blocked) problems.add(`${label} is on the road`);
       if (!(x > room.x0 && x < room.x0 + room.w && z > room.z0 && z < room.z0 + room.l)) problems.add(`${label} is outside the room`);
       const high = y > -def.room.raised?.height; // standing on the raised top (or floating in its pool), not on the floor below
       if (edge != null && onTop(x, z) !== high) problems.add(`${label} is ${high ? 'off the edge of the raised top' : 'inside the raised block'}`);
     }
   });
   assert.deepEqual([...problems], []);
+});
+
+for (const id of Object.keys(C.TRACKS)) test(`branches on ${id} are real separate roads inside the room, and shortcuts are shorter`, () => {
+  const def = C.TRACKS[id], course = buildTrack(def), room = layoutRoom(course, def);
+  const edge = def.room.raised?.edge;
+  assert.ok(course.branches.length >= 1, 'has at least one branch');
+  course.branches.forEach((b, i) => {
+    const label = `branch ${i} (${def.branches[i].from}-${def.branches[i].to})`;
+    const apart = (b.width + course.width) / 2 + 2 * C.OFFROAD_MARGIN; // centre lines this far apart have separate walls
+    // Its middle third must be clear of the main loop, so it is a road of its own and not a wide patch of the main one.
+    const third = Math.floor(b.samples.length / 3);
+    for (const s of b.samples.slice(third, 2 * third)) {
+      assert.ok(course.samples.every((m) => Math.hypot(m.x - s.x, m.z - s.z) > apart), `${label} runs into the main loop`);
+    }
+    for (const s of b.samples) {
+      const reach = b.width / 2 + C.OFFROAD_MARGIN; // its walls must fit too
+      assert.ok(s.x - reach > room.x0 && s.x + reach < room.x0 + room.w && s.z - reach > room.z0 && s.z + reach < room.z0 + room.l, `${label} leaves the room`);
+      if (edge != null) assert.ok(s.x - reach > room.minX - edge && s.x + reach < room.maxX + edge && s.z - reach > room.minZ - edge && s.z + reach < room.maxZ + edge, `${label} runs off the raised top`);
+    }
+    const mainLength = (b.to - b.from) * C.SAMPLE_SPACING, length = b.samples.length * C.SAMPLE_SPACING;
+    if (b.width < course.width) assert.ok(length < mainLength * 0.95, `${label} is a shortcut but saves nothing (${length.toFixed(0)} m against ${mainLength.toFixed(0)} m)`);
+    else assert.ok(length > mainLength && length < mainLength * 1.25, `${label} is an alternate route but is ${length.toFixed(0)} m against ${mainLength.toFixed(0)} m`);
+    console.log(`${id} ${label}: ${length.toFixed(0)} m against ${mainLength.toFixed(0)} m on the main road`);
+  });
+});
+
+test('branches: a kart can drive a branch without the main wall stopping it, and progress keeps counting', () => {
+  const course = buildTrack(C.TRACKS.alley), b = course.branches[0];
+  const k = createKart(course, b.from - 2);
+  // Follow the branch's centre line by steering at its samples.
+  let onBranch = 0, seconds = 0;
+  while (k.trackIndex < b.to + 3 && seconds < 30) {
+    const target = b.samples[Math.min(b.samples.length - 1, k.branchAt + 6)] ?? b.samples[0];
+    const aim = k.branch < 0 && k.trackIndex >= b.to ? course.samples[k.trackIndex + 6] : target;
+    let diff = Math.atan2(aim.x - k.x, aim.z - k.z) - k.heading;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    stepKart(k, { steer: Math.max(-1, Math.min(1, -diff * 4)), brake: false, drift: false }, course, DT);
+    if (k.branch === 0) onBranch += DT;
+    assert.ok(Math.abs(k.lateral) < b.width / 2 + C.OFFROAD_MARGIN + 0.01, 'never pushed back by a wall');
+    seconds += DT;
+  }
+  assert.ok(onBranch > 1, `spent time on the branch (${onBranch.toFixed(1)} s)`);
+  assert.ok(k.trackIndex >= b.to, 'came out past where the branch rejoins');
 });

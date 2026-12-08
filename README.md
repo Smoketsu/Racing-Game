@@ -78,7 +78,7 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `tools/models.mjs` | Generates the 3D models with Tripo and shrinks them into `public/models/`. Not part of the game. |
 | `public/models/` | The game's 3D models, one small `.glb` file each. |
 | `server.js` | Game server: serves the built game and runs the rooms. |
-| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, branches, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
 
 ## Rooms
 
@@ -106,6 +106,28 @@ tables the road runs under, each placed by hand). Every field is documented
 there. Open the game with `#view-<track id>` on the address (for example
 `#view-kitchen`) to see a whole room from above. A test checks that no piece of
 scenery stands on a road, outside its room, or off the edge of a raised top.
+
+## Shortcuts and alternate routes
+
+Every track has branches: roads that leave the main loop and rejoin it further on.
+
+- A **shortcut** is shorter than the main road but only 14 m wide (the main road is
+  24 to 34 m), so it is easy to clip a wall. Several skip a hazard or a jump: the
+  bathtub's two cross the water on a narrow bridge past the soap slicks, and the
+  kitchen's cuts past a stove burner.
+- An **alternate route** is full width and a little longer, with a Treat Strip
+  half way along.
+
+Bots take about half the branches, differently each lap. Branches are one line
+each in `TRACKS` in `src/config.js` (`shortcut(from, to)` and
+`alternate(from, to, via)`, positions given as fractions of a lap), and tests
+check that each is a separate road, stays inside its room, misses the
+furniture, and that shortcuts really are shorter.
+
+**Map size.** Every track is written at its original size and enlarged by
+`MAP_SCALE` (1.3) in `src/config.js`. Speeds, accelerations and road widths
+were raised by about the same factor so driving feels the same; change them
+together.
 
 ## Track hazards
 
@@ -156,4 +178,4 @@ red cone at its front. If one faces the wrong way, give it a turn in
 
 - From the design doc and not built: music, meows,
   rejoining a race after a disconnect, hills (every track is flat), bots that
-  dodge hazards, and hazards on the minimap.
+  dodge hazards, hazards on the minimap, and jumps or hazards on the branches.
