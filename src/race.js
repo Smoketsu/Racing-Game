@@ -99,13 +99,14 @@ export function botInput(k, track) {
   // Bots take about half the branches, differently each lap: decided from the kart's lane, the lap and the branch number.
   const takes = (i) => k.bot && (Math.abs(Math.round(k.lane * 10)) + lap + i) % 2 === 0; // (a finished player's kart, also driven from here, keeps to the main loop)
   const on = track.branches[k.branch]; // the branch the kart is on, if any
-  const next = on ?? track.branches.find((b, i) => takes(i) && k.trackIndex < b.from && k.trackIndex + ahead >= b.from); // or the one it is about to enter
+  const next = on ?? track.branches.find((b, i) => takes(i) && k.trackIndex < b.from && k.trackIndex + (b.lift ? C.BOT_PAD_AHEAD : ahead) >= b.from); // or the one it is about to enter
   let s = track.samples[(k.trackIndex + ahead) % n]; // sample being aimed at: on the main loop...
   if (next) {
     const j = on ? k.branchAt + ahead : k.trackIndex + ahead - next.from; // ...or this far along the branch...
     s = j < next.samples.length ? next.samples[j] : track.samples[(next.to + j - next.samples.length) % n]; // ...or back on the main loop past its end
   }
-  const lane = k.lane * (next?.width ?? track.width) / track.width; // squeezed in on narrow roads
+  if (next?.lift && !on) s = next.samples[1]; // a skyway is entered by its spring pad, off to one side: drive straight at it
+  const lane = next?.lift ? 0 : k.lane * (next?.width ?? track.width) / track.width; // squeezed in on narrow roads; dead centre on a skyway
   let diff = Math.atan2(s.x + s.nx * lane - k.x, s.z + s.nz * lane - k.z) - k.heading; // heading error (rad)
   diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrapped to -pi..pi
   // Aiming ahead cuts corners, so also steer away from whichever road edge the kart has drifted close to.

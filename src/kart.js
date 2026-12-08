@@ -21,6 +21,7 @@ import { locate } from './track.js';
 //   gripMult   - grip multiplier set by the race each step (soap, puddles); 1 = normal
 //   branch     - which shortcut or alternate route the kart is on (index into track.branches), or -1 on the main loop
 //   branchAt   - on a branch, the nearest branch sample
+//   surface    - height of the road under the kart at the last step (m), to notice it rising or dropping away
 //   ramped     - true while in the air from a jump ramp, so a clean landing can be rewarded
 //   grade      - gradient of the road under the kart (rise per metre forward)
 //   bank       - how banked the road under the kart is, as a share of BANK_MAX (0-1)
@@ -91,18 +92,26 @@ export function stepKart(k, input, track, dt) {
   k.z += Math.cos(k.travel) * k.speed * dt;
 
   // Where are we on the track?
-  const loc = locate(track, k.x, k.z, k.trackIndex);
+  const loc = locate(track, k.x, k.z, k.trackIndex, k.branch);
   k.trackIndex = loc.index;
   k.lateral = loc.lateral;
   k.branch = loc.branch ? track.branches.indexOf(loc.branch) : -1;
   k.branchAt = loc.at ?? 0;
+  // Keep the kart's real height when the surface under it changes: a kart in the air is measured from the
+  // new surface, and a kart whose road drops away (the end of a skyway) is left in the air to fall.
+  const surface = loc.sample.y + ((k.x - loc.sample.x) * loc.sample.tx + (k.z - loc.sample.z) * loc.sample.tz) * loc.sample.grade; // height of the road here
+  const dropped = (k.surface ?? surface) - surface; // how far the surface fell since last step (negative = rose)
+  // (Only for steps, such as the edge of a skyway: over gentle slopes height stays measured from the road, as jumps are tuned for.)
+  if (Math.abs(dropped) > C.DROP_STEP && (k.y !== 0 || k.vy > 0)) k.y += dropped;
+  else if (dropped > C.DROP_STEP) k.y = dropped;
+  k.surface = surface;
   k.grade = loc.sample.grade;
   k.bank = loc.sample.bank;
   const half = (loc.branch?.width ?? track.width) / 2; // distance from centre line to the edge of the road the kart is on
   k.offroad = k.y === 0 && Math.abs(k.lateral) > half;
 
   // Wall: push the kart back inside and cut its speed.
-  const limit = half + C.OFFROAD_MARGIN; // distance from centre line to wall
+  const limit = half + (loc.branch?.margin ?? C.OFFROAD_MARGIN); // distance from centre line to wall
   if (Math.abs(k.lateral) > limit) {
     const s = loc.sample;
     const over = k.lateral - Math.sign(k.lateral) * limit; // how far past the wall, signed
@@ -116,15 +125,19 @@ export function stepKart(k, input, track, dt) {
   const inZone = (start, length) => (k.trackIndex - start + n) % n < length; // is the kart within length samples after start?
 
   // Jumps: fly if airborne, otherwise a ramp launches the kart and the water after it slows it.
-  if (k.y > 0 || k.vy > 0) {
+  if (k.y !== 0 || k.vy > 0) {
+    // (y can be below 0 for a moment: a kart rising from a skyway's spring pad is still under the road it is heading for.)
     k.y += k.vy * dt;
     k.vy -= C.GRAVITY * dt;
-    if (k.y <= 0) {
+    if (k.y <= 0 && k.vy <= 0) {
+      // shortcut: a kart too slow to reach a skyway is simply put on it; give it a proper fall back if that ever shows.
       k.y = k.vy = 0; // landed
       const inGap = !loc.branch && track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES, C.WATER_SAMPLES));
       if (k.ramped && !inGap) k.boostTime = Math.max(k.boostTime, C.LAND_BOOST_TIME); // cleared the gap: landing boost
       k.ramped = false;
     }
+  } else if (loc.branch?.lift && loc.at < C.SKY_PAD_SAMPLES) {
+    k.vy = C.SKY_JUMP; // a skyway's spring pad
   } else if (loc.branch) {
     // Branches have no jumps: the main loop's ramps and water are somewhere else.
   } else if (!k.offroad && track.jumps.some((j) => inZone(j, C.RAMP_SAMPLES))) {

@@ -122,6 +122,14 @@ Every track has branches: roads that leave the main loop and rejoin it further o
 - An **alternate route** is full width and a little longer, with a Treat Strip
   half way along.
 
+- A **skyway** is a second level. A pink spring pad in the run-off beside the road
+  throws you up onto a narrow elevated road on pillars, which can cross over the
+  main track and has a Treat Strip on it; at its end you drop back down onto
+  the main road. Kitchen, The Vet, Backyard, Alley and Grooming Salon have one
+  (`skyway(from, to, side)` in `TRACKS`; the `SKY_*` numbers set its height,
+  pad and guard rails). The road underneath can never reach the elevated part:
+  the game tracks which level each kart is on.
+
 Bots take about half the branches, differently each lap. Branches are one line
 each in `TRACKS` in `src/config.js` (`shortcut(from, to)` and
 `alternate(from, to, via)`, positions given as fractions of a lap), and tests
@@ -228,5 +236,5 @@ red cone at its front. If one faces the wrong way, give it a turn in
 ## What is left
 
 - From the design doc and not built: music, meows,
-  rejoining a race after a disconnect, roads crossing over each other, bots that
+  rejoining a race after a disconnect, skyways on the other seven tracks, bots that
   dodge hazards, hazards on the minimap, and jumps or hazards on the branches.

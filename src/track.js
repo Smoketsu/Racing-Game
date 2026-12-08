@@ -1,6 +1,6 @@
 // Track maths. No rendering here, so it runs in the browser, in tests and on the server.
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES, OFFROAD_MARGIN, BANK_MAX, BANK_FROM, BANK_FULL, BANK_WINDOW, JUMP_RISE, JUMP_APPROACH, JUMP_DESCENT } from './config.js';
+import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES, OFFROAD_MARGIN, BANK_MAX, BANK_FROM, BANK_FULL, BANK_WINDOW, JUMP_RISE, JUMP_APPROACH, JUMP_DESCENT, SKY_PAD_SAMPLES, SKY_GAP_SAMPLES, SKY_EXIT_SAMPLES, SKY_MARGIN, SKY_PAD_OUT } from './config.js';
 
 // Finds the straightest stretches of a track, for placing jumps.
 // Returns two lap fractions at least a third of a lap apart, clear of the start line and grid.
@@ -42,7 +42,9 @@ function straightestSpots(samples) {
 //   branches - shortcuts and alternate routes, each { from, to, width, samples, pad }:
 //             the main-loop samples where it leaves and rejoins, its road width (m), its own
 //             samples (like the main ones, plus main: the main-loop sample each counts as for
-//             progress), and the sample its Treat Strip starts at (null = none).
+//             progress), and the sample its Treat Strip starts at (null = none). Also margin: the
+//             run-off between its road edge and wall (m), and lift: above 0 for a skyway, whose
+//             samples carry high (it is up in the air there) and air (no road there yet).
 export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [], hills = [], tunnels = [] }) {
   // Cuts a curve through the given [x, z] points into evenly spaced samples.
   const cut = (through, closed) => {
@@ -122,7 +124,10 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
     tunnels: tunnels.map(([f, length]) => ({ index: at(f), length })),
     branches: branches.map((def) => {
       const from = at(def.from), to = at(def.to);
-      const path = cut([beside(from, 0), ...def.via.map(([f, out]) => beside(at(f), out)), beside(to, 0)], false).samples;
+      // A skyway starts out in the run-off and runs parallel to the main road while karts are on its pad and in the air after it.
+      const out = def.lift ? def.side * (width / 2 + SKY_PAD_OUT) : 0;
+      const entry = def.lift ? [beside((from + SKY_PAD_SAMPLES + SKY_GAP_SAMPLES + 1) % sampleCount, out)] : [];
+      const path = cut([beside(from, out), ...entry, ...def.via.map(([f, o]) => beside(at(f), o)), beside(to, 0)], false).samples;
       // Each branch sample counts as the main-loop sample the same share of the way from "from" to "to", so progress keeps counting.
       path.forEach((sample, i) => { sample.main = from + Math.floor((to - from) * i / path.length); });
       // Its height runs evenly from the main road's height where it leaves to the height where it rejoins.
@@ -142,8 +147,22 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
         sample.y += (near.y - lateral * near.slope - sample.y) * w;
         sample.slope += (near.slope - sample.slope) * w;
       });
-      path.forEach((sample, i) => { sample.grade = (path[Math.min(path.length - 1, i + 1)].y - sample.y) / SAMPLE_SPACING; });
-      return { from, to, width: def.width ?? width, samples: path, pad: def.pad ? Math.floor(path.length / 2) : null };
+      if (def.lift) {
+        // A skyway: everything between the spring pad and the exit is lifted. high marks those samples,
+        // air the ones just after the pad where there is no road yet.
+        path.forEach((sample, i) => {
+          if (i < SKY_PAD_SAMPLES || i >= path.length - SKY_EXIT_SAMPLES) return;
+          sample.y += def.lift;
+          sample.high = true;
+          sample.air = i < SKY_PAD_SAMPLES + SKY_GAP_SAMPLES;
+        });
+      }
+      path.forEach((sample, i) => {
+        const next = path[Math.min(path.length - 1, i + 1)];
+        sample.grade = next.high === sample.high ? (next.y - sample.y) / SAMPLE_SPACING : 0; // the step up to or down from a skyway is a cliff, not a slope
+      });
+      return { from, to, width: def.width ?? width, samples: path, pad: def.pad ? Math.floor(path.length / 2) : null,
+        lift: def.lift ?? 0, margin: def.lift ? SKY_MARGIN : OFFROAD_MARGIN };
     }),
   };
 }
@@ -176,6 +195,8 @@ export function layoutRoom(track, { room, scenery = [] }) {
 }
 
 // Finds where a point is relative to the track.
+//   on   - the branch the point was on last frame (index into track.branches), or -1. Only matters for skyways:
+//          their elevated part can only be reached from the skyway itself, never from the road underneath.
 //   hint - the main-loop sample index found last frame; only nearby main samples, and
 //          branches that run past there, are checked. Pass null to search everything.
 // Returns { index, lateral, branch, at, sample }:
@@ -184,7 +205,7 @@ export function layoutRoom(track, { room, scenery = [] }) {
 //   branch  - the branch it is on (an entry of track.branches), or null on the main loop
 //   at      - on a branch, the index of the nearest branch sample
 //   sample  - the nearest sample itself
-export function locate(track, x, z, hint) {
+export function locate(track, x, z, hint, on = -1) {
   const n = track.samples.length;
   const from = hint == null ? 0 : hint - LOCATE_WINDOW;
   const count = hint == null ? n : 2 * LOCATE_WINDOW + 1;
@@ -193,23 +214,38 @@ export function locate(track, x, z, hint) {
     const dist = (x - sample.x) ** 2 + (z - sample.z) ** 2;
     if (dist < best.dist) best = { dist, sample, index, branch, at };
   };
-  for (let j = 0; j < count; j++) {
-    const i = (((from + j) % n) + n) % n;
-    consider(track.samples[i], i, null, null);
+  const sky = track.branches?.[on]?.lift ? track.branches[on] : null; // the skyway the point is on, if any
+  if (sky) {
+    sky.samples.forEach((sample, at) => consider(sample, sample.main, sky, at));
+    if (!best.sample.high) best = { dist: Infinity }; // at its pad or its exit: the roads below count too
   }
-  for (const b of track.branches ?? []) {
-    if (hint != null && (hint < b.from - LOCATE_WINDOW || hint > b.to + LOCATE_WINDOW)) continue; // this branch is elsewhere on the lap
-    b.samples.forEach((sample, at) => consider(sample, sample.main, b, at));
+  if (best.dist === Infinity) {
+    for (let j = 0; j < count; j++) {
+      const i = (((from + j) % n) + n) % n;
+      consider(track.samples[i], i, null, null);
+    }
+    track.branches?.forEach((b, number) => {
+      if (hint != null && (hint < b.from - LOCATE_WINDOW || hint > b.to + LOCATE_WINDOW)) return; // this branch is elsewhere on the lap
+      b.samples.forEach((sample, at) => {
+        if (b.lift) {
+          if (sample.high) return; // only reachable from the skyway itself
+          const exit = at >= SKY_PAD_SAMPLES;
+          if (exit && number !== on) return; // its exit is where it lands on the main road: only karts coming off it are there
+          if (!exit && Math.abs((x - sample.x) * sample.nx + (z - sample.z) * sample.nz) > b.width / 2) return; // only on the pad itself, not beside it
+        }
+        consider(sample, sample.main, b, at);
+      });
+    });
   }
   const { sample, index, branch, at } = best;
   return { index, lateral: (x - sample.x) * sample.nx + (z - sample.z) * sample.nz, branch, at, sample };
 }
 
 // The road surface under a point: { y, grade, slope } - its height (m), and the gradient and
-// banking of the road there (see samples in buildTrack). hint is as for locate.
-export function groundAt(track, x, z, hint) {
-  const { sample: s, lateral, branch } = locate(track, x, z, hint);
-  const reach = (branch?.width ?? track.width) / 2 + OFFROAD_MARGIN;
+// banking of the road there (see samples in buildTrack). hint and on are as for locate.
+export function groundAt(track, x, z, hint, on = -1) {
+  const { sample: s, lateral, branch } = locate(track, x, z, hint, on);
+  const reach = (branch?.width ?? track.width) / 2 + (branch?.margin ?? OFFROAD_MARGIN);
   const along = (x - s.x) * s.tx + (z - s.z) * s.tz; // how far past the sample the point is, along the road
   return { y: s.y + along * s.grade - Math.max(-reach, Math.min(reach, lateral)) * s.slope, grade: s.grade, slope: s.slope };
 }

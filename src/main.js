@@ -227,20 +227,25 @@ function showTrack(id) {
   // Every road is drawn the same way: the main loop first, then each shortcut and alternate route.
   const [band, lineCount] = C.TRACKS[id].seams;
   const seam = new THREE.Color(colors.road).multiplyScalar(0.72); // the darker shade of the surface pattern
-  const roads = [{ samples: track.samples, width: track.width, open: false }, ...track.branches.map((b) => ({ ...b, open: true }))];
   const n = track.samples.length;
   const pit = track.samples.map((_, i) => track.jumps.some((j) => (i - j - C.RAMP_SAMPLES + n) % n < C.WATER_SAMPLES)); // true for samples in the gap after a jump
+  // Each road: its samples and width; open (does not join up with itself); margin (road edge to wall);
+  // hole (per sample: true where nothing is drawn - a jump's gap, or the open air at each end of a skyway's elevated part);
+  // foot (the samples where it stands on the ground: all of them, except for a skyway, whose elevated part is on another level).
+  const roads = [{ samples: track.samples, width: track.width, open: false, margin: C.OFFROAD_MARGIN, hole: pit, foot: track.samples },
+    ...track.branches.map((b) => ({ ...b, open: true, foot: b.samples.filter((s) => !s.high),
+      hole: b.samples.map((s, i) => { const next = b.samples[i + 1]; return !!(s.air || next?.air || (s.high && next && !next.high)); }) }))];
   for (const road of roads) {
-    ribbonHole = road.open ? null : pit; // the main loop has no road, kerbs or walls across its gaps
-    const edge = road.width / 2, side0 = edge + C.OFFROAD_MARGIN; // this road: centre line to road edge, and to wall
+    ribbonHole = road.hole;
+    const edge = road.width / 2, side0 = edge + road.margin; // this road: centre line to road edge, and to wall
     ribbonRoad = road;
     // Kerbs and walls stop where they would stand on another road, which opens the junctions.
     // (Only strips that lie wholly on one side of the centre line: the road surface itself is never cut.)
-    const gap = (s, lateral, far) => lateral * far > 0 && Math.abs(lateral) > edge - 1.5 && roads.some((other) => {
+    const gap = (s, lateral, far) => !s.high && lateral * far > 0 && Math.abs(lateral) > edge - 1.5 && roads.some((other) => {
       if (other === road) return false;
-      const reach = other.width / 2 + (Math.abs(lateral) > edge ? C.OFFROAD_MARGIN : 0) - 0.3; // inside the other road (kerbs) or its walls (walls)
+      const reach = other.width / 2 + (Math.abs(lateral) > edge ? other.margin : 0) - 0.3; // inside the other road (kerbs) or its walls (walls)
       const x = s.x + s.nx * lateral, z = s.z + s.nz * lateral;
-      return other.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < reach * reach);
+      return other.foot.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < reach * reach);
     });
     ribbonGap = null;
     ribbon([-edge, 0.02], [edge, 0.02], colors.road); // road
@@ -254,9 +259,9 @@ function showTrack(id) {
     for (const side of [-1, 1]) {
       // The strip between road and wall, which has to rise and tilt with the road. It may overlap another
       // road's strip, but is cut wherever any of it would lie on another road's tarmac.
-      ribbonGap = (s, near, far) => roads.some((other) => other !== road && [near, (near + far) / 2, far].some((lateral) => {
+      ribbonGap = (s, near, far) => !s.high && roads.some((other) => other !== road && [near, (near + far) / 2, far].some((lateral) => {
         const x = s.x + s.nx * lateral, z = s.z + s.nz * lateral;
-        return other.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + 0.5) ** 2);
+        return other.foot.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + 0.5) ** 2);
       }));
       ribbon([side * edge, 0.012], [side * side0, 0.012], colors.groundB);
       ribbonGap = gap; // from here on: kerbs, walls and embankments, which open up at junctions
@@ -265,7 +270,9 @@ function showTrack(id) {
       ribbon([side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
       ribbon([side * side0, 0], [side * side0, 1.2], '#fff4e0'); // wall
       const pool = C.TRACKS[id].room.pool;
-      if (pool) {
+      if (road.lift) {
+        // A skyway stands on pillars (below), with nothing filled in underneath.
+      } else if (pool) {
         ribbon([side * side0, 0], [side * side0, -pool.depth - 0.5, true], colors.groundB); // straight down: the tub's rim, and the side of the pool
       } else {
         // Wherever the road is above the floor, the ground slopes up to meet it, so it never looks like a floating slab.
@@ -275,7 +282,7 @@ function showTrack(id) {
           let clear = side0 + 0.5;
           for (let share = 0.125; share <= 1; share += 0.125) {
             const out = side0 + C.BERM_WIDTH * share, x = s.x + s.nx * side * out, z = s.z + s.nz * side * out;
-            const blocked = roads.some((other) => other.samples.some((o) => o !== s && (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + C.OFFROAD_MARGIN + 1) ** 2
+            const blocked = roads.some((other) => other.foot.some((o) => o !== s && (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + C.OFFROAD_MARGIN + 1) ** 2
               && (other !== road || (o.x - s.x) ** 2 + (o.z - s.z) ** 2 > out * out * 1.5))); // on its own road, only stretches that are somewhere else
             if (blocked) break;
             clear = out;
@@ -293,6 +300,20 @@ function showTrack(id) {
       ribbonGap = null;
     }
     if (road.pad != null) ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
+    if (road.lift) {
+      // The spring pad that throws karts up to it, and a pillar under the elevated road every few samples.
+      ribbonHole = null;
+      ribbon([-edge, 0.06], [edge, 0.06], '#ff4fa3', 0, C.SKY_PAD_SAMPLES - 1);
+      ribbon([-edge + 2, 0.07], [edge - 2, 0.07], '#ffffff', 0, C.SKY_PAD_SAMPLES - 1, 1);
+      road.samples.forEach((s, i) => {
+        if (!s.high || s.air || i % 7) return;
+        if (roads.some((other) => other.foot.some((o) => (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < (other.width / 2 + 3) ** 2))) return; // would stand on a road
+        const pillar = toon(new THREE.BoxGeometry(3, s.y, 3), colors.tunnel ?? colors.props[2], 1.02);
+        pillar.position.set(s.x, s.y / 2 - 0.2, s.z);
+        pillar.rotation.y = Math.atan2(s.tx, s.tz);
+        trackGroup.add(pillar);
+      });
+    }
   }
   ribbonRoad = roads[0]; // everything below is drawn along the main loop
   ribbonGap = null;
@@ -820,7 +841,7 @@ function drawRace(dt) {
   race.karts.forEach((k, i) => {
     const m = models[i];
     // Karts simulated elsewhere glide to their reported position, hiding network jitter.
-    const ground = groundAt(track, k.x, k.z, k.trackIndex); // the road surface under this kart
+    const ground = groundAt(track, k.x, k.z, k.trackIndex, k.branch); // the road surface under this kart
     // A kart on the ground in the gap after a jump has fallen in: draw it down in the pit.
     const fallen = k.y === 0 && k.branch < 0 && track.jumps.some((j) => (k.trackIndex - j - C.RAMP_SAMPLES + track.samples.length) % track.samples.length < C.WATER_SAMPLES);
     m.sink += ((fallen ? C.JUMP_RISE - 0.5 : 0) - m.sink) * ease(10);
@@ -829,7 +850,7 @@ function drawRace(dt) {
     // Tilt with the road: nose up on a climb, leaning with the banking (assumes the kart points roughly along the road).
     m.group.rotation.x += (-Math.atan(ground.grade) - m.group.rotation.x) * ease(10);
     m.group.rotation.z += (-Math.atan(ground.slope) - m.group.rotation.z) * ease(10);
-    m.shadow.position.y = 0.06 - k.y; // stays on the ground while the kart jumps
+    m.shadow.position.y = 0.06 - Math.max(0, k.y); // stays on the ground while the kart jumps
     m.yaw += (-k.driftDir * C.DRIFT_YAW - m.yaw) * ease(8); // swing the tail out in a drift
     m.body.rotation.y = k.stunTime > 0 ? k.stunTime * 14 : m.yaw; // spin while spun out
     m.body.rotation.z = k.steer * C.BODY_ROLL;
@@ -899,7 +920,7 @@ function drawRace(dt) {
   }
 
   const fx = Math.sin(kart.travel), fz = Math.cos(kart.travel); // unit direction of travel; the camera sits behind this, so slides show the kart's side
-  const floor = groundAt(track, kart.x, kart.z, kart.trackIndex).y; // height of the road under the player; the camera rides up and down with it
+  const floor = groundAt(track, kart.x, kart.z, kart.trackIndex, kart.branch).y + Math.min(0, kart.y); // (below the road while rising from a skyway's spring pad) // height of the road under the player; the camera rides up and down with it
   camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT + floor, kart.z - fz * C.CAM_DISTANCE);
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
   camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5 + floor, kart.z + fz * C.CAM_LOOK_AHEAD);

@@ -287,7 +287,7 @@ for (const id of Object.keys(C.TRACKS)) test(`branches on ${id} are real separat
     const apart = (b.width + course.width) / 2 + 10; // centre lines this far apart leave a clear strip of ground between the two roads (their run-off may be shared, with no wall between)
     // Its middle third must be clear of the main loop, so it is a road of its own and not a wide patch of the main one.
     const third = Math.floor(b.samples.length / 3);
-    for (const s of b.samples.slice(third, 2 * third)) {
+    for (const s of b.lift ? [] : b.samples.slice(third, 2 * third)) { // (a skyway is on another level, and may cross over the main loop)
       assert.ok(course.samples.every((m) => Math.hypot(m.x - s.x, m.z - s.z) > apart), `${label} runs into the main loop`);
     }
     for (const s of b.samples) {
@@ -296,7 +296,8 @@ for (const id of Object.keys(C.TRACKS)) test(`branches on ${id} are real separat
       if (edge != null) assert.ok(s.x - reach > room.minX - edge && s.x + reach < room.maxX + edge && s.z - reach > room.minZ - edge && s.z + reach < room.maxZ + edge, `${label} runs off the raised top`);
     }
     const mainLength = (b.to - b.from) * C.SAMPLE_SPACING, length = b.samples.length * C.SAMPLE_SPACING;
-    if (b.width < course.width) assert.ok(length < mainLength * 0.95, `${label} is a shortcut but saves nothing (${length.toFixed(0)} m against ${mainLength.toFixed(0)} m)`);
+    if (b.lift) assert.ok(length < mainLength, `${label} is a skyway but is longer than the road below`);
+    else if (b.width < course.width) assert.ok(length < mainLength * 0.95, `${label} is a shortcut but saves nothing (${length.toFixed(0)} m against ${mainLength.toFixed(0)} m)`);
     else assert.ok(length > mainLength && length < mainLength * 1.25, `${label} is an alternate route but is ${length.toFixed(0)} m against ${mainLength.toFixed(0)} m`);
     console.log(`${id} ${label}: ${length.toFixed(0)} m against ${mainLength.toFixed(0)} m on the main road`);
   });
@@ -325,11 +326,11 @@ test('elevation: tight turns are banked, hills slow the climb, and the surface h
   for (const id of Object.keys(C.TRACKS)) {
     const course = buildTrack(C.TRACKS[id]), n = course.samples.length;
     // No sudden steps along any road, and branches meet the main road at its height.
-    for (const road of [course.samples, ...course.branches.map((b) => b.samples)]) {
+    for (const road of [course.samples, ...course.branches.filter((b) => !b.lift).map((b) => b.samples)]) { // (skyways have a step up and a drop by design)
       road.forEach((s, i) => { if (i + 1 < road.length) assert.ok(Math.abs(road[i + 1].y - s.y) < 1.5, `${id}: a ${Math.abs(road[i + 1].y - s.y).toFixed(1)} m step in the road`); });
     }
     assert.ok(Math.abs(course.samples[0].y - course.samples[n - 1].y) < 1.5, `${id}: the lap closes at the same height`);
-    for (const b of course.branches) {
+    for (const b of course.branches.filter((b) => !b.lift)) {
       for (const [end, s] of [[b.from, b.samples[0]], [b.to, b.samples.at(-1)]]) {
         const main = { ...course, branches: [] };
         assert.ok(Math.abs(groundAt(main, s.x, s.z, end).y - s.y) < 1.5, `${id}: a branch meets the main road at a different height`);
@@ -368,4 +369,27 @@ test('set pieces: every jump sits on a rise over a gap, and every tunnel is clea
       }
     }
   }
+});
+
+test('skyway: the spring pad lifts a kart onto the elevated road, the road below cannot reach it, and the end drops back down', () => {
+  const course = buildTrack(C.TRACKS.alley), number = course.branches.findIndex((b) => b.lift), sky = course.branches[number];
+  const k = createKart(course, sky.from - 3);
+  Object.assign(k, { x: sky.samples[0].x, z: sky.samples[0].z, speed: 45 }); // on the pad, already moving
+  let top = 0, rode = 0, fell = false, seconds = 0;
+  while (seconds < 30 && !(k.branch < 0 && k.trackIndex > sky.to + 6 && k.y === 0)) {
+    const aim = k.branch === number ? sky.samples[Math.min(sky.samples.length - 1, k.branchAt + 6)] : course.samples[(k.trackIndex + 6) % course.samples.length];
+    let diff = Math.atan2(aim.x - k.x, aim.z - k.z) - k.heading;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    stepKart(k, { steer: Math.max(-1, Math.min(1, -diff * 4)), brake: false, drift: false }, course, DT);
+    if (k.branch === number && sky.samples[k.branchAt].high && k.y === 0) { rode += DT; top = Math.max(top, k.surface); }
+    if (k.branch < 0 && k.y > 3) fell = true; // in the air over the main road after the end
+    seconds += DT;
+  }
+  assert.ok(rode > 1.5, `drove along the elevated road (${rode.toFixed(1)} s)`);
+  assert.ok(top > course.samples[sky.from].y + C.SKY_HEIGHT - 4, 'which is a level above the main road');
+  assert.ok(fell, 'and dropped off its end');
+  assert.ok(seconds < 30, 'and landed back on the main road');
+  // A kart on the main road directly under the skyway stays on the main road.
+  const under = sky.samples.find((s, i) => s.high && i > 30 && Math.hypot(s.x - course.samples[s.main].x, s.z - course.samples[s.main].z) < 6);
+  if (under) assert.equal(locate(course, under.x, under.z, under.main).branch, null);
 });

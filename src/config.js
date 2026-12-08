@@ -119,6 +119,19 @@ export const TABLE_LEG = 5; // thickness of a table leg (m)
 const shortcut = (from, to, via = []) => ({ from, to, via, width: SHORTCUT_WIDTH });
 // An alternate route is as wide as the main road and a little longer, with a Treat Strip half way along.
 const alternate = (from, to, via) => ({ from, to, via, pad: true });
+// A skyway is a second level: a spring pad in the run-off beside the main road throws karts up onto a narrow
+// elevated road that may cross over the main one, with a Treat Strip on it; at its end karts drop back down.
+//   side - which side of the main road the pad is on: 1 = left, -1 = right
+//   via  - as for other branches, for the elevated part; the pad and the open air after it always run parallel to the main road
+const skyway = (from, to, side, via = []) => ({ from, to, via, width: SHORTCUT_WIDTH, pad: true, lift: SKY_HEIGHT, side });
+export const SKY_HEIGHT = 11; // how far above the main road a skyway runs (m)
+export const SKY_PAD_OUT = 9; // how far beyond the main road's edge the middle of a skyway's spring pad sits, out in the run-off (m)
+export const SKY_PAD_SAMPLES = 5; // length of the spring pad, in track samples
+export const SKY_GAP_SAMPLES = 12; // after the pad there is open air for this many samples before the elevated road begins
+export const SKY_EXIT_SAMPLES = 2; // the last samples of a skyway are back at ground level: karts fall off the end onto them
+export const SKY_JUMP = 27; // upward speed the spring pad gives (m/s); enough to rise SKY_HEIGHT while crossing the gap
+export const SKY_MARGIN = 3; // run-off between the edge of an elevated road and its guard rail (m)
+export const DROP_STEP = 1.5; // a kart on the ground whose road drops away by more than this in one step is in the air (m)
 export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
 
 // Each track:
@@ -179,7 +192,7 @@ export const TRACKS = {
       model('toaster', [-88, 88], 55),
       model('mug', [88, 300], 40),
     ],
-    branches: [shortcut(0.36, 0.52), alternate(0.06, 0.17, [[0.093, -54], [0.137, -54]])],
+    branches: [shortcut(0.36, 0.52), skyway(0.03, 0.17, -1, [[0.145, 0]])],
     tunnels: [[0.76, 22]], // a cereal box lying on its side
     hills: [[0.56, 0], [0.62, 6], [0.68, 6], [0.74, 0]],
     seams: [3, 3],
@@ -276,7 +289,7 @@ export const TRACKS = {
       box([-150, 333], [70, 150, 5], '#80cbc4'), box([150, 333], [70, 150, 5], '#80cbc4'), // doors
       box([0, 333], [50, 16, 5], '#ef5350', { y: 120 }), box([0, 333], [16, 50, 5], '#ef5350', { y: 103 }), // red cross
     ],
-    branches: [shortcut(0.12, 0.26), alternate(0.3, 0.48, [[0.354, 54], [0.426, 54]])],
+    branches: [shortcut(0.12, 0.26), skyway(0.3, 0.49, -1, [[0.465, 0]])],
     tunnels: [[0.7, 26]], // a pet carrier
     hills: [[0.42, 0], [0.5, 9], [0.58, 0]],
     seams: [0, 3],
@@ -362,7 +375,7 @@ export const TRACKS = {
       model('shed', [320, 255], 150),
       model('wateringcan', [-120, 40], 60), model('flowerpot', [-350, -310], 80),
     ],
-    branches: [shortcut(0.26, 0.41), alternate(0.04, 0.18, [[0.082, 54], [0.138, 54]])],
+    branches: [shortcut(0.26, 0.41), alternate(0.04, 0.18, [[0.082, 54], [0.138, 54]]), skyway(0.06, 0.29, -1, [[0.265, 0]])],
     tunnels: [[0.87, 22]], // a hollow log
     hills: [[0.08, 0], [0.22, 10], [0.36, 2], [0.56, 12], [0.76, 0]],
     seams: [5, 0],
@@ -485,7 +498,7 @@ export const TRACKS = {
       model('streetlamp', [-30, 62], 110), model('streetlamp', [-205, 65], 90), model('streetlamp', [205, 65], 90),
       model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26, { spin: 0.8, bob: 1, y: 3 }),
     ],
-    branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]])],
+    branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]]), skyway(0.11, 0.3, -1, [[0.275, 0]])],
     tunnels: [[0.83, 28]], // a drain pipe
     hills: [[0.28, 0], [0.35, 9], [0.42, 0], [0.78, 0], [0.85, 9], [0.92, 0]],
     seams: [0, 0],
@@ -513,7 +526,7 @@ export const TRACKS = {
       table({ at: 0.03, out: 0 }, [112, 50, 96], '#ce93d8'),
       model('shampoo', [300, 300], 80), model('hairbrush', [300, -300], 80),
     ],
-    branches: [shortcut(0.13, 0.28), alternate(0.72, 0.83, [[0.753, -54], [0.797, -54]])],
+    branches: [shortcut(0.13, 0.28), alternate(0.72, 0.83, [[0.753, -54], [0.797, -54]]), skyway(0.64, 0.86, -1, [[0.835, 0]])],
     tunnels: [[0.31, 22]], // a salon hood dryer
     hills: [[0.3, 0], [0.4, 8], [0.5, 0]],
     seams: [2, 2],
@@ -597,6 +610,7 @@ export const BOT_SKILLS = [0.8, 0.82, 0.84, 0.86, 0.88, 0.91, 0.94]; // share of
 export const MAX_PLAYERS = 8; // karts per race, humans plus bots
 export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
 export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
+export const BOT_PAD_AHEAD = 26; // a bot heading for a skyway starts steering at its spring pad this many samples before it
 export const BOT_EDGE_FROM = 0.4; // a bot starts steering back toward its lane once it is this far from it, as a share of half the road width (0-1)
 export const BOT_EDGE_GAIN = 2; // how hard it steers back, per half road width beyond that
 export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
