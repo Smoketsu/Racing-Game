@@ -15,9 +15,10 @@ Playable start to finish:
   Treat Bags, all eight items, results and Race again.
 - Synthesised sound: engine purr, countdown, boost, hits, items, finish.
 
-- Every track has its own layout, road surface (tiles, planks, lino, carpet) and
-  its own hazard (see "Track hazards" below), with giant props standing either
-  side of the road.
+- Every track is built as its room (see "Rooms" below): walls, floor, furniture,
+  and where it fits a raised surface such as the kitchen counter, the bed or the
+  rim of the bathtub. Each also has its own layout, road surface and hazard
+  (see "Track hazards").
 - Generated 3D models for every cat, kart, item and two themed trackside props
   per track (see "Models" below). Simple shapes show until a model has loaded.
 
@@ -77,7 +78,34 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `tools/models.mjs` | Generates the 3D models with Tripo and shrinks them into `public/models/`. Not part of the game. |
 | `public/models/` | The game's 3D models, one small `.glb` file each. |
 | `server.js` | Game server: serves the built game and runs the rooms. |
-| `test/kart.test.js` | Checks laps and a full bot race on every track, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+
+## Rooms
+
+Each track is built as the place it is named after, not a road with props:
+
+| Track | The place |
+|---|---|
+| Kitchen Counter | On a butcher-block counter high above a checkered floor, with a backsplash, wall cupboards, a fridge, a kettle and a tap over the sink jump |
+| Living Room | On the floorboards round a rug, under the coffee table, between the sofa, TV, bookshelf and armchair |
+| Cat Cafe | Under the cafe tables and between the chairs, past the serving counter and espresso machine |
+| The Vet | A clinic floor, under steel examination tables, with a reception desk, medicine cabinets and doors |
+| Bathtub Bend | Round the rim of a filled bathtub with ducks floating in it, a tap, and a toilet and bath mat on the floor below |
+| Bedroom | On a patchwork quilt on top of the bed, with pillows, a teddy and headboard; nightstand, wardrobe and slippers below |
+| Backyard | A mown lawn inside a wooden fence, with trees, a dog house and a shed |
+| Laundry Room | A tiled floor with a row of washers and dryers, an ironing board and a washing line of socks overhead |
+| Attic | Bare floorboards under a sloping roof, with stacked boxes, a trunk and a rocking horse |
+| Pet Store | Aisles between stocked shelf units, fish tanks along the back wall, a cat tree and a bird cage |
+| Alley Cat Alley | Cobbles between tall brick buildings with lit windows, dumpsters and street lamps |
+| Grooming Salon | Checkered floor, dressing tables with mirrors, salon chair, pet tub, and grooming tables over the road |
+
+A room is two entries per track in `TRACKS` in `src/config.js`: `room` (floor and
+wall patterns, how far out the walls stand, whether the track is raised on top
+of something, a sunken pool) and `scenery` (furniture models, plain blocks, and
+tables the road runs under, each placed by hand). Every field is documented
+there. Open the game with `#view-<track id>` on the address (for example
+`#view-kitchen`) to see a whole room from above. A test checks that no piece of
+scenery stands on a road, outside its room, or off the edge of a raised top.
 
 ## Track hazards
 

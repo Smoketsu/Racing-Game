@@ -118,7 +118,9 @@ slicks (Bathtub), bouncy pillows (Bedroom), sprinklers (Backyard), dryer wind
 (Laundry Room), cobwebs (Attic), hamster balls (Pet Store), rats (Alley) and
 hair dryers (Grooming Salon). The README has what each one does. Every track
 also has two jumps, three Treat Strips and three rows of Treat Bags. All tracks
-are flat.
+are flat. Each track is dressed as its room, with walls, floor and furniture
+placed by hand; the kitchen, bedroom and bathtub tracks run on a raised top
+(counter, bed, tub rim) above the room's floor. The README lists each room.
 
 A track is a closed centre-line spline plus a width. Road mesh, walls,
 checkpoints, minimap and bot racing line are all generated from that one

@@ -19,6 +19,7 @@ const STYLE = 'cute chibi anime toy style, smooth rounded simple shapes, bright 
 const cat = (id, coat) => ({ id: `cat-${id}`, faces: 6000, prompt: `A ${coat} cat sitting upright facing forward, front paws together, big head, big eyes, ${STYLE}` });
 const kart = (id, what) => ({ id: `kart-${id}`, faces: 6000, prompt: `A tiny go-kart made from ${what}, four chunky black wheels, empty open top with no driver, ${STYLE}` });
 const prop = (id, what) => ({ id: `prop-${id}`, faces: 3000, prompt: `${what}, single object, ${STYLE}` });
+const big = (id, what) => ({ id: `prop-${id}`, faces: 5000, prompt: `${what}, single object, ${STYLE}` }); // furniture that stands huge in a room
 export const MODELS = [
   cat('nardy', 'orange tabby with a white chest bib and white chin, amber eyes and an unimpressed half-lidded expression'),
   cat('oreo', 'black and white tuxedo'),
@@ -47,6 +48,18 @@ export const MODELS = [
   prop('trashcan', 'A dented metal trash can with a lid'), prop('fishbone', 'A cartoon fish skeleton'),
   prop('hairbrush', 'A pink hairbrush'), prop('shampoo', 'A pet shampoo bottle with bubbles'),
   prop('treatbag', 'A yellow gift bag of cat treats with a paw print and a question mark feel'),
+  // Room furniture (see scenery in TRACKS, src/config.js).
+  big('fridge', 'A tall retro refrigerator with fridge magnets'), big('faucet', 'A chrome kitchen tap faucet with a curved spout'), big('kettle', 'A red electric kettle'),
+  big('couch', 'A plump three-seat sofa couch with cushions'), big('tv', 'A flat screen television on a low wooden stand'), big('bookshelf', 'A tall wooden bookshelf full of colourful books'), big('armchair', 'A cosy armchair'),
+  big('espresso', 'A chrome espresso coffee machine'), big('chair', 'A wooden cafe chair'),
+  big('cabinet', 'A white medicine cabinet with a red cross and glass doors'), big('desk', 'A curved reception desk with a paw print sign'),
+  big('toilet', 'A white toilet'), big('teddy', 'A sitting brown teddy bear'), big('nightstand', 'A wooden bedside nightstand with an alarm clock on top'), big('wardrobe', 'A tall wooden wardrobe closet'),
+  big('tree', 'A round leafy garden tree with a thick trunk'), big('doghouse', 'A red wooden dog house kennel'), big('shed', 'A small wooden garden shed'),
+  big('washer', 'A white front-loading washing machine full of soap suds'), big('ironingboard', 'An ironing board with an iron on it'),
+  big('boxstack', 'A stack of old taped cardboard moving boxes'), big('rockinghorse', 'An old wooden rocking horse toy'),
+  big('aquarium', 'A rectangular glass aquarium fish tank with fish and plants'), big('cattree', 'A carpeted cat tree tower with platforms'), big('birdcage', 'A golden bird cage with a parrot'),
+  big('dumpster', 'A green metal dumpster with lid open'), big('streetlamp', 'An old iron street lamp post with glowing lantern'),
+  big('salonchair', 'A pink salon barber chair'), big('vanity', 'A vanity mirror with round light bulbs on a table'), big('pettub', 'A small pet washing bathtub full of bubbles'),
   // Track hazards (see hazards in TRACKS, src/config.js).
   prop('vacuum', 'A round robot vacuum cleaner with a grumpy cartoon face'), prop('syringe', 'A big cartoon vet syringe with blue liquid'),
   prop('hamsterball', 'A hamster running inside a clear orange plastic hamster ball'), prop('rat', 'A scruffy grey alley rat running on all fours'),

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../src/config.js';
-import { buildTrack, locate } from '../src/track.js';
+import { buildTrack, locate, layoutRoom } from '../src/track.js';
 import { createKart, stepKart } from '../src/kart.js';
 import { createRace, stepRace, botInput, hit, useItem, rollItem, soloDrivers, fillWithBots, snapshot, applySnapshot, moverAt, zoneOn } from '../src/race.js';
 
@@ -241,4 +241,35 @@ for (const id of Object.keys(C.TRACKS)) test(`eight bots finish a race on ${id} 
   assert.ok(race.karts.every((k) => k.finishTime != null), 'all karts finished');
   const times = race.order.map((k) => k.finishTime);
   console.log(`${id}: winner ${times[0].toFixed(0)} s, last ${times[7].toFixed(0)} s, ${hits} hazard hits`);
+});
+
+for (const id of Object.keys(C.TRACKS)) test(`scenery on ${id} stands clear of the road and on solid ground`, () => {
+  const def = C.TRACKS[id], course = buildTrack(def), room = layoutRoom(course, def);
+  const wall = course.width / 2 + C.OFFROAD_MARGIN; // centre line to wall
+  const edge = def.room.raised?.edge; // how far a raised top reaches beyond the track's bounding box
+  const onTop = (x, z) => x > room.minX - edge && x < room.maxX + edge && z > room.minZ - edge && z < room.maxZ + edge;
+  const problems = new Set(); // everything wrong with this track's scenery, so one run lists it all
+  room.pieces.forEach((p, i) => {
+    const y = p.y ?? 0, label = `piece ${i} (${p.id ?? p.kind}) at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;
+    if (y >= 12) return; // overhead: karts pass underneath
+    // The points of the piece that touch the ground, relative to its middle, before turning.
+    let points;
+    if (p.kind === 'model') {
+      const r = p.size * 0.35; // models are roughly this wide round their middle
+      points = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]];
+    } else {
+      const [w, , l] = p.size, inset = p.kind === 'table' ? C.TABLE_LEG : 0;
+      points = [];
+      for (let fx = -1; fx <= 1; fx += p.kind === 'table' ? 2 : 0.25) for (let fz = -1; fz <= 1; fz += p.kind === 'table' ? 2 : 0.25) points.push([fx * (w / 2 - inset), fz * (l / 2 - inset)]);
+    }
+    for (const [dx, dz] of points) {
+      const x = p.x + dx * Math.cos(p.turn) + dz * Math.sin(p.turn), z = p.z - dx * Math.sin(p.turn) + dz * Math.cos(p.turn);
+      const gap = Math.min(...course.samples.map((c) => Math.hypot(c.x - x, c.z - z))); // distance to the centre line
+      if (gap <= wall) problems.add(`${label} is on the road`);
+      if (!(x > room.x0 && x < room.x0 + room.w && z > room.z0 && z < room.z0 + room.l)) problems.add(`${label} is outside the room`);
+      const high = y > -def.room.raised?.height; // standing on the raised top (or floating in its pool), not on the floor below
+      if (edge != null && onTop(x, z) !== high) problems.add(`${label} is ${high ? 'off the edge of the raised top' : 'inside the raised block'}`);
+    }
+  });
+  assert.deepEqual([...problems], []);
 });

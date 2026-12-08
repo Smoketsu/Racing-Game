@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as C from './config.js';
-import { buildTrack, locate } from './track.js';
+import { buildTrack, locate, layoutRoom } from './track.js';
 import { chargeLevel } from './kart.js';
 import { createRace, stepRace, soloDrivers, applySnapshot, PHYSICS_FIELDS, moverAt, zoneOn } from './race.js';
 import { input } from './input.js';
@@ -43,7 +43,11 @@ const outlineMat = new THREE.MeshBasicMaterial({ color: '#3a2a1a', side: THREE.B
 // Makes a toon-shaded mesh. outline is the outline thickness as a scale factor (0 = none).
 function toon(geometry, color, outline = 1.08) {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshToonMaterial({ color, gradientMap: bands }));
-  if (outline) mesh.add(new THREE.Mesh(geometry, outlineMat)).scale.setScalar(outline);
+  if (outline) {
+    const hull = new THREE.Mesh(geometry, outlineMat); // slightly bigger copy drawn inside-out: shows as a dark rim round the shape
+    hull.scale.setScalar(outline); // (this used to scale the shape itself by mistake, leaving no rim)
+    mesh.add(hull);
+  }
   return mesh;
 }
 
@@ -93,9 +97,10 @@ function getModel(id, target, axis = 'y') {
 // Returns a group that shows a plain ball until the named model has loaded, then the model.
 // The thing it stands for is usable straight away, and still visible if the model file is missing.
 //   size - the longest side of the model, and the ball's diameter (m)
+//   color - the ball's colour; null for no ball (scenery, which may simply appear late)
 function slot(id, size, color = '#ff6f61') {
   const group = new THREE.Group();
-  const ball = toon(new THREE.SphereGeometry(size / 2, 12, 10), color);
+  const ball = color ? toon(new THREE.SphereGeometry(size / 2, 12, 10), color) : new THREE.Group();
   ball.position.y = size / 2;
   group.add(ball);
   loadModel(id).then(() => {
@@ -127,6 +132,43 @@ const lines = $('lines'); // full-screen anime speed-line overlay
 const itemButton = $('item'); // shows the held item's icon
 const map = $('map'); // minimap canvas
 const mapCtx = map.getContext('2d');
+
+// ---- Patterns ----
+// Makes a repeating two-colour texture for floors and walls.
+//   kind             - 'checker' (tiles), 'planks' (boards), 'bricks', 'stripes' (wallpaper) or 'plain'
+//   a, b             - main colour, and the colour of the second tile, seams, mortar or stripe
+//   repeatX, repeatY - how many times the pattern repeats across the surface it is put on
+function pattern(kind, a, b, repeatX, repeatY) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.fillStyle = a;
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = b;
+  if (kind === 'checker') { g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); }
+  if (kind === 'stripes') g.fillRect(0, 0, 32, 64);
+  if (kind === 'planks' || kind === 'bricks') {
+    const rows = kind === 'planks' ? 4 : 4, seam = kind === 'planks' ? 2 : 4; // rows per tile, and seam thickness (px)
+    for (let r = 0; r < rows; r++) {
+      g.fillRect(0, r * 16, 64, seam); // the seam along each row
+      g.fillRect((r * 23 + 9) % 64, r * 16, seam, 16); // one joint per row, staggered
+      if (kind === 'bricks') g.fillRect((r * 23 + 41) % 64, r * 16, seam, 16); // bricks are shorter: a second joint
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  return texture;
+}
+
+// Lays a mesh flat on the ground (its geometry is made in x/y) and adds it to the track.
+function flat(geometry, material) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.rotation.x = -Math.PI / 2;
+  trackGroup.add(mesh);
+  return mesh;
+}
 
 // ---- Track scene ----
 const trackGroup = new THREE.Group(); // every mesh belonging to the current track
@@ -242,54 +284,74 @@ function showTrack(id) {
     }
   }
 
-  // The track's bounding box, used to size the ground, scatter props and scale the minimap.
-  const xs = track.samples.map((s) => s.x), zs = track.samples.map((s) => s.z);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-  const midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2; // centre of the track
+  // The room: where its walls and scenery stand (see layoutRoom in track.js).
+  const def = C.TRACKS[id].room;
+  const { minX, maxX, minZ, maxZ, x0, z0, w, l, pieces } = layoutRoom(track, C.TRACKS[id]);
+  const midX = x0 + w / 2, midZ = z0 + l / 2; // centre of the room
+  const floorY = -(def.raised?.height ?? 0); // height of the room's floor; below 0 when the track is on a raised top
 
-  // Ground: one big checkered plane.
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 2;
-  const tctx = tile.getContext('2d');
-  tctx.fillStyle = colors.groundA; tctx.fillRect(0, 0, 2, 2);
-  tctx.fillStyle = colors.groundB; tctx.fillRect(0, 0, 1, 1); tctx.fillRect(1, 1, 1, 1);
-  const tiles = new THREE.CanvasTexture(tile);
-  tiles.magFilter = THREE.NearestFilter;
-  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-  tiles.repeat.set(90, 90);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800),
-    new THREE.MeshBasicMaterial({ map: tiles, depthWrite: false })); // drawn first with no depth, so the road just above it never flickers through
+  // The surface the track lies on: the room's floor, or the top of a counter, bed or tub.
+  // Drawn first with no depth, so the road just above it never flickers through.
+  const edge = def.raised?.edge ?? def.margin; // how far that surface reaches beyond the track's bounding box (m)
+  const top = new THREE.Shape([[minX - edge, minZ - edge], [maxX + edge, minZ - edge], [maxX + edge, maxZ + edge], [minX - edge, maxZ + edge]]
+    .map(([x, z]) => new THREE.Vector2(x, -z))); // shapes are drawn in x/y, then laid flat, which turns y into -z
+  if (def.pool) {
+    // A sunken pool fills the inside of the loop: cut a hole in the surface along the inner wall, and put water below.
+    const inner = Math.sign(locate(track, (minX + maxX) / 2, (minZ + maxZ) / 2, null).lateral) * wall; // the inner wall, as a lateral offset
+    top.holes.push(new THREE.Path(track.samples.map((s) => new THREE.Vector2(s.x + s.nx * inner, -(s.z + s.nz * inner)))));
+    ribbon([inner, 0], [inner, -def.pool.depth], '#ffffff'); // the pool's side
+    const water = flat(new THREE.PlaneGeometry(maxX - minX, maxZ - minZ), new THREE.MeshBasicMaterial({ color: def.pool.color }));
+    water.position.set((minX + maxX) / 2, -def.pool.depth, (minZ + maxZ) / 2);
+    water.renderOrder = -2; // before the surface round it, which is drawn without depth and would otherwise be painted over
+  }
+  const ground = flat(new THREE.ShapeGeometry(top),
+    new THREE.MeshBasicMaterial({ map: pattern(def.ground.pattern, colors.groundA, colors.groundB, 1 / def.ground.tile, 1 / def.ground.tile), depthWrite: false }));
   ground.renderOrder = -1;
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(midX, 0, midZ);
-  trackGroup.add(ground);
+  if (def.raised) {
+    // The block under a raised top, and the room's real floor far below it.
+    const blockTop = def.pool ? -def.pool.depth - 3 : -0.1; // just under the surface, or well under the water of a pool
+    const block = toon(new THREE.BoxGeometry(maxX - minX + 2 * edge, blockTop - floorY, maxZ - minZ + 2 * edge), def.raised.side, 1.004);
+    block.position.set((minX + maxX) / 2, (blockTop + floorY) / 2, (minZ + maxZ) / 2);
+    block.traverse((o) => { o.renderOrder = -2; }); // before the top surface, which is drawn without depth and would otherwise be painted over
+    trackGroup.add(block);
+    const f = def.raised.floor;
+    flat(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: pattern(f.pattern, f.a, f.b, w / f.tile, l / f.tile) })).position.set(midX, floorY, midZ);
+  }
 
-  // Giant household props scattered beside the track, for scale. Decoration only.
-  const propColors = colors.props; // this track's prop palette
-  const propIds = C.TRACKS[id].props; // this track's themed prop models
-  for (let i = 0; i < 60; i++) {
-    const x = midX + (Math.random() - 0.5) * (maxX - minX + 160), z = midZ + (Math.random() - 0.5) * (maxZ - minZ + 160);
-    const size = 6 + Math.random() * 10; // prop width in metres
-    if (Math.abs(locate(track, x, z, null).lateral) < wall + size) continue; // would block the road
-    const shape = [
-      new THREE.CylinderGeometry(size / 2, size / 2, size * 1.2, 16), // mug / tin
-      new THREE.BoxGeometry(size, size * 0.8, size * 0.6), // toaster / carton
-      new THREE.SphereGeometry(size / 2, 16, 12), // fruit / ball
-    ][i % 3];
-    const prop = toon(shape, propColors[i % propColors.length], 1.03);
-    prop.position.set(x, size * 0.4, z);
-    prop.rotation.y = Math.random() * Math.PI;
-    trackGroup.add(prop);
-    // Swap the shape for this track's themed model once it has loaded, if this track is still showing.
-    const modelId = `prop-${propIds[i % propIds.length]}`;
-    loadModel(modelId).then(() => {
-      const model = getModel(modelId, size * C.PROP_SCALE, 'max');
-      if (!model || trackId !== id) return;
-      model.position.set(x, 0, z);
-      model.rotation.y = prop.rotation.y;
-      trackGroup.remove(prop);
-      trackGroup.add(model);
-    });
+  // Walls round the room, from the floor up.
+  if (def.walls) {
+    const { pattern: kind, a, b, tile, height } = def.walls;
+    for (const [x, z, length, turn] of [[midX, z0, w, 0], [midX, z0 + l, w, Math.PI], [x0, midZ, l, Math.PI / 2], [x0 + w, midZ, l, -Math.PI / 2]]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(length, height), new THREE.MeshBasicMaterial({ map: pattern(kind, a, b, length / tile, height / tile) }));
+      side.position.set(x, floorY + height / 2, z);
+      side.rotation.y = turn;
+      trackGroup.add(side);
+    }
+  }
+
+  // Scenery: furniture models, plain blocks, and tables the road can run under.
+  for (const p of pieces) {
+    const y = p.y ?? 0;
+    let piece;
+    if (p.kind === 'model') piece = slot(`prop-${p.id}`, p.size, null);
+    else {
+      const [bw, bh, bl] = p.size; // width, height, length (m)
+      piece = new THREE.Group();
+      const part = (pw, ph, pl, px, py, pz) => { // adds one block of the piece, centred at px, py, pz
+        const mesh = toon(new THREE.BoxGeometry(pw, ph, pl), p.color, 1 + 0.6 / Math.max(pw, ph, pl));
+        mesh.position.set(px, py, pz);
+        piece.add(mesh);
+      };
+      if (p.kind === 'box') part(bw, bh, bl, 0, bh / 2, 0);
+      else { // table: a top one tenth as thick as the table is tall, on four legs
+        part(bw, bh / 10, bl, 0, bh * 0.95, 0);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(C.TABLE_LEG, bh * 0.9, C.TABLE_LEG, sx * (bw / 2 - C.TABLE_LEG), bh * 0.45, sz * (bl / 2 - C.TABLE_LEG));
+      }
+      piece.rotation.z = (p.tilt ?? 0) * Math.PI / 180;
+    }
+    piece.position.set(p.x, y, p.z);
+    piece.rotation.y = p.turn;
+    trackGroup.add(piece);
   }
 
   // Minimap outline. North (+Z) is up; X is flipped so left turns look like left turns.
@@ -736,6 +798,23 @@ if (location.hash === '#models') {
   window.__camera = camera; // debug handle, so a test script can move the view
   renderer.setAnimationLoop(() => renderer.render(scene, camera));
   throw new Error('model sheet shown; the game is not started'); // stops the game loop from starting
+}
+
+// Developer view: open the page with #view-<track id> (for example #view-kitchen) to see that
+// track's whole room from above, for checking scenery placed in TRACKS.
+if (location.hash.startsWith('#view-') && C.TRACKS[location.hash.slice(6)]) {
+  showTrack(location.hash.slice(6));
+  const { x0, z0, w, l } = layoutRoom(track, C.TRACKS[trackId]);
+  menu.hidden = true;
+  scene.fog.far = 9000;
+  camera.far = 5000;
+  camera.fov = 50;
+  camera.updateProjectionMatrix();
+  camera.position.set(x0 + w * 0.3, Math.max(w, l) * 0.55, z0 - l * 0.25);
+  camera.lookAt(x0 + w / 2, 0, z0 + l * 0.45);
+  window.__camera = camera; // debug handle, so a test script can move the view
+  renderer.setAnimationLoop(() => renderer.render(scene, camera));
+  throw new Error('track overview shown; the game is not started'); // stops the game loop from starting
 }
 
 showTrack(choice.track);

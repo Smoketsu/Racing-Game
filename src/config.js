@@ -83,6 +83,21 @@ const mover = (model, size, effect, at, { lateral = 0, along = 0, sweep = 0, rat
 //   model, size - 3D model stood at the roadside where the zone starts, and how big it is drawn (m)
 const zone = (at, length, color, opts) => ({ kind: 'zone', at, length, color, ...opts });
 
+// Scenery builders. Every track has a "scenery" list made of these three kinds of piece.
+// where is either [x, z], a spot in the world (m), or { at, out }: beside the road at a
+// fraction of one lap, out metres left of the centre line (negative = right, 0 = over the road).
+// opts may give: y (height of its underside above the track, m; negative for things standing on the floor
+// below a raised track), turn (degrees; left out, it faces into the room away from the nearest wall, or the road),
+// and for box only tilt (degrees it leans over sideways).
+const place = (where) => (Array.isArray(where) ? { x: where[0], z: where[1] } : where);
+// A furniture model (public/models/prop-<id>.glb), size metres along its longest side.
+const model = (id, where, size, opts) => ({ kind: 'model', id, size, ...place(where), ...opts });
+// A plain block: size is [width, height, length] in metres.
+const box = (where, size, color, opts) => ({ kind: 'box', size, color, ...place(where), ...opts });
+// A table on four legs that the road can run under: size is [width, height, length] of the whole table.
+const table = (where, size, color, opts) => ({ kind: 'table', size, color, ...place(where), ...opts });
+export const TABLE_LEG = 5; // thickness of a table leg (m)
+
 // Each track:
 //   name   - shown in the menu
 //   points - centre line as [x, z] corner points; a smooth closed curve is drawn through them
@@ -96,6 +111,16 @@ const zone = (at, length, color, opts) => ({ kind: 'zone', at, length, color, ..
 //   props  - the two 3D models scattered beside this track and stood as giant gate posts along it (public/models/prop-<id>.glb)
 //   seams  - the road's surface pattern as [band, lines]: the road is shaded in alternating bands "band"
 //            samples long (0 = none: carpet, tarmac), with "lines" thin lines running along it (tiles need both, planks only bands)
+//   room   - the place the track is in:
+//              margin - the room's walls stand this far outside the track's bounding box (m)
+//              ground - { pattern, tile }: pattern of the surface the track lies on, in the two ground colours,
+//                       repeating every tile metres. Patterns: 'checker', 'planks', 'bricks', 'stripes', 'plain'
+//              walls  - { pattern, a, b, tile, height }: the room's walls (two colours; height in m). Left out = none
+//              raised - the track is on top of something (a counter, a bed, a tub):
+//                       { height, edge, side, floor }: how high above the room's floor (m), how far the top reaches
+//                       beyond the track's bounding box (m), the colour of its sides, and the floor's { pattern, a, b, tile }
+//              pool   - { color, depth }: the inside of the loop is sunk and filled with water
+//   scenery - furniture and fittings placed by hand (see the builders above)
 //   hazards - this track's own hazard, as a list of movers and zones (see the builders above)
 export const TRACKS = {
   kitchen: {
@@ -108,8 +133,22 @@ export const TRACKS = {
     pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
     jumps: [0.275, 0.935],
     bags: [0.1, 0.45, 0.76],
-    colors: { road: '#6b5b95', groundA: '#bfe3d0', groundB: '#a8d5be', sky: '#ffe9c9', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'] },
+    colors: { road: '#6b5b95', groundA: '#e3bd8b', groundB: '#c99a63', sky: '#fff3df', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'] },
     props: ['mug', 'toaster'],
+    room: {
+      margin: 330, ground: { pattern: 'planks', tile: 28 }, // a butcher-block counter top
+      walls: { pattern: 'checker', a: '#fff8e7', b: '#ffe9c4', tile: 50, height: 560 },
+      raised: { height: 90, edge: 45, side: '#f4f1ea', floor: { pattern: 'checker', a: '#f5f5f5', b: '#4a4a4a', tile: 80 } },
+    },
+    scenery: [
+      box([18, 385], [470, 330, 20], '#b3d4e0', { y: -90, turn: 180 }), // tiled backsplash behind the counter
+      box([18, 352], [470, 90, 50], '#8d6e63', { y: 130, turn: 180 }), // wall cupboards above it
+      model('fridge', [390, 150], 340, { y: -90 }),
+      model('faucet', { at: 0.3, out: -50 }, 70), // the tap over the sink jump
+      model('kettle', [30, 150], 70),
+      model('toaster', [-70, 70], 55),
+      model('mug', [70, 240], 40),
+    ],
     seams: [3, 3],
     hazards: [
       // Stove burners: they glow on and off; a cat that drives over a hot one jumps and is slowed.
@@ -127,8 +166,22 @@ export const TRACKS = {
     pads: [{ at: 0.1, offset: 7 }, { at: 0.3, offset: -7 }, { at: 0.7, offset: 0 }],
     jumps: [0.49, 0.91],
     bags: [0.2, 0.44, 0.8],
-    colors: { road: '#7a4b3a', groundA: '#e8c9a0', groundB: '#dbb98c', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'] },
+    colors: { road: '#7a4b3a', groundA: '#d9a066', groundB: '#b97a45', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'] },
     props: ['sofa', 'yarnbasket'],
+    room: {
+      margin: 200, ground: { pattern: 'planks', tile: 36 }, // wooden floorboards
+      walls: { pattern: 'stripes', a: '#cfe3c8', b: '#bcd6b4', tile: 40, height: 300 },
+    },
+    scenery: [
+      table([0, 0], [150, 42, 110], '#8d5a3a', { turn: 0 }), // coffee table over the start straight
+      box([0, 105], [300, 0.4, 100], '#c0392b', { turn: 0 }), // rug in the middle of the room
+      box([0, 105], [270, 0.6, 76], '#e6b89c', { turn: 0 }),
+      model('couch', [0, -115], 210),
+      model('tv', [0, 420], 200),
+      model('bookshelf', [-370, 150], 230),
+      model('armchair', [340, 150], 120),
+      model('yarnbasket', [-140, 105], 50),
+    ],
     seams: [2, 0],
     hazards: [
       // Robot vacuums: they trundle round the track against the traffic, weaving, and spin out karts they bump.
@@ -142,6 +195,21 @@ export const TRACKS = {
     width: 24,
     colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'] },
     props: ['coffeecup', 'cupcake'],
+    room: {
+      margin: 130, ground: { pattern: 'checker', tile: 44 }, // cafe floor tiles
+      walls: { pattern: 'stripes', a: '#f8bbd0', b: '#fce4ec', tile: 50, height: 280 },
+    },
+    scenery: [
+      // Cafe tables the road runs under, each with a chair either side.
+      ...[0.12, 0.3, 0.55, 0.7, 0.95].flatMap((at) => [
+        table({ at, out: 0 }, [96, 55, 96], '#6d4c41'),
+        model('chair', { at, out: 78 }, 80), model('chair', { at, out: -78 }, 80),
+      ]),
+      table([0, -10], [130, 55, 130], '#6d4c41', { turn: 0 }), // the big table in the middle
+      model('coffeecup', [-20, -20], 45, { y: 55 }), model('cupcake', [25, 10], 40, { y: 55 }),
+      box([0, 270], [330, 60, 50], '#8d6e63'), // the serving counter
+      model('espresso', [-80, 270], 80, { y: 60 }), model('cupcake', [40, 270], 45, { y: 60 }), model('coffeecup', [110, 270], 40, { y: 60 }),
+    ],
     seams: [4, 3],
     hazards: [
       // Spilled coffee: puddles that take away a kart's grip for a moment.
@@ -154,6 +222,19 @@ export const TRACKS = {
     width: 24,
     colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'] },
     props: ['carrier', 'pillbottle'],
+    room: {
+      margin: 130, ground: { pattern: 'checker', tile: 30 }, // clinic floor tiles
+      walls: { pattern: 'plain', a: '#c8e6c9', b: '#c8e6c9', tile: 50, height: 220 },
+    },
+    scenery: [
+      table({ at: 0.08, out: 0 }, [90, 50, 110], '#b0bec5'), // steel examination tables over the road
+      table({ at: 0.6, out: 0 }, [90, 50, 110], '#b0bec5'),
+      model('desk', [165, 95], 110),
+      model('carrier', [-185, 95], 80),
+      model('cabinet', [-378, 100], 130), model('cabinet', [378, 100], 130),
+      box([-150, 333], [70, 150, 5], '#80cbc4'), box([150, 333], [70, 150, 5], '#80cbc4'), // doors
+      box([0, 333], [50, 16, 5], '#ef5350', { y: 120 }), box([0, 333], [16, 50, 5], '#ef5350', { y: 103 }), // red cross
+    ],
     seams: [0, 3],
     hazards: [
       // Syringes: they slide back and forth across the corridor; a jab makes the cat drowsy (slowed).
@@ -164,8 +245,21 @@ export const TRACKS = {
     name: 'Bathtub Bend',
     points: ring([200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 1.5, 0.7),
     width: 24,
-    colors: { road: '#5c8fbf', groundA: '#e1f5fe', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'] },
+    colors: { road: '#5c8fbf', groundA: '#ffffff', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'] },
     props: ['rubberduck', 'soap'],
+    room: {
+      margin: 230, ground: { pattern: 'checker', tile: 24 }, // the tiled deck round the tub
+      walls: { pattern: 'checker', a: '#e1f5fe', b: '#ffffff', tile: 40, height: 460 },
+      raised: { height: 70, edge: 60, side: '#ffffff', floor: { pattern: 'checker', a: '#81d4fa', b: '#ffffff', tile: 60 } },
+      pool: { color: '#4fc3f7', depth: 5 },
+    },
+    scenery: [
+      model('faucet', [-295, -140], 110),
+      model('rubberduck', [-90, 10], 80, { y: -5, turn: 60 }), model('rubberduck', [110, -30], 50, { y: -5, turn: -120 }),
+      model('shampoo', [315, 165], 60), model('soap', [-315, 165], 50),
+      model('toilet', [440, -250], 250, { y: -70 }),
+      box([0, -290], [260, 1, 120], '#f8bbd0', { y: -70, turn: 0 }), // bath mat on the floor
+    ],
     seams: [2, 5],
     hazards: [
       // Soap slicks: long stretches of the tub rim with almost no grip.
@@ -177,8 +271,22 @@ export const TRACKS = {
     name: 'Bedroom',
     points: rounded([[220, 0], [220, 380], [40, 380], [40, 180], [-220, 180], [-220, 0]]),
     width: 24,
-    colors: { road: '#7e57c2', groundA: '#ede7f6', groundB: '#d1c4e9', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'] },
+    colors: { road: '#7e57c2', groundA: '#d1c4e9', groundB: '#b39ddb', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'] },
     props: ['pillow', 'slipper'],
+    room: {
+      margin: 300, ground: { pattern: 'checker', tile: 90 }, // patchwork quilt
+      walls: { pattern: 'stripes', a: '#303f9f', b: '#283593', tile: 50, height: 440 },
+      raised: { height: 60, edge: 40, side: '#9575cd', floor: { pattern: 'planks', a: '#a1887f', b: '#795548', tile: 60 } },
+    },
+    scenery: [
+      box([5, 440], [560, 200, 24], '#6d4c41', { y: -60, turn: 180 }), // headboard
+      model('pillow', [-165, 365], 110, { turn: 180 }), model('pillow', [-55, 365], 110, { turn: 180 }),
+      model('teddy', [-110, 265], 120, { turn: 180 }),
+      model('nightstand', [385, 420], 210, { y: -60, turn: 180 }),
+      model('wardrobe', [-405, 120], 330, { y: -60 }),
+      model('slipper', [360, -130], 110, { y: -60 }), model('slipper', [400, -40], 110, { y: -60 }),
+      box([5, -150], [300, 1, 130], '#f06292', { y: -60, turn: 0 }), // bedside rug
+    ],
     seams: [0, 0],
     hazards: [
       // Pillows: drive into one and the kart is thrown high into the air.
@@ -191,6 +299,16 @@ export const TRACKS = {
     width: 30,
     colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'] },
     props: ['flowerpot', 'wateringcan'],
+    room: {
+      margin: 150, ground: { pattern: 'stripes', tile: 50 }, // mown lawn
+      walls: { pattern: 'planks', a: '#a1887f', b: '#6d4c41', tile: 30, height: 50 }, // garden fence
+    },
+    scenery: [
+      model('doghouse', [-20, -30], 120),
+      model('tree', [-350, 250], 230), model('tree', [310, -310], 230), model('tree', [80, 40], 150),
+      model('shed', [320, 255], 150),
+      model('wateringcan', [-120, 40], 60), model('flowerpot', [-350, -310], 80),
+    ],
     seams: [5, 0],
     hazards: [
       // Sprinklers: they switch on and off; wet road is slippery and slow.
@@ -203,6 +321,18 @@ export const TRACKS = {
     width: 24,
     colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'] },
     props: ['sock', 'detergent'],
+    room: {
+      margin: 125, ground: { pattern: 'checker', tile: 36 }, // utility-room floor tiles
+      walls: { pattern: 'checker', a: '#e3f2fd', b: '#ffffff', tile: 30, height: 260 },
+    },
+    scenery: [
+      // A row of machines along the back wall.
+      ...[-300, -150, 0, 150, 300].map((x, i) => model(i % 2 ? 'tumbledryer' : 'washer', [x, 222], 140)),
+      model('ironingboard', [0, 0], 200, { turn: 90 }),
+      model('detergent', [-150, 20], 70), model('detergent', [330, -215], 90),
+      box([0, -60], [640, 2, 2], '#eceff1', { y: 95, turn: 0 }), // washing line across the room
+      ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0 })),
+    ],
     seams: [4, 3],
     hazards: [
       // Tumble dryer vents: a steady wind blows karts across the road.
@@ -217,6 +347,20 @@ export const TRACKS = {
     width: 20,
     colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'] },
     props: ['oldtrunk', 'lamp'],
+    room: {
+      margin: 90, ground: { pattern: 'planks', tile: 30 }, // bare floorboards
+      walls: { pattern: 'planks', a: '#5d4037', b: '#3e2723', tile: 40, height: 265 },
+    },
+    scenery: [
+      // The sloping roof: two big panels leaning together over the middle, and the post that holds the ridge up.
+      box([-172, 129], [425, 6, 460], '#6d4c41', { y: 140, turn: 0, tilt: 35 }),
+      box([172, 129], [425, 6, 460], '#6d4c41', { y: 140, turn: 0, tilt: -35 }),
+      box([0, 75], [10, 258, 10], '#4e342e'),
+      box([0, 353], [70, 70, 4], '#ffe082', { y: 120 }), // window in the end wall
+      model('boxstack', [-120, 72], 85), model('boxstack', [300, 300], 110),
+      model('rockinghorse', [110, 72], 85),
+      model('oldtrunk', [-300, 300], 90),
+    ],
     seams: [1, 0],
     hazards: [
       // Cobwebs: sticky clumps that slow a kart that drives through one.
@@ -229,6 +373,19 @@ export const TRACKS = {
     width: 24,
     colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'] },
     props: ['fishbowl', 'kibblebag'],
+    room: {
+      margin: 120, ground: { pattern: 'checker', tile: 30 }, // shop floor tiles
+      walls: { pattern: 'stripes', a: '#b2dfdb', b: '#e0f2f1', tile: 50, height: 240 },
+    },
+    scenery: [
+      // Shelf units between the aisles, stacked with stock.
+      ...[[150, 135, '#ef5350'], [50, 255, '#42a5f5'], [-50, 150, '#66bb6a'], [-150, 255, '#ffa726']].flatMap(([x, z, color]) => [
+        box([x, z], [32, 70, 130], color, { turn: 0 }),
+        model('kibblebag', [x, z - 35], 36, { y: 70 }), model('fishbowl', [x, z + 30], 30, { y: 70 }),
+      ]),
+      ...[-200, -60, 80, 220].map((x) => model('aquarium', [x, 345], 110)), // fish tanks along the back wall
+      model('cattree', [-275, 50], 100), model('birdcage', [275, 330], 120),
+    ],
     seams: [3, 0],
     hazards: [
       // Hamster balls: escaped hamsters roll along the aisles, slower than the karts, weaving; bumping one spins the kart out.
@@ -239,8 +396,22 @@ export const TRACKS = {
     name: 'Alley Cat Alley',
     points: rounded([[310, 0], [310, 130], [100, 130], [40, 180], [-40, 180], [-100, 130], [-310, 130], [-310, 0], [-80, 0], [-20, -50], [60, -50], [120, 0]], 40),
     width: 20,
-    colors: { road: '#455a64', groundA: '#78909c', groundB: '#607d8b', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'] },
+    colors: { road: '#455a64', groundA: '#607d8b', groundB: '#455a64', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'] },
     props: ['trashcan', 'fishbone'],
+    room: {
+      margin: 60, ground: { pattern: 'bricks', tile: 14 }, // cobbles
+      walls: { pattern: 'bricks', a: '#8d4a3a', b: '#5d2f25', tile: 22, height: 320 }, // the buildings either side
+    },
+    scenery: [
+      // Lit windows in the buildings.
+      ...[-300, -180, -60, 60, 180, 300].flatMap((x, i) => [
+        box([x, -108], [34, 46, 3], i % 3 ? '#ffd54f' : '#37474f', { y: 80 }), box([x, -108], [34, 46, 3], i % 2 ? '#37474f' : '#ffd54f', { y: 190 }),
+        box([x, 238], [34, 46, 3], i % 2 ? '#ffd54f' : '#37474f', { y: 80 }), box([x, 238], [34, 46, 3], i % 3 ? '#37474f' : '#ffd54f', { y: 190 }),
+      ]),
+      model('dumpster', [-200, 65], 64), model('dumpster', [170, 65], 64),
+      model('streetlamp', [-30, 62], 110), model('streetlamp', [-250, 65], 110), model('streetlamp', [250, 65], 110),
+      model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26),
+    ],
     seams: [0, 0],
     hazards: [
       // Rats: they dart across the alley, fast; hitting one spins the kart out.
@@ -253,6 +424,18 @@ export const TRACKS = {
     width: 24,
     colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'] },
     props: ['hairbrush', 'shampoo'],
+    room: {
+      margin: 130, ground: { pattern: 'checker', tile: 36 }, // salon floor tiles
+      walls: { pattern: 'stripes', a: '#f8bbd0', b: '#f48fb1', tile: 44, height: 260 },
+    },
+    scenery: [
+      ...[-130, 10, 150].map((z) => model('vanity', [-286, z], 110)), // dressing tables along one wall
+      model('salonchair', [-50, -10], 110),
+      model('pettub', [75, 30], 120),
+      table({ at: 0.5, out: 0 }, [90, 50, 96], '#ce93d8'), // grooming tables over the road
+      table({ at: 0.03, out: 0 }, [90, 50, 96], '#ce93d8'),
+      model('shampoo', [300, 300], 80), model('hairbrush', [300, -300], 80),
+    ],
     seams: [2, 2],
     hazards: [
       // Hair dryers: they puff on and off, blasting karts sideways.
@@ -360,7 +543,6 @@ export const CAT_SINK = 0.45; // how far the cat sits down into the kart, as a s
 export const KART_LENGTH_PAD = 0.9; // a kart model is this much longer than its physics body, so wheels and trim stick out (m)
 export const GATE_COUNT = 5; // pairs of giant props standing either side of the road, spread round the lap
 export const GATE_SIZE = 16; // how big those giant props are (m)
-export const PROP_SCALE = 1.4; // trackside prop models are this many times the size of the placeholder shapes they replace
 export const MODEL_FACING = -Math.PI / 2; // turn applied to every model: the generator makes them facing +X, the game wants +Z (rad)
 // Turn for single models that came out facing some other way, by model id (rad); replaces MODEL_FACING for that model.
 export const MODEL_YAW = {

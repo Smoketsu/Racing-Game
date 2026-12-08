@@ -63,6 +63,33 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [] }) {
   };
 }
 
+// Works out where a track's room and scenery stand in the world (see room and scenery in TRACKS, config.js).
+// Returns:
+//   minX, maxX, minZ, maxZ - the track's bounding box (m)
+//   x0, z0, w, l           - the room: its corner with the smallest x and z, and its size along x and z (m)
+//   pieces                 - the scenery, each with x and z (world position) and turn (rad) filled in.
+//                            A piece with no turn of its own faces into the room, away from the nearest
+//                            wall, or faces the road if it was placed with at/out.
+export function layoutRoom(track, { room, scenery = [] }) {
+  const xs = track.samples.map((s) => s.x), zs = track.samples.map((s) => s.z);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const x0 = minX - room.margin, z0 = minZ - room.margin, w = maxX - minX + 2 * room.margin, l = maxZ - minZ + 2 * room.margin;
+  const n = track.samples.length;
+  const pieces = scenery.map((p) => {
+    if (p.at != null) {
+      // Placed beside (or, with out 0, over) the road; faces the road, or along it when over it.
+      const s = track.samples[Math.floor(p.at * n) % n];
+      const facing = p.out ? Math.atan2(-Math.sign(p.out) * s.nx, -Math.sign(p.out) * s.nz) : Math.atan2(s.tx, s.tz);
+      return { ...p, x: s.x + s.nx * p.out, z: s.z + s.nz * p.out, turn: p.turn == null ? facing : p.turn * Math.PI / 180 };
+    }
+    // Facing into the room, away from the nearest wall.
+    const walls = [[p.z - z0, 0], [z0 + l - p.z, Math.PI], [p.x - x0, Math.PI / 2], [x0 + w - p.x, -Math.PI / 2]]; // [distance to the wall, turn that faces away from it]
+    const inward = walls.sort((a, b) => a[0] - b[0])[0][1];
+    return { ...p, turn: p.turn == null ? inward : p.turn * Math.PI / 180 };
+  });
+  return { minX, maxX, minZ, maxZ, x0, z0, w, l, pieces };
+}
+
 // Finds where a point is relative to the track.
 //   hint - the sample index found last frame; only nearby samples are checked.
 //          Pass null to search the whole track.
