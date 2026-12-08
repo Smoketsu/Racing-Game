@@ -576,7 +576,8 @@ export const SPRING_SAMPLES = 3; // the last this-many samples of each gap's flo
 export const SPRING_JUMP = 19; // upward speed the spring pad gives a kart that fell into the gap, enough to hop back out (m/s)
 export const BERM_WIDTH = 45; // where a road is above the floor, the ground slopes up to it over this distance beyond the wall (m)
 export const HOOP_RADIUS = 15; // radius of the hoop karts fly through over each gap (m)
-export const TUNNEL_HEIGHT = [9, 14]; // height of a tunnel's side walls, and of its flat roof (m)
+export const TUNNEL_HEIGHT = 15; // height of the top of a tunnel's arch (m)
+export const GANTRY_HEIGHT = 15; // height of the banner over the start / finish line (m)
 export const GRAVITY = 25; // how fast airborne karts are pulled back down (m/s^2)
 export const LOCATE_WINDOW = 12; // how many samples either side of the kart's last position are searched each frame
 
@@ -671,7 +672,8 @@ export const FINISH_GRACE = 20; // seconds the server keeps a race running after
 
 // ---- 3D models (src/main.js; files are made by tools/models.mjs) ----
 export const CAT_HEIGHT = 2.1; // how tall a cat model stands in its kart (m)
-export const CAT_SINK = 0.45; // how far the cat sits down into the kart, as a share of the kart model's height (0-1)
+export const CAT_SINK = 0.3; // how far the cat sits down into the kart, as a share of the kart model's height (0-1)
+export const CAT_SEAT_MAX = 0.5; // the cat never sits higher than this above the top of the kart's physics body, so tall trim (a tap, a lid) does not lift it (m)
 export const KART_CLEARANCE = 0.3; // how far the kart body rides above the ground, on its wheels (m)
 export const KART_LENGTH_PAD = 0.9; // a kart model is this much longer than its physics body, so wheels and trim stick out (m)
 export const GATE_COUNT = 5; // pairs of giant props standing either side of the road, spread round the lap

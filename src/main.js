@@ -293,13 +293,22 @@ function showTrack(id) {
         const reaches = road.samples.map(reach), count = reaches.length;
         const eased = new Map(road.samples.map((s, i) => [s, side * Math.min(...[-2, -1, 0, 1, 2].map((d) => Math.abs(reaches[road.open ? Math.max(0, Math.min(count - 1, i + d)) : (i + d + count) % count])))]));
         ribbonGap = (s) => gap(s, side * side0, side * side0); // reach keeps its outer edge off other roads; this cuts it where the wall it starts from is cut, at junctions
-        ribbon([side * side0, 0], [(s) => eased.get(s), -0.3, true], colors.groundA);
+        const slope = ribbon([side * side0, 0], [(s) => eased.get(s), -0.3, true], '#ffffff');
+        // Give the slope the floor's own pattern, lined up with the floor it runs down into.
+        const spots = slope.geometry.getAttribute('position'), uv = [];
+        for (let v = 0; v < spots.count; v++) uv.push(spots.getX(v), -spots.getZ(v));
+        slope.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        const floorLook = C.TRACKS[id].room.ground;
+        slope.material.map = pattern(floorLook.pattern, colors.groundA, colors.groundB, 1 / floorLook.tile, 1 / floorLook.tile);
         ribbonGap = gap;
       }
       ribbon([side * side0, 1.2], [side * (side0 + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
       ribbonGap = null;
     }
-    if (road.pad != null) ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
+    if (road.pad != null) {
+      ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
+      ribbon([-C.PAD_WIDTH / 4, 0.056], [C.PAD_WIDTH / 4, 0.056], '#ff9d3c', road.pad, C.PAD_SAMPLES, 1); // its stripes
+    }
     if (road.lift) {
       // The spring pad that throws karts up to it.
       ribbonHole = null;
@@ -340,7 +349,32 @@ function showTrack(id) {
   ribbonRoad = roads[0]; // everything below is drawn along the main loop
   ribbonGap = null;
   ribbonHole = null;
-  ribbon([-half, 0.045], [half, 0.045], '#ffffff', 0, 1); // start / finish line
+  // Start / finish: a checkered line two squares deep, under a gantry with the game's name on it.
+  const squares = Math.round(track.width / (C.SAMPLE_SPACING / 2)); // squares across the road, each half a sample long
+  for (let c = 0; c < squares; c++) {
+    const x0 = -half + track.width * c / squares, x1 = -half + track.width * (c + 1) / squares;
+    for (const row of [0, 1]) ribbon([x0, 0.045], [x1, 0.045], (c + row) % 2 ? '#2b2b2b' : '#ffffff', (n - 1 + row) % n, 1);
+  }
+  const line = track.samples[0], along = Math.atan2(line.tx, line.tz);
+  const sign = document.createElement('canvas');
+  sign.width = 1024; sign.height = 128;
+  const pen = sign.getContext('2d');
+  pen.fillStyle = '#ff6f61'; pen.fillRect(0, 0, 1024, 128);
+  for (let c = 0; c < 64; c++) for (const row of [0, 1]) { pen.fillStyle = (c + row) % 2 ? '#2b2b2b' : '#ffffff'; pen.fillRect(c * 16, row ? 112 : 0, 16, 16); } // checkered edges
+  pen.fillStyle = '#ffffff'; pen.font = '900 76px system-ui, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  pen.fillText('NARDY RACING', 512, 66);
+  const signLook = new THREE.CanvasTexture(sign);
+  signLook.colorSpace = THREE.SRGBColorSpace;
+  const span = 2 * wall + 4; // width of the gantry, wall to wall and a little over (m)
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(span, span / 8, 1.2), new THREE.MeshBasicMaterial({ map: signLook }));
+  banner.position.set(line.x, line.y + C.GANTRY_HEIGHT, line.z);
+  banner.rotation.y = along;
+  trackGroup.add(banner);
+  for (const side of [-1, 1]) {
+    const post = toon(new THREE.CylinderGeometry(1, 1.2, C.GANTRY_HEIGHT, 10), '#fff4e0', 1.04);
+    post.position.set(line.x + line.nx * side * (wall + 1.5), line.y + C.GANTRY_HEIGHT / 2, line.z + line.nz * side * (wall + 1.5));
+    trackGroup.add(post);
+  }
   for (const j of track.jumps) {
     // Ramp: one sloped panel across the road, from the ground up to rampTop.
     const a = track.samples[j], b = track.samples[(j + C.RAMP_SAMPLES) % track.samples.length]; // ramp foot and ramp lip
@@ -378,14 +412,22 @@ function showTrack(id) {
   }
   for (const p of track.pads) {
     ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
+    ribbon([p.offset - C.PAD_WIDTH / 4, 0.056], [p.offset + C.PAD_WIDTH / 4, 0.056], '#ff9d3c', p.index, C.PAD_SAMPLES, 1); // its stripes
   }
 
-  // Tunnels: side walls, a sloping shoulder each side and a flat roof, with darker ribs inside that flash past.
-  const [sideTop, roofTop] = C.TUNNEL_HEIGHT;
+  // Tunnels: a round arch over the road, with darker ribs inside that flash past.
+  const roofTop = C.TUNNEL_HEIGHT; // height of the top of the arch
   const tunnelColor = colors.tunnel ?? colors.props[2], rib = new THREE.Color(tunnelColor).multiplyScalar(0.7);
   for (const t of track.tunnels) {
-    const inset = wall * 0.45; // half the width of the flat roof
-    const panels = [[[-wall, 1.2], [-wall, sideTop]], [[-wall, sideTop], [-inset, roofTop]], [[-inset, roofTop], [inset, roofTop]], [[inset, roofTop], [wall, sideTop]], [[wall, sideTop], [wall, 1.2]]];
+    // A round arch, made of flat panels from one wall over to the other.
+    const arch = (turn, grow = 1) => [-wall * grow * Math.cos(turn), 1.2 + (roofTop * grow - 1.2) * Math.sin(turn)]; // a point on it: [lateral, height]
+    const steps = 10, panels = [];
+    for (let k = 0; k < steps; k++) panels.push([arch(Math.PI * k / steps), arch(Math.PI * (k + 1) / steps)]);
+    panels.unshift([[-wall, 0], [-wall, 1.2]]); panels.push([[wall, 1.2], [wall, 0]]);
+    // A pale frame round each mouth.
+    for (const end of [t.index, t.index + t.length - 1]) {
+      for (let k = 0; k < steps; k++) ribbon(arch(Math.PI * k / steps, 1.07), arch(Math.PI * (k + 1) / steps, 1.07), '#fff4e0', end, 1);
+    }
     for (const [a, b] of panels) {
       const panel = ribbon(a, b, tunnelColor, t.index, t.length);
       if (C.TRACKS[id].glassTunnel) Object.assign(panel.material, { transparent: true, opacity: 0.35, depthWrite: false });
@@ -603,7 +645,7 @@ function makeKart(driver) {
     if (!model) return;
     const kartModel = templates[`kart-${kart.id}`]; // null if only the cat loaded
     const kartHeight = kartModel ? kartModel.size.y * (l + C.KART_LENGTH_PAD) / kartModel.size.z : top; // height of the kart on screen (m)
-    model.position.y = C.KART_CLEARANCE + Math.min(kartHeight * (1 - C.CAT_SINK), top); // never above the physics body's top, so tall trim (a tap, a lid) does not lift the cat
+    model.position.y = C.KART_CLEARANCE + Math.min(kartHeight * (1 - C.CAT_SINK), top + C.CAT_SEAT_MAX);
     body.remove(catShape);
     body.add(model);
   });
