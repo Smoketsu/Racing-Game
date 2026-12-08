@@ -8,14 +8,12 @@ extends Node3D
 ##   --frames=<n>   take that screenshot on frame n instead of frame 60
 
 const C = preload("res://scripts/config.gd")
-const Kart = preload("res://scripts/kart.gd")
+const Race = preload("res://scripts/race.gd")
 
 var track  ## the track being driven (a track.gd node)
+var race  ## the race being run (a race.gd node)
 var kart  ## the player's kart (a kart.gd node)
-var karts: Array = []  ## every kart in the race; the player's is the first
-var countdown := 0.0  ## seconds left before the start
 var _big: Label  ## countdown numbers, GO! and the result
-var time := 0.0  ## seconds since the track was loaded
 var _cam: Camera3D
 var _env: Environment
 var _hud: Label
@@ -101,74 +99,29 @@ static func track_ids() -> Array[String]:
 func load_track(id: String) -> void:
 	if track:
 		track.queue_free()
-		for k in karts:
-			k.queue_free()
-	karts.clear()
+		race.queue_free()
 	track = load("res://tracks/%s.tscn" % id).instantiate()
 	add_child(track)  # its _ready builds the road
 	_env.background_color = track.sky_color
-	var n: int = track.samples.size()
-	var skills := C.BOT_SKILLS.duplicate()
-	skills.shuffle()
-	for i in C.MAX_PLAYERS:
-		var row := C.MAX_PLAYERS - 1 - i  # grid slot counted from the front; the player (i = 0) starts at the back
-		var back := C.GRID_FIRST_ROW + (row / 2) * C.GRID_ROW_GAP  # samples behind the start line
-		var k = Node3D.new()
-		k.set_script(Kart)
-		add_child(k)
-		k.setup(track, C.CATS[i], "box" if i == 0 else C.KARTS[randi() % C.KARTS.size()], posmod(int(_start_at * n) - back, n), (1.0 if row % 2 else -1.0) * C.GRID_SIDE_OFFSET)
-		k.progress = -float(back)
-		k.is_bot = i > 0
-		if k.is_bot:
-			k.speed_mult = skills[i - 1]
-			k.lane = (float((i * 3) % C.MAX_PLAYERS) / (C.MAX_PLAYERS - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
-		karts.append(k)
-	kart = karts[0]
-	time = 0.0
-	countdown = C.COUNTDOWN_TIME
+	race = Node3D.new()
+	race.set_script(Race)
+	add_child(race)
+	race.setup(track, "nardy", "box", true, _start_at)
+	kart = race.karts[0]
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, C.MAX_FRAME_TIME)
 	var n: int = track.samples.size()
-	if countdown > 0.0:
-		countdown -= dt
-	else:
-		time += dt
-		var keys := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
-		var mine := {
-			"steer": keys if keys != 0.0 else _touch_steer,
-			"brake": Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN),
-			"drift": Input.is_physical_key_pressed(KEY_SPACE) or _drift_touch >= 0,
-		}
-		for k in karts:
-			var driven: bool = k.is_bot or k.finish_time >= 0.0  # the computer takes over a finished kart
-			k.step(k.bot_input() if driven else mine, dt)
-			if k.finish_time < 0.0 and k.progress >= C.LAPS * n:
-				k.finish_time = time
-		# Bumping: karts that overlap are pushed apart.
-		for a in karts.size():
-			for b in range(a + 1, karts.size()):
-				var gap := Vector2(karts[b].x - karts[a].x, karts[b].z - karts[a].z)
-				var dist := gap.length()
-				if dist >= 2.0 * C.KART_RADIUS or dist == 0.0 or karts[a].y > 1.0 or karts[b].y > 1.0:
-					continue
-				var push := gap / dist * (2.0 * C.KART_RADIUS - dist) / 2.0
-				karts[a].x -= push.x
-				karts[a].z -= push.y
-				karts[b].x += push.x
-				karts[b].z += push.y
-		# Positions: finishers by time, then everyone else by distance covered.
-		var order := karts.duplicate()
-		order.sort_custom(func(a, b) -> bool:
-			if (a.finish_time >= 0.0) != (b.finish_time >= 0.0):
-				return a.finish_time >= 0.0
-			return a.finish_time < b.finish_time if a.finish_time >= 0.0 else a.progress > b.progress)
-		for i in order.size():
-			order[i].place = i + 1
-	for k in karts:
-		k.draw(dt)
+	var keys := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
+	race.step({
+		"steer": keys if keys != 0.0 else _touch_steer,
+		"brake": Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN),
+		"drift": Input.is_physical_key_pressed(KEY_SPACE) or _drift_touch >= 0,
+		"item": Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SHIFT),
+	}, dt)
+	race.draw(dt)
 
 	# Chase camera: behind the direction of travel, so slides show the kart's side; wider view at speed.
 	var forward := Vector3(sin(kart.travel), 0.0, cos(kart.travel))
@@ -182,17 +135,17 @@ func _process(delta: float) -> void:
 
 	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
 	var places := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
-	_hud.text = "%s · Lap %d/%d · %.1fs" % [places[kart.place - 1], lap, C.LAPS, time]
-	if countdown > 0.0:
-		_big.text = str(int(ceil(countdown)))
+	_hud.text = "%s · Lap %d/%d · %.1fs%s" % [places[kart.place - 1], lap, C.LAPS, race.time, "" if kart.item == "" else " · " + kart.item.to_upper()]
+	if race.countdown > 0.0:
+		_big.text = str(int(ceil(race.countdown)))
 	elif kart.finish_time >= 0.0:
 		_big.text = "Finished %s!" % places[kart.place - 1]
 	else:
-		_big.text = "GO!" if time < 1.0 else ""
+		_big.text = "GO!" if race.time < 1.0 else ""
 
 	_frames += 1
 	if _shot != "" and _frames == 2:
-		countdown = 0.0  # screenshots skip the countdown
+		race.countdown = 0.0  # screenshots skip the countdown
 	if _shot != "" and _frames == _shot_after:
 		get_viewport().get_texture().get_image().save_png(_shot)
 		get_tree().quit()

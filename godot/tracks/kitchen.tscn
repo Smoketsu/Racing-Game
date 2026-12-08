@@ -118,6 +118,51 @@ script = ExtResource("feature")
 kind = 2
 length = 22
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(182.486, 0, -21.061)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(210.488, 0, 478.464)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(-229.087, 0, 241.172)
+script = ExtResource("feature")
+kind = 3
+
+[node name="Zone1" type="Marker3D" parent="Features"]
+position = Vector3(221.984, 0, 376.391)
+script = ExtResource("feature")
+kind = 5
+length = 10
+effect = "startle"
+model = "burner"
+size = 6
+color = Color(1, 0.239, 0, 1)
+period = 4
+on = 2
+grip = 1
+speed = 1
+push = 0
+
+[node name="Zone2" type="Marker3D" parent="Features"]
+position = Vector3(-67.947, 0, 370.989)
+script = ExtResource("feature")
+kind = 5
+length = 10
+effect = "startle"
+model = "burner"
+size = 6
+color = Color(1, 0.239, 0, 1)
+period = 4
+on = 2
+grip = 1
+speed = 1
+push = 0
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

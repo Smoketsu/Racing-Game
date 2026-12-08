@@ -174,6 +174,98 @@ script = ExtResource("feature")
 kind = 2
 length = 20
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(226.875, 0, 201.938)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(-334.031, 0, -62.671)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(221.747, 0, -140.25)
+script = ExtResource("feature")
+kind = 3
+
+[node name="coffeespill1" type="Marker3D" parent="Features"]
+position = Vector3(152.246, 0, -162.158)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="coffeespill2" type="Marker3D" parent="Features"]
+position = Vector3(339.769, 0, -61.434)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="coffeespill3" type="Marker3D" parent="Features"]
+position = Vector3(248.569, 0, 121.583)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="coffeespill4" type="Marker3D" parent="Features"]
+position = Vector3(11.222, 0, 197.67)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="coffeespill5" type="Marker3D" parent="Features"]
+position = Vector3(-208.855, 0, 209.159)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="coffeespill6" type="Marker3D" parent="Features"]
+position = Vector3(-305.593, 0, -9.695)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="coffeespill7" type="Marker3D" parent="Features"]
+position = Vector3(-195.275, 0, -156.486)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "coffeespill"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

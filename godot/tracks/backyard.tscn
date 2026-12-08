@@ -109,6 +109,66 @@ script = ExtResource("feature")
 kind = 2
 length = 22
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(327.018, 0, 116.238)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(-351.334, 0, 49.461)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(143.639, 0, -257.091)
+script = ExtResource("feature")
+kind = 3
+
+[node name="Zone1" type="Marker3D" parent="Features"]
+position = Vector3(313.163, 0, -106.299)
+script = ExtResource("feature")
+kind = 5
+length = 16
+effect = "none"
+model = "sprinkler"
+size = 5
+color = Color(0.31, 0.765, 0.969, 1)
+period = 5
+on = 2.5
+grip = 0.2
+speed = 0.75
+push = 0
+
+[node name="Zone2" type="Marker3D" parent="Features"]
+position = Vector3(-36.291, 0, 222.663)
+script = ExtResource("feature")
+kind = 5
+length = 16
+effect = "none"
+model = "sprinkler"
+size = 5
+color = Color(0.31, 0.765, 0.969, 1)
+period = 5
+on = 2.5
+grip = 0.2
+speed = 0.75
+push = 0
+
+[node name="Zone3" type="Marker3D" parent="Features"]
+position = Vector3(-251.468, 0, -100.069)
+script = ExtResource("feature")
+kind = 5
+length = 16
+effect = "none"
+model = "sprinkler"
+size = 5
+color = Color(0.31, 0.765, 0.969, 1)
+period = 5
+on = 2.5
+grip = 0.2
+speed = 0.75
+push = 0
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

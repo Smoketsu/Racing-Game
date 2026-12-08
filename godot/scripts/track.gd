@@ -14,6 +14,7 @@ extends Path3D
 ##   bank   - how banked it is, as a share of BANK_MAX (0-1)
 
 const C = preload("res://scripts/config.gd")
+const Models = preload("res://scripts/models.gd")
 
 ## Road width (m).
 @export var width := 28.0:
@@ -42,6 +43,11 @@ var samples: Array[Dictionary] = []  ## see the top of this file
 var jumps: Array[int] = []  ## the sample each jump's ramp starts at (from the Jump markers)
 var pads: Array[Dictionary] = []  ## Treat Strips as { index, offset }: first sample, and metres left of the centre line
 var tunnels: Array[Dictionary] = []  ## tunnels as { index, length } in samples
+var bags: Array[int] = []  ## the sample each row of Treat Bags sits at
+## Hazards, from the Mover and Zone markers. Each is a Dictionary holding the marker's settings (see feature.gd)
+## plus: is_zone, index (the sample it starts at) and lateral (metres left of the centre line).
+var hazards: Array[Dictionary] = []
+var hazard_looks: Array[Node3D] = []  ## what draws each hazard: a mover's model, or a zone's patch on the road
 var _hole: Array[bool] = []  ## per sample: true in the gap after a jump, where there is no road
 var _cut := false  ## while true, _ribbon leaves the gaps out
 var _queued := false  ## a rebuild is already waiting for the end of this frame
@@ -93,6 +99,8 @@ func _features() -> void:
 	jumps.clear()
 	pads.clear()
 	tunnels.clear()
+	bags.clear()
+	hazards.clear()
 	var n := samples.size()
 	for marker in find_children("*", "Marker3D", true, false):
 		if not "kind" in marker:
@@ -103,6 +111,11 @@ func _features() -> void:
 			0: jumps.append(loc[0])
 			1: pads.append({ "index": loc[0], "offset": clampf(loc[1], -width / 2.0 + C.PAD_WIDTH / 2.0, width / 2.0 - C.PAD_WIDTH / 2.0) })
 			2: tunnels.append({ "index": loc[0], "length": marker.length })
+			3: bags.append(loc[0])
+			4, 5: hazards.append({
+				"is_zone": marker.kind == 5, "index": loc[0], "lateral": loc[1], "length": marker.length, "effect": marker.effect, "model": marker.model, "size": marker.size,
+				"along": marker.along, "sweep": marker.sweep, "rate": marker.rate, "color": marker.color, "period": marker.period, "on": marker.on,
+				"grip": marker.grip, "speed": marker.speed, "push": marker.push })
 	var gap_end := C.RAMP_SAMPLES + C.WATER_SAMPLES  # samples from the foot of the ramp to the far side of the gap
 	_hole.resize(n)
 	for i in n:
@@ -289,6 +302,54 @@ func _mesh() -> void:
 	add_child(built)  # no owner is set, so the editor does not save it into the scene file
 	for extra in extras:
 		built.add_child(extra)
+	# Hazards: a mover's model (the race moves it), or a zone's patch on the road (the race fades it when off) with its model at the roadside.
+	hazard_looks.clear()
+	for h in hazards:
+		if not h.is_zone:
+			var body := Models.fitted("prop-" + h.model, h.size)
+			var at := mover_at(h, 0.0)
+			body.position = Vector3(at.x, ground_y(at.x, at.y), at.y)
+			built.add_child(body)
+			hazard_looks.append(body)
+			continue
+		var paint := SurfaceTool.new()
+		paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_ribbon(paint, [-half, 0.055], [half, 0.055], Color.WHITE, h.index, h.length)
+		var patch := MeshInstance3D.new()
+		patch.mesh = paint.commit()
+		var tint := StandardMaterial3D.new()
+		tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		tint.albedo_color = Color(h.color, 0.75)
+		patch.material_override = tint
+		built.add_child(patch)
+		hazard_looks.append(patch)
+		if h.model != "":
+			var sides := [-signf(h.push)] if h.push != 0.0 else [-1.0, 1.0]  # a wind zone's machine stands on the side the wind comes from
+			for side in sides:
+				var s := samples[(h.index + h.length / 2) % n]
+				var post := Models.fitted("prop-" + h.model, h.size)
+				post.position = point(s, side * (half + C.OFFROAD_MARGIN / 2.0))
+				post.rotation.y = atan2(-side * s.nx, -side * s.nz)  # facing the road
+				built.add_child(post)
+
+
+## Where a mover hazard is at a given race time, as Vector2(x, z). It depends only on the time,
+## so every machine in a multiplayer race agrees without sending anything.
+func mover_at(h: Dictionary, time: float) -> Vector2:
+	var n := samples.size()
+	var along := fposmod(h.index + h.along * time, n)
+	var a := samples[int(along)]
+	var b := samples[(int(along) + 1) % n]
+	var f := along - floorf(along)
+	var lateral: float = h.lateral + h.sweep * sin(h.rate * time + h.index)  # the index puts each mover at a different point of its swing
+	return Vector2(lerpf(a.x, b.x, f) + a.nx * lateral, lerpf(a.z, b.z, f) + a.nz * lateral)
+
+
+## Whether a zone hazard is switched on at a given race time.
+func zone_on(h: Dictionary, time: float) -> bool:
+	return h.period <= 0.0 or fposmod(time + h.index, h.period) < h.on
 
 
 ## A point on a tunnel's arch: [lateral, height above the road] at `turn` radians round from the right-hand wall.

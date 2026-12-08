@@ -104,6 +104,98 @@ script = ExtResource("feature")
 kind = 2
 length = 30
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(323.004, 0, 67.023)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(-285.49, 0, 19.682)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(140.364, 0, -8.851)
+script = ExtResource("feature")
+kind = 3
+
+[node name="cobweb1" type="Marker3D" parent="Features"]
+position = Vector3(197.55, 0, -12.981)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="cobweb2" type="Marker3D" parent="Features"]
+position = Vector3(279.388, 0, 21.167)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="cobweb3" type="Marker3D" parent="Features"]
+position = Vector3(107.994, 0, 325.7)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="cobweb4" type="Marker3D" parent="Features"]
+position = Vector3(4.748, 0, 239.178)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="cobweb5" type="Marker3D" parent="Features"]
+position = Vector3(-187.815, 0, 345.025)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="cobweb6" type="Marker3D" parent="Features"]
+position = Vector3(-287.37, 0, 217.452)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="cobweb7" type="Marker3D" parent="Features"]
+position = Vector3(-326.589, 0, 115.223)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "cobweb"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

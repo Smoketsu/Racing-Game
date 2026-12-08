@@ -2,7 +2,7 @@
 // Run with: node tools/godot_export.mjs
 // Each scene is a Path3D with godot/scripts/track.gd on it (the road follows its curve), the room's walls,
 // and the scenery as ordinary nodes. Running it again overwrites the scenes, including any edits made in Godot.
-// Not carried over yet: shortcuts and skyways, hazards, Treat Bags, pools, moving scenery.
+// Not carried over yet: shortcuts and skyways, pools, moving scenery.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -69,6 +69,12 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
   built.jumps.forEach((j, i) => marker(`Jump${i + 1}`, 0, j));
   built.pads.forEach((p, i) => marker(`TreatStrip${i + 1}`, 1, p.index, p.offset));
   built.tunnels.forEach((t, i) => marker(`Tunnel${i + 1}`, 2, t.index, 0, `\nlength = ${t.length}`));
+  built.bags.forEach((b, i) => marker(`TreatBags${i + 1}`, 3, b));
+  built.hazards.forEach((h, i) => {
+    const common = `\neffect = "${h.effect ?? 'none'}"\nmodel = "${h.model ?? ''}"\nsize = ${f(h.size ?? 5)}`;
+    if (h.kind === 'mover') marker(`${h.model}${i + 1}`, 4, h.index, h.lateral, `${common}\nalong = ${f(h.along)}\nsweep = ${f(h.sweep)}\nrate = ${f(h.rate)}`);
+    else marker(`Zone${i + 1}`, 5, h.index, 0, `\nlength = ${h.length}${common}\ncolor = ${color(h.color)}\nperiod = ${f(h.period ?? 0)}\non = ${f(h.on ?? 0)}\ngrip = ${f(h.grip ?? 1)}\nspeed = ${f(h.speed ?? 1)}\npush = ${f(h.push ?? 0)}`);
+  });
 
   // The room: walls, and for a raised track the block it stands on and the floor far below.
   nodes.push(`[node name="Room" type="Node3D" parent="."]`);

@@ -124,6 +124,81 @@ script = ExtResource("feature")
 kind = 2
 length = 22
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(310.602, 0, -107.767)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(-274.594, 0, 182.067)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(-11.107, 0, -302.653)
+script = ExtResource("feature")
+kind = 3
+
+[node name="Zone1" type="Marker3D" parent="Features"]
+position = Vector3(139.718, 0, -176.173)
+script = ExtResource("feature")
+kind = 5
+length = 14
+effect = "none"
+model = "hairdryer"
+size = 7
+color = Color(0.973, 0.733, 0.816, 1)
+period = 3
+on = 1.5
+grip = 1
+speed = 1
+push = 16
+
+[node name="Zone2" type="Marker3D" parent="Features"]
+position = Vector3(143.109, 0, 181.725)
+script = ExtResource("feature")
+kind = 5
+length = 14
+effect = "none"
+model = "hairdryer"
+size = 7
+color = Color(0.973, 0.733, 0.816, 1)
+period = 3
+on = 1.5
+grip = 1
+speed = 1
+push = -16
+
+[node name="Zone3" type="Marker3D" parent="Features"]
+position = Vector3(-75.376, 0, 213.972)
+script = ExtResource("feature")
+kind = 5
+length = 14
+effect = "none"
+model = "hairdryer"
+size = 7
+color = Color(0.973, 0.733, 0.816, 1)
+period = 3
+on = 1.5
+grip = 1
+speed = 1
+push = 16
+
+[node name="Zone4" type="Marker3D" parent="Features"]
+position = Vector3(-194.468, 0, -155.418)
+script = ExtResource("feature")
+kind = 5
+length = 14
+effect = "none"
+model = "hairdryer"
+size = 7
+color = Color(0.973, 0.733, 0.816, 1)
+period = 3
+on = 1.5
+grip = 1
+speed = 1
+push = -16
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

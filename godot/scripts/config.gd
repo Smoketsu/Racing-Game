@@ -74,6 +74,42 @@ const BOT_DRIFT_ANGLE := 0.15  ## heading error above which a bot starts a drift
 const BOT_LANE_SPREAD := 8.0  ## bots' preferred lanes are spread this far either side of the centre line (m)
 const BOT_EDGE_FROM := 0.4  ## a bot steers back toward its lane once this far from it, as a share of half the road width
 const BOT_EDGE_GAIN := 2.0  ## how hard it steers back, per half road width beyond that
+# ---- Items (race.gd) ----
+## Each item: from/to = which part of the field can be given it, as a share of the running order (0 = first, 1 = last).
+const ITEMS := {
+	"catnip": { "from": 0.0, "to": 1.0 },  # short speed boost
+	"yarn": { "from": 0.0, "to": 1.0 },  # rolls ahead, bounces off walls, spins out the first kart it hits
+	"boxfort": { "from": 0.0, "to": 1.0 },  # shield that blocks the next hit
+	"hairball": { "from": 0.0, "to": 0.5 },  # dropped behind; spins out a kart that drives over it
+	"cucumber": { "from": 0.0, "to": 0.5 },  # dropped behind; a cat that reaches it jumps in fright and is slowed
+	"laser": { "from": 0.5, "to": 1.0 },  # drags the steering of the kart one place ahead
+	"spray": { "from": 0.5, "to": 1.0 },  # slows every kart ahead within range
+	"zoomies": { "from": 0.8, "to": 1.0 },  # long boost, ignores off-road, spins out karts it touches
+}
+const BAG_LATERALS := [-7.5, -2.5, 2.5, 7.5]  ## where the Treat Bags in a row sit, metres left of the centre line
+const BAG_RADIUS := 2.5  ## a kart this close to a Treat Bag collects it (m)
+const ITEM_BOX_RESPAWN := 5.0  ## time before a collected Treat Bag reappears (s)
+const BOT_ITEM_DELAY := [1.0, 4.0]  ## a bot uses its item after a random wait between these (s)
+const CATNIP_TIME := 1.5  ## Catnip boost duration (s)
+const ZOOMIES_TIME := 4.0  ## Zoomies duration (s)
+const SHIELD_TIME := 8.0  ## how long a Box Fort lasts if nothing hits it (s)
+const HIT_STUN_TIME := 1.0  ## how long a spun-out kart cannot steer and is slowed (s)
+const STUN_SPEED_MULT := 0.35  ## top-speed multiplier while spun out
+const SLOW_TIME := 1.5  ## how long Spray Bottle and Cucumber slow a kart (s)
+const SLOW_SPEED_MULT := 0.6  ## top-speed multiplier while slowed
+const LASER_TIME := 2.0  ## how long the Laser Pointer drags a kart's steering (s)
+const LASER_PULL := 0.8  ## how much steering the Laser Pointer adds toward one side (0-1)
+const SPRAY_RANGE := 104.0  ## Spray Bottle reaches karts ahead within this distance (m)
+const YARN_SPEED := 85.0  ## Yarn Ball speed (m/s)
+const YARN_LIFE := 6.0  ## Yarn Ball disappears after this long (s)
+const TRAP_LIFE := 30.0  ## Hairballs and Cucumbers disappear after this long (s)
+const HAZARD_RADIUS := 2.2  ## a kart this close to a Yarn Ball, Hairball or Cucumber is hit (m)
+const DROP_DISTANCE := 4.0  ## how far in front of or behind the kart an item appears (m)
+const STARTLE_JUMP := 6.0  ## upward speed of the fright jump a Cucumber causes (m/s)
+const SLIP_TIME := 1.5  ## how long a kart has almost no grip after a 'slip' hazard (s)
+const SLIP_GRIP_MULT := 0.12  ## grip multiplier during that time
+const BOUNCE_JUMP := 14.0  ## upward speed a 'bounce' hazard gives a kart (m/s)
+const HAZARD_SAFE_TIME := 1.5  ## after a track hazard affects a kart, track hazards leave it alone this long (s)
 const LAPS := 3  ## laps per race
 
 # ---- Camera and kart look (main.gd, kart.gd) ----

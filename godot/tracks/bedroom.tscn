@@ -115,6 +115,87 @@ script = ExtResource("feature")
 kind = 2
 length = 28
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(291.705, 0, 88.354)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(30.077, 0, 270.204)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(-102.312, 0, -6.76)
+script = ExtResource("feature")
+kind = 3
+
+[node name="pillow1" type="Marker3D" parent="Features"]
+position = Vector3(227.285, 0, 1.398)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "pillow"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="pillow2" type="Marker3D" parent="Features"]
+position = Vector3(298.388, 0, 337.415)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "pillow"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="pillow3" type="Marker3D" parent="Features"]
+position = Vector3(228.664, 0, 487.154)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "pillow"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="pillow4" type="Marker3D" parent="Features"]
+position = Vector3(48.064, 0, 349.798)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "pillow"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="pillow5" type="Marker3D" parent="Features"]
+position = Vector3(-176.67, 0, 235.544)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "pillow"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
+[node name="pillow6" type="Marker3D" parent="Features"]
+position = Vector3(-260.625, 0, 28.229)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "pillow"
+size = 5
+along = 0
+sweep = 0
+rate = 0
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

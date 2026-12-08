@@ -29,6 +29,18 @@ var lane := 0.0  ## bots only: where it likes to drive, metres left of the centr
 var is_bot := false  ## the computer drives it
 var place := 1  ## current position in the race, 1 = first
 var finish_time := -1.0  ## race time when it finished (s), or -1 while still racing
+var skill := 1.0  ## share of full top speed this driver reaches (bots are below 1)
+var grip_mult := 1.0  ## grip multiplier set by the race each step (soap, puddles)
+var item := ""  ## name of the held item (a key of C.ITEMS), or "" for none
+var item_timer := 0.0  ## bots only: seconds until the held item is used
+var stun_time := 0.0  ## seconds left spun out (no steering, slowed)
+var slow_time := 0.0  ## seconds left slowed
+var slip_time := 0.0  ## seconds left with almost no grip
+var safe_time := 0.0  ## seconds left during which track hazards leave this kart alone
+var shield_time := 0.0  ## seconds left on a Box Fort shield
+var laser_time := 0.0  ## seconds left chasing a Laser Pointer
+var laser_dir := 1.0  ## which way the laser drags the steering: -1 left, +1 right
+var zoomies_time := 0.0  ## seconds left of Zoomies
 
 var _body: Node3D  ## the part that leans and swings
 var _rider: Node3D  ## the cat
@@ -88,7 +100,7 @@ func step(input: Dictionary, dt: float) -> void:
 	# Slide: the direction of travel chases the heading; slowly while drifting.
 	var slip := wrapf(heading - travel, -PI, PI)
 	if y == 0.0:  # no grip in the air
-		travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * dt))
+		travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * grip_mult * dt))
 
 	# Speed.
 	var boosting := boost_time > 0.0
@@ -213,7 +225,7 @@ func draw(dt: float) -> void:
 	var ease := 1.0 - exp(-10.0 * dt)
 	position = Vector3(x, track.ground_y(x, z, track_index) + y, z)
 	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, 0.0, ease))
-	_body.rotation.y = lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)
+	_body.rotation.y = stun_time * 14.0 if stun_time > 0.0 else lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)  # spins while spun out
 	_body.rotation.z = steer * C.BODY_ROLL
 	_rider.rotation.z = lerpf(_rider.rotation.z, -steer * 0.3, ease)
 	_rider.rotation.y = lerpf(_rider.rotation.y, -steer * 0.35, ease)

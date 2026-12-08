@@ -140,6 +140,65 @@ script = ExtResource("feature")
 kind = 2
 length = 26
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(339.784, 0, 252.487)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(-315.249, 0, -3.371)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(269.685, 0, -10.132)
+script = ExtResource("feature")
+kind = 3
+
+[node name="syringe1" type="Marker3D" parent="Features"]
+position = Vector3(372.548, 0, 42.269)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "syringe"
+size = 5
+along = 0
+sweep = 9
+rate = 1.6
+
+[node name="syringe2" type="Marker3D" parent="Features"]
+position = Vector3(384.914, 0, 176.927)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "syringe"
+size = 5
+along = 0
+sweep = 9
+rate = 1.6
+
+[node name="syringe3" type="Marker3D" parent="Features"]
+position = Vector3(-110.446, 0, 212.455)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "syringe"
+size = 5
+along = 0
+sweep = 9
+rate = 1.6
+
+[node name="syringe4" type="Marker3D" parent="Features"]
+position = Vector3(-388.115, 0, 138.946)
+script = ExtResource("feature")
+kind = 4
+effect = "slow"
+model = "syringe"
+size = 5
+along = 0
+sweep = 9
+rate = 1.6
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]

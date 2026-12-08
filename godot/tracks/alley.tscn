@@ -171,6 +171,76 @@ script = ExtResource("feature")
 kind = 2
 length = 28
 
+[node name="TreatBags1" type="Marker3D" parent="Features"]
+position = Vector3(370.731, 0, 157.771)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags2" type="Marker3D" parent="Features"]
+position = Vector3(-392.276, 0, 32.89)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags3" type="Marker3D" parent="Features"]
+position = Vector3(171.223, 0, -11.544)
+script = ExtResource("feature")
+kind = 3
+
+[node name="rat1" type="Marker3D" parent="Features"]
+position = Vector3(404.71, 0, 56.616)
+script = ExtResource("feature")
+kind = 4
+effect = "stun"
+model = "rat"
+size = 3.5
+along = 0
+sweep = 8
+rate = 3
+
+[node name="rat2" type="Marker3D" parent="Features"]
+position = Vector3(79.736, 0, 203.8)
+script = ExtResource("feature")
+kind = 4
+effect = "stun"
+model = "rat"
+size = 3.5
+along = 0
+sweep = 8
+rate = 3
+
+[node name="rat3" type="Marker3D" parent="Features"]
+position = Vector3(-237.841, 0, 168.752)
+script = ExtResource("feature")
+kind = 4
+effect = "stun"
+model = "rat"
+size = 3.5
+along = 0
+sweep = 8
+rate = 3
+
+[node name="rat4" type="Marker3D" parent="Features"]
+position = Vector3(-396.52, 0, 129.63)
+script = ExtResource("feature")
+kind = 4
+effect = "stun"
+model = "rat"
+size = 3.5
+along = 0
+sweep = 8
+rate = 3
+
+[node name="rat5" type="Marker3D" parent="Features"]
+position = Vector3(-7.01, 0, -52.334)
+script = ExtResource("feature")
+kind = 4
+effect = "stun"
+model = "rat"
+size = 3.5
+along = 0
+sweep = 8
+rate = 3
+
 [node name="Room" type="Node3D" parent="."]
 
 [node name="WallNorth" type="Node3D" parent="Room"]
