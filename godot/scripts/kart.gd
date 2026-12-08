@@ -5,6 +5,7 @@ const C = preload("res://scripts/config.gd")
 const Models = preload("res://scripts/models.gd")
 
 var track  ## the track.gd node it is driving on
+var cat_id := ""  ## which cat is driving (shown in the results)
 var x := 0.0  ## position on the ground plane (m)
 var z := 0.0
 var heading := 0.0  ## where the kart points (rad; 0 = +Z, turning right decreases it)
@@ -32,7 +33,12 @@ var lane := 0.0  ## bots only: where it likes to drive, metres left of the centr
 var is_bot := false  ## the computer drives it
 var place := 1  ## current position in the race, 1 = first
 var finish_time := -1.0  ## race time when it finished (s), or -1 while still racing
-var skill := 1.0  ## share of full top speed this driver reaches (bots are below 1)
+var skill := 1.0  ## share of full top speed this driver reaches (bots are below 1; the kart's Speed stat folds in)
+var accel_mult := 1.0  ## acceleration multiplier from the kart's Accel stat
+var turn_mult := 1.0  ## turn-rate multiplier from the kart's Handling stat
+var squash := 0.0  ## 1 just after landing a jump, easing to 0
+var _was_air := false  ## airborne at the last draw
+var _smoke: CPUParticles3D  ## puffs from the rear: drift smoke, off-road dust, boost exhaust
 var grip_mult := 1.0  ## grip multiplier set by the race each step (soap, puddles)
 var item := ""  ## name of the held item (a key of C.ITEMS), or "" for none
 var item_timer := 0.0  ## bots only: seconds until the held item is used
@@ -51,8 +57,9 @@ var _wheels: Array = []  ## one [steer node, spin node, is front] per wheel
 
 
 ## Puts the kart on the track at a sample (and `side` metres left of the centre line), facing along it, and builds its model.
-func setup(on_track, cat_id: String, kart_id: String, index := 0, side := 0.0, models := true) -> void:
+func setup(on_track, cat_id_in: String, kart_id: String, index := 0, side := 0.0, models := true) -> void:
 	track = on_track
+	cat_id = cat_id_in
 	var s: Dictionary = track.samples[index]
 	x = s.x + s.nx * side
 	z = s.z + s.nz * side
@@ -61,7 +68,7 @@ func setup(on_track, cat_id: String, kart_id: String, index := 0, side := 0.0, m
 	travel = heading
 	track_index = index
 	if models:  # (tests run without them)
-		_build(cat_id, kart_id)
+		_build(cat_id_in, kart_id)
 		draw(1.0)
 
 
@@ -98,7 +105,7 @@ func step(input: Dictionary, dt: float) -> void:
 	var fade := 1.0
 	if drift_dir == 0:
 		fade = 1.0 - (1.0 - C.TURN_AT_TOP_SPEED) * maxf(0.0, (absf(speed) - C.TURN_FADE_FROM) / (C.MAX_SPEED - C.TURN_FADE_FROM)) * (1.0 - bank * C.BANK_GRIP)
-	heading -= turn * C.TURN_RATE * steer_scale * fade * dt
+	heading -= turn * C.TURN_RATE * turn_mult * steer_scale * fade * dt
 
 	# Slide: the direction of travel chases the heading; slowly while drifting.
 	var slip := wrapf(heading - travel, -PI, PI)
@@ -111,7 +118,7 @@ func step(input: Dictionary, dt: float) -> void:
 	if input.brake:
 		speed = maxf(speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED)
 	elif speed < top:
-		var accel := C.BOOST_ACCEL if boosting else C.ACCEL * maxf(C.ACCEL_MIN_SHARE, 1.0 - speed / top)
+		var accel := C.BOOST_ACCEL if boosting else C.ACCEL * accel_mult * maxf(C.ACCEL_MIN_SHARE, 1.0 - speed / top)
 		speed = minf(speed + accel * dt, top)
 	else:
 		speed = maxf(speed - C.DRAG_DECEL * dt, top)
@@ -285,8 +292,27 @@ func draw(dt: float) -> void:
 	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, 0.0, ease))
 	_body.rotation.y = stun_time * 14.0 if stun_time > 0.0 else lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)  # spins while spun out
 	_body.rotation.z = steer * C.BODY_ROLL
-	_rider.rotation.z = lerpf(_rider.rotation.z, -steer * 0.3, ease)
+	_rider.rotation.z = lerpf(_rider.rotation.z, sin(Time.get_ticks_msec() / 40.0) * 0.5 if stun_time > 0.0 else -steer * 0.3, ease)  # flails when spun out
 	_rider.rotation.y = lerpf(_rider.rotation.y, -steer * 0.35, ease)
+	# The cat bounces for joy after finishing on the podium, and droops if it did not.
+	var cheer := absf(sin(Time.get_ticks_msec() / 110.0 + lane)) if finish_time >= 0.0 and place <= 3 else 0.0
+	_rider.position.y = C.CAT_SEAT + cheer * 0.9
+	_rider.rotation.x = lerpf(_rider.rotation.x, -0.22 if boost_time > 0.0 else (0.3 if finish_time >= 0.0 and place > 3 else 0.0), ease)
+	# Squash flat for a moment on landing.
+	if _was_air and y == 0.0:
+		squash = 1.0
+	_was_air = y != 0.0
+	squash = maxf(0.0, squash - dt * 5.0)
+	var flat := sin(squash * PI) * C.LAND_SQUASH
+	_body.scale = Vector3(1.0 + flat * 0.6, 1.0 - flat, 1.0 + flat * 0.6)
+	# Smoke: white while drifting, then blue and orange as the boost charges; dust off-road; exhaust when boosting.
+	_smoke.emitting = y == 0.0 and absf(speed) > 6.0 and (drift_dir != 0 or offroad or boost_time > 0.0)
+	if drift_dir != 0:
+		_smoke.color = [Color.WHITE, Color("4fc3f7"), Color("ff7043")][charge_level(drift_time)]
+	elif boost_time > 0.0:
+		_smoke.color = Color("ffd23f")
+	else:
+		_smoke.color = track.shoulder_color
 	for w in _wheels:
 		w[1].rotation.x += speed / C.WHEEL_RADIUS * dt
 		if w[2]:
@@ -304,6 +330,32 @@ func _build(cat_id: String, kart_id: String) -> void:
 	_rider.position.y = C.CAT_SEAT
 	_body.add_child(_rider)
 	_rider.add_child(Models.fitted("cat-" + cat_id, C.CAT_HEIGHT, "y"))
+	_smoke = CPUParticles3D.new()
+	_smoke.position = Vector3(0.0, 0.4, -1.9)
+	_smoke.amount = 26
+	_smoke.lifetime = 0.45
+	_smoke.local_coords = false
+	_smoke.emitting = false
+	_smoke.direction = Vector3.UP
+	_smoke.spread = 60.0
+	_smoke.initial_velocity_min = 1.0
+	_smoke.initial_velocity_max = 2.5
+	_smoke.gravity = Vector3.ZERO
+	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_smoke.emission_box_extents = Vector3(1.3, 0.1, 0.2)
+	_smoke.scale_amount_min = 0.5
+	_smoke.scale_amount_max = 1.0
+	var ball := SphereMesh.new()
+	ball.radius = 0.45
+	ball.height = 0.9
+	ball.radial_segments = 8
+	ball.rings = 4
+	var puff := StandardMaterial3D.new()
+	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.vertex_color_use_as_albedo = true
+	ball.material = puff
+	_smoke.mesh = ball
+	add_child(_smoke)
 	var tyre := CylinderMesh.new()
 	tyre.top_radius = C.WHEEL_RADIUS
 	tyre.bottom_radius = C.WHEEL_RADIUS

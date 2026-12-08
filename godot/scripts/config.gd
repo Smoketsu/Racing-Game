@@ -147,3 +147,21 @@ const MODEL_FACING := -PI / 2.0  ## turn applied to every model: the generator m
 const MODEL_YAW := { "kart-can": 0.0, "kart-basket": PI / 2.0 }
 const CATS := ["nardy", "oreo", "patches", "smokey", "miso", "biscuit", "mochi", "void"]
 const KARTS := ["box", "can", "sink", "scratcher", "basket", "litter"]
+## Each kart's name and stats. speed, accel and handling are 1-5 and total 9 for every kart.
+const KART_INFO := {
+	"box": { "name": "Cardboard Box", "speed": 3, "accel": 3, "handling": 3 },
+	"can": { "name": "Sardine Can", "speed": 4, "accel": 2, "handling": 3 },
+	"sink": { "name": "Bathroom Sink", "speed": 5, "accel": 1, "handling": 3 },
+	"scratcher": { "name": "Scratcher Ramp", "speed": 2, "accel": 4, "handling": 3 },
+	"basket": { "name": "Laundry Basket", "speed": 2, "accel": 3, "handling": 4 },
+	"litter": { "name": "Litter Box", "speed": 3, "accel": 4, "handling": 2 },
+}
+const SPEED_PER_STAT := 0.04  ## top speed gained or lost per Speed point above or below 3, as a share of MAX_SPEED
+const ACCEL_PER_STAT := 0.15  ## acceleration gained or lost per Accel point above or below 3, as a share of ACCEL
+const HANDLING_PER_STAT := 0.1  ## turn rate gained or lost per Handling point above or below 3, as a share of TURN_RATE
+const RESULTS_DELAY := 2.5  ## after the player finishes, the standings wait this long while the camera circles the kart (s)
+const SHAKE := 0.5  ## how far the camera jolts when the player is hit or lands a jump (m)
+const LAND_SQUASH := 0.3  ## how much a kart squashes flat when it lands from a jump (0-1)
+const GANTRY_HEIGHT := 15.0  ## height of the banner over the start / finish line (m)
+const MUSIC_KEYS := [1.0, 1.122, 1.26, 1.335, 1.498, 1.682]  ## pitch the music is played at, relative to middle C; each track takes one in turn
+const MUSIC_FAST := 1.2  ## how much faster (and so higher) the music plays on the final lap

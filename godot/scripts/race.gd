@@ -36,7 +36,9 @@ func setup(on_track, player_cat := "nardy", player_kart := "box", models := true
 		var k = Node3D.new()
 		k.set_script(Kart)
 		add_child(k)
-		k.setup(track, player_cat if i == 0 else cats[i - 1], player_kart if i == 0 else C.KARTS[randi() % C.KARTS.size()],
+		var id: String = player_kart if i == 0 else C.KARTS[randi() % C.KARTS.size()]
+		var stats: Dictionary = C.KART_INFO[id]
+		k.setup(track, player_cat if i == 0 else cats[i - 1], id,
 			posmod(int(start_at * n) - back, n), (1.0 if row % 2 else -1.0) * C.GRID_SIDE_OFFSET, models)
 		k.progress = -float(back)
 		k.place = row + 1
@@ -44,6 +46,9 @@ func setup(on_track, player_cat := "nardy", player_kart := "box", models := true
 		if k.is_bot:
 			k.skill = skills[i - 1]
 			k.lane = (float((i * 3) % C.MAX_PLAYERS) / (C.MAX_PLAYERS - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
+		k.skill *= 1.0 + (stats.speed - 3) * C.SPEED_PER_STAT  # the kart's stats
+		k.accel_mult = 1.0 + (stats.accel - 3) * C.ACCEL_PER_STAT
+		k.turn_mult = 1.0 + (stats.handling - 3) * C.HANDLING_PER_STAT
 		karts.append(k)
 	order = karts.duplicate()
 	for index in track.bags:

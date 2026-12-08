@@ -315,6 +315,36 @@ func _mesh() -> void:
 		hoop.position = Vector3(mid.x, mid.y + 4.0, mid.z)
 		hoop.rotation = Vector3(PI / 2.0, atan2(mid.tx, mid.tz), 0.0)  # stood up, facing along the road
 		extras.append(hoop)
+	# The gantry over the start line: two posts and a banner with the game's name on both faces.
+	var line := samples[0]
+	var banner := MeshInstance3D.new()
+	var board := BoxMesh.new()
+	board.size = Vector3(2.0 * wall + 4.0, (2.0 * wall + 4.0) / 8.0, 1.2)
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color("ff6f61")
+	board.material = red
+	banner.mesh = board
+	banner.position = Vector3(line.x, line.y + C.GANTRY_HEIGHT, line.z)
+	banner.rotation.y = atan2(line.tx, line.tz)
+	for face in [-1.0, 1.0]:
+		var words := Label3D.new()
+		words.text = "NARDY RACING"
+		words.font_size = 160
+		words.outline_size = 24
+		words.pixel_size = board.size.y / 240.0
+		words.position.z = face * 0.65
+		words.rotation.y = 0.0 if face > 0.0 else PI
+		banner.add_child(words)
+	extras.append(banner)
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var pole := CylinderMesh.new()
+		pole.top_radius = 1.0
+		pole.bottom_radius = 1.2
+		pole.height = C.GANTRY_HEIGHT
+		post.mesh = pole
+		post.position = point(line, side * (wall + 1.5), C.GANTRY_HEIGHT / 2.0)
+		extras.append(post)
 	for b in branches:
 		if b.lift == 0.0:
 			continue

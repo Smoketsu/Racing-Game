@@ -1,41 +1,70 @@
 extends Node3D
-## The game: loads a track, puts the player's kart on it, and runs driving, camera, controls and HUD.
+## The game: the menu (cat, kart and track), the race with its camera, controls and HUD, and the results.
 ##
 ## Command-line extras, after "--" (for testing):
-##   --track=<id>   start on this track (a file name in res://tracks without .tscn)
-##   --at=<0-1>     start this far round the lap
+##   --track=<id>   skip the menu and start a race on this track (a file name in res://tracks without .tscn)
+##   --at=<0-1>     put the starting grid this far round the lap
 ##   --shot=<path>  save a screenshot to this file after a moment, then quit (the countdown is skipped)
 ##   --frames=<n>   take that screenshot on frame n instead of frame 60
+##   --finish       end the race at once, to see the results
 
 const C = preload("res://scripts/config.gd")
 const Race = preload("res://scripts/race.gd")
+const Kart = preload("res://scripts/kart.gd")
+const Sound = preload("res://scripts/sound.gd")
+const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
+const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
-var track  ## the track being driven (a track.gd node)
-var race  ## the race being run (a race.gd node)
-var kart  ## the player's kart (a kart.gd node)
-var _big: Label  ## countdown numbers, GO! and the result
+var track  ## the track on screen (a track.gd node)
+var race  ## the race being run (a race.gd node), or null in the menu
+var kart  ## the player's kart in the race
+var choice := { "cat": "nardy", "kart": "box", "track": "kitchen" }  ## what the player picked in the menu
+var _preview  ## the kart shown on the start line behind the menu
+var _sound
 var _cam: Camera3D
 var _env: Environment
-var _hud: Label
+var _sky: ProceduralSkyMaterial
+var _menu: Control  ## the menu panel
+var _results: Control  ## the standings panel
+var _standings: Label
+var _hud: Label  ## lap, time and held item
+var _place: Label  ## the big position readout
+var _big: Label  ## countdown numbers, GO! and announcements
+var _touch_ui: Control  ## the on-screen slider and buttons, shown on touch screens during a race
+var _knob: Panel  ## the steering slider's knob
+var _buttons := {}  ## touch button name ("brake", "item") -> its Panel
 var _steer_touch := -1  ## index of the finger that is steering, or -1
 var _steer_anchor := 0.0  ## screen x where that finger went down (px)
 var _touch_steer := 0.0  ## steering from that finger, -1 to 1
-var _drift_touch := -1  ## index of the finger holding the right half of the screen (drift), or -1
+var _held := {}  ## finger index -> what it is holding: "drift", "brake" or "item"
+var _orbit := 0.0  ## angle of the menu camera as it circles the preview kart (rad)
+var _shake := 0.0  ## how hard the camera is shaking (0-1); dies away
+var _banner := ""  ## announcement shown in big letters, such as FINAL LAP!
+var _banner_time := 0.0  ## seconds it stays up
+var _was := {}  ## what was true last frame, so sounds and announcements fire once when something changes
 var _shot := ""  ## where to save a screenshot, if asked on the command line
+var _shot_after := 60  ## which frame it is taken on
 var _frames := 0  ## frames drawn so far
-var _start_at := 0.0  ## lap fraction to start at, from the command line
-var _shot_after := 60  ## which frame the screenshot is taken on (--frames=)
+var _start_at := 0.0  ## lap fraction the grid is placed at, from the command line
+var _finish_now := false  ## --finish was given
 
 
 func _ready() -> void:
+	_sound = Node.new()
+	_sound.set_script(Sound)
+	add_child(_sound)
 	_cam = Camera3D.new()
 	_cam.far = 3000.0
 	add_child(_cam)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
 	add_child(sun)
+	_sky = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	sky.sky_material = _sky
 	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color.WHITE
 	_env.ambient_light_energy = 0.7
@@ -43,45 +72,31 @@ func _ready() -> void:
 	world.environment = _env
 	add_child(world)
 
-	# HUD: lap and time, and a list to pick the track from.
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	_hud = Label.new()
-	_hud.position = Vector2(16, 10)
-	_hud.add_theme_font_size_override("font_size", 26)
-	_hud.add_theme_color_override("font_outline_color", Color("3a2a1a"))
-	_hud.add_theme_constant_override("outline_size", 8)
-	layer.add_child(_hud)
-	_big = Label.new()
-	_big.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_big.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_big.add_theme_font_size_override("font_size", 110)
-	_big.add_theme_color_override("font_outline_color", Color("3a2a1a"))
-	_big.add_theme_constant_override("outline_size", 24)
-	layer.add_child(_big)
-	var picker := OptionButton.new()
-	picker.position = Vector2(16, 52)
-	picker.focus_mode = Control.FOCUS_NONE  # so the arrow keys keep steering
-	layer.add_child(picker)
-	var ids := track_ids()
-	for id in ids:
-		picker.add_item(id.capitalize())
-	picker.item_selected.connect(func(i: int) -> void: load_track(ids[i]))
+	var saved := ConfigFile.new()
+	if saved.load(SAVE) == OK:
+		for key in choice:
+			choice[key] = saved.get_value("choice", key, choice[key])
+	if not track_ids().has(choice.track):
+		choice.track = track_ids()[0]
+	_build_ui()
 
-	var first: String = ids[0]
+	var straight_in := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--track="):
-			first = arg.trim_prefix("--track=")
+			straight_in = arg.trim_prefix("--track=")
 		if arg.begins_with("--at="):
 			_start_at = float(arg.trim_prefix("--at="))
 		if arg.begins_with("--frames="):
 			_shot_after = int(arg.trim_prefix("--frames="))
 		if arg.begins_with("--shot="):
 			_shot = arg.trim_prefix("--shot=")
-	picker.select(ids.find(first))
-	load_track(first)
+		if arg == "--finish":
+			_finish_now = true
+	if straight_in != "":
+		choice.track = straight_in
+		start_race()
+	else:
+		show_menu()
 
 
 ## The ids of every track scene in res://tracks, in name order.
@@ -95,76 +110,386 @@ static func track_ids() -> Array[String]:
 	return ids
 
 
-## Starts a fresh race on the named track: the player at the back of the grid and seven bot cats ahead.
-func load_track(id: String) -> void:
+# ---- Screens ----
+
+## A text label with the game's dark outline.
+func _label(size: int, outline: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color("3a2a1a"))
+	l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## A cream panel with a dark border, the look of every menu box and touch button.
+func _box(color := Color("fff4e0"), radius := 18) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color("3a2a1a")
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(radius)
+	style.set_content_margin_all(12)
+	return style
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_hud = _label(26, 8)
+	_hud.position = Vector2(16, 10)
+	layer.add_child(_hud)
+	_place = _label(64, 14)
+	_place.position = Vector2(16, 40)
+	layer.add_child(_place)
+	_big = _label(110, 24)
+	_big.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_big)
+
+	# Touch controls: a steering slider bottom left, Brake and Item bottom right. Holding anywhere else on the right half drifts.
+	_touch_ui = Control.new()
+	_touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_touch_ui)
+	var groove := Panel.new()
+	groove.add_theme_stylebox_override("panel", _box(Color(1, 0.96, 0.88, 0.35), 32))
+	groove.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	groove.position = Vector2(60, -96)
+	groove.size = Vector2(2 * C.STEER_REACH + 64, 64)
+	groove.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_touch_ui.add_child(groove)
+	_knob = Panel.new()
+	_knob.add_theme_stylebox_override("panel", _box(Color("ffb347"), 28))
+	_knob.size = Vector2(56, 56)
+	_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	groove.add_child(_knob)
+	for spec in [["brake", "BRAKE", Vector2(-290, -120), 96.0], ["item", "ITEM", Vector2(-130, -280), 104.0], ["drift", "DRIFT", Vector2(-160, -160), 136.0]]:
+		var b := Panel.new()
+		b.add_theme_stylebox_override("panel", _box(Color("ffb347") if spec[0] == "drift" else Color("fff4e0"), int(spec[3] / 2)))
+		b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		b.position = spec[2]
+		b.size = Vector2.ONE * spec[3]
+		b.modulate.a = 0.8
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var word := Label.new()
+		word.text = spec[1]
+		word.set_anchors_preset(Control.PRESET_FULL_RECT)
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		word.add_theme_color_override("font_color", Color("3a2a1a"))
+		b.add_child(word)
+		_touch_ui.add_child(b)
+		_buttons[spec[0]] = b
+
+	# Menu: docked left, so the chosen cat, kart and track show beside it.
+	_menu = PanelContainer.new()
+	_menu.add_theme_stylebox_override("panel", _box())
+	_menu.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_menu.offset_left = 12
+	_menu.offset_top = 12
+	_menu.offset_bottom = -12
+	_menu.custom_minimum_size.x = 560
+	layer.add_child(_menu)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_menu.add_child(scroll)
+	var title := Label.new()
+	title.text = "Nardy Racing"
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color("f08a24"))
+	title.add_theme_color_override("font_outline_color", Color("3a2a1a"))
+	title.add_theme_constant_override("outline_size", 8)
+	column.add_child(title)
+	var go := _button("Race!", Color("ffb347"))
+	go.add_theme_font_size_override("font_size", 28)
+	go.pressed.connect(start_race)
+	column.add_child(go)
+	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
+	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
+		func(id): return "%s\n%d / %d / %d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
+	_choice_row(column, "Track", "track", track_ids(), func(id): return id.capitalize())
+	var mute := _button("Sound: on")
+	mute.pressed.connect(func() -> void:
+		_sound.muted = not _sound.muted
+		mute.text = "Sound: off" if _sound.muted else "Sound: on")
+	column.add_child(mute)
+
+	# Results: the standings, then Race again or Menu.
+	_results = PanelContainer.new()
+	_results.add_theme_stylebox_override("panel", _box())
+	layer.add_child(_results)
+	_results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_results.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_results.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var list := VBoxContainer.new()
+	_results.add_child(list)
+	_standings = Label.new()
+	_standings.add_theme_color_override("font_color", Color("3a2a1a"))
+	_standings.add_theme_font_size_override("font_size", 22)
+	list.add_child(_standings)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	list.add_child(row)
+	var again := _button("Race again", Color("ffb347"))
+	again.pressed.connect(start_race)
+	row.add_child(again)
+	var back := _button("Menu")
+	back.pressed.connect(show_menu)
+	row.add_child(back)
+
+
+func _button(text: String, color := Color("ffffff")) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE  # so the arrow keys and Space keep driving
+	b.add_theme_color_override("font_color", Color("3a2a1a"))
+	b.add_theme_color_override("font_hover_color", Color("3a2a1a"))
+	b.add_theme_color_override("font_pressed_color", Color("3a2a1a"))
+	b.add_theme_stylebox_override("normal", _box(color, 12))
+	b.add_theme_stylebox_override("hover", _box(color.darkened(0.06), 12))
+	b.add_theme_stylebox_override("pressed", _box(Color("ffb347"), 12))
+	return b
+
+
+## One row of the menu: a heading and a button per option; pressing one records it in `choice` and updates the preview.
+func _choice_row(parent: Control, heading: String, key: String, ids: Array, describe: Callable) -> void:
+	var head := Label.new()
+	head.text = heading
+	head.add_theme_color_override("font_color", Color("3a2a1a"))
+	parent.add_child(head)
+	var flow := HFlowContainer.new()
+	parent.add_child(flow)
+	var group := ButtonGroup.new()
+	for id in ids:
+		var b := _button(describe.call(id))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = id == choice[key]
+		b.pressed.connect(func() -> void:
+			choice[key] = id
+			var saved := ConfigFile.new()
+			for k in choice:
+				saved.set_value("choice", k, choice[k])
+			saved.save(SAVE)
+			show_menu())
+		flow.add_child(b)
+
+
+## Loads the chosen track if it is not the one on screen.
+func _show_track() -> void:
+	if track and track.scene_file_path == "res://tracks/%s.tscn" % choice.track:
+		return
 	if track:
 		track.queue_free()
-		race.queue_free()
-	track = load("res://tracks/%s.tscn" % id).instantiate()
+	track = load("res://tracks/%s.tscn" % choice.track).instantiate()
 	add_child(track)  # its _ready builds the road
-	_env.background_color = track.sky_color
+	_sky.sky_horizon_color = track.sky_color
+	_sky.ground_horizon_color = track.sky_color
+	_sky.ground_bottom_color = track.sky_color
+	_sky.sky_top_color = track.sky_color.lerp(Color.WHITE, 0.55)
+
+
+func _clear_race() -> void:
+	if race:
+		race.queue_free()
+		race = null
+	if _preview:
+		_preview.queue_free()
+		_preview = null
+	_sound.set_engine(-1.0)
+	_sound.set_screech(0.0)
+	_sound.music(0.0)
+	_was.clear()
+	_shake = 0.0
+	_banner_time = 0.0
+	_held.clear()
+	_steer_touch = -1
+	_touch_steer = 0.0
+
+
+## The menu, with the chosen cat and kart idling on the start line of the chosen track.
+func show_menu() -> void:
+	_clear_race()
+	_show_track()
+	_preview = Node3D.new()
+	_preview.set_script(Kart)
+	add_child(_preview)
+	_preview.setup(track, choice.cat, choice.kart, 0)
+	_menu.visible = true
+	_results.visible = false
+	_touch_ui.visible = false
+	_hud.text = ""
+	_place.text = ""
+	_big.text = ""
+
+
+## Starts a race on the chosen track: the player at the back of the grid and seven bot cats ahead.
+func start_race() -> void:
+	_clear_race()
+	_show_track()
 	race = Node3D.new()
 	race.set_script(Race)
 	add_child(race)
-	race.setup(track, "nardy", "box", true, _start_at)
+	race.setup(track, choice.cat, choice.kart, true, _start_at)
 	kart = race.karts[0]
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
+	_menu.visible = false
+	_results.visible = false
+	_touch_ui.visible = DisplayServer.is_touchscreen_available()
+	if _finish_now:
+		race.countdown = 0.0
+		for k in race.karts:
+			k.progress = C.LAPS * track.samples.size() - 6.0 - race.karts.find(k)
 
+
+# ---- Every frame ----
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, C.MAX_FRAME_TIME)
-	var n: int = track.samples.size()
-	var keys := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
-	race.step({
-		"steer": keys if keys != 0.0 else _touch_steer,
-		"brake": Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN),
-		"drift": Input.is_physical_key_pressed(KEY_SPACE) or _drift_touch >= 0,
-		"item": Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SHIFT),
-	}, dt)
-	race.draw(dt)
-
-	# Chase camera: behind the direction of travel, so slides show the kart's side; wider view at speed.
-	var forward := Vector3(sin(kart.travel), 0.0, cos(kart.travel))
-	var floor_y: float = kart.position.y - kart.y
-	var want: Vector3 = Vector3(kart.x, floor_y, kart.z) - forward * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT
-	_cam.position = _cam.position.lerp(want, 1.0 - exp(-C.CAM_FOLLOW * dt))
-	_cam.look_at(Vector3(kart.x, floor_y + 1.5, kart.z) + forward * C.CAM_LOOK_AHEAD)
-	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
-	var fov := C.CAM_BOOST_FOV if kart.boost_time > 0.0 else lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace)
-	_cam.fov = lerpf(_cam.fov, fov, 1.0 - exp(-5.0 * dt))
-
-	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
-	var places := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
-	_hud.text = "%s · Lap %d/%d · %.1fs%s" % [places[kart.place - 1], lap, C.LAPS, race.time, "" if kart.item == "" else " · " + kart.item.to_upper()]
-	if race.countdown > 0.0:
-		_big.text = str(int(ceil(race.countdown)))
-	elif kart.finish_time >= 0.0:
-		_big.text = "Finished %s!" % places[kart.place - 1]
+	if race:
+		_race_frame(dt)
 	else:
-		_big.text = "GO!" if race.time < 1.0 else ""
-
+		# Menu: the camera circles the preview kart, whose wheels turn and whose cat bobs.
+		_orbit += dt * 0.25
+		var s: Dictionary = track.samples[0]
+		var centre := Vector3(s.x, s.y, s.z)
+		_cam.position = centre + Vector3(cos(_orbit) * 11.0, 4.5, sin(_orbit) * 11.0)
+		_cam.look_at(centre + Vector3.UP * 1.6)
+		_cam.fov = C.CAM_FOV
+		_cam.h_offset = -4.0 if get_viewport().get_visible_rect().size.x >= 900.0 else 0.0  # into the space beside the menu
+		_preview.speed = 6.0
+		_preview.draw(dt)
 	_frames += 1
-	if _shot != "" and _frames == 2:
+	if _shot != "" and _frames == 2 and race:
 		race.countdown = 0.0  # screenshots skip the countdown
 	if _shot != "" and _frames == _shot_after:
 		get_viewport().get_texture().get_image().save_png(_shot)
 		get_tree().quit()
 
 
-## Touch: slide a thumb on the left half of the screen to steer (STEER_REACH pixels is full lock);
-## hold the right half to drift. shortcut: no brake or item button on touch yet; add them with the HUD.
+## Fires `then` with (before, now) when a watched value changes from one frame to the next.
+func _when(name: String, now, then: Callable) -> void:
+	if _was.has(name) and _was[name] != now:
+		then.call(_was[name], now)
+	_was[name] = now
+
+
+func _race_frame(dt: float) -> void:
+	var n: int = track.samples.size()
+	var keys := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
+	race.step({
+		"steer": keys if keys != 0.0 else _touch_steer,
+		"brake": Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN) or _held.values().has("brake"),
+		"drift": Input.is_physical_key_pressed(KEY_SPACE) or _held.values().has("drift"),
+		"item": Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SHIFT) or _held.values().has("item"),
+	}, dt)
+	race.draw(dt)
+	var finished: bool = kart.finish_time >= 0.0
+	var since: float = race.time - kart.finish_time if finished else 0.0  # seconds since the player crossed the line
+
+	# Camera: behind the direction of travel, so slides show the kart's side; wider view at speed.
+	# After the finish it swings round to the front of the kart and circles it.
+	_cam.h_offset = 0.0
+	var forward := Vector3(sin(kart.travel), 0.0, cos(kart.travel))
+	var floor_y: float = kart.position.y - maxf(kart.y, 0.0)
+	var base := Vector3(kart.x, floor_y, kart.z)
+	var want: Vector3 = base - forward * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT
+	if finished:
+		var turn: float = kart.heading + PI + since * 0.5
+		want = base + Vector3(sin(turn), 0.0, cos(turn)) * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT * 0.8
+	_cam.position = _cam.position.lerp(want, 1.0 - exp(-C.CAM_FOLLOW * dt))
+	_shake = maxf(0.0, _shake - dt * 3.0)
+	_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0.0) * _shake * C.SHAKE * 2.0
+	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else forward * C.CAM_LOOK_AHEAD))
+	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
+	var boosting: bool = kart.boost_time > 0.0
+	_cam.fov = lerpf(_cam.fov, C.CAM_BOOST_FOV if boosting else lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace), 1.0 - exp(-5.0 * dt))
+
+	# HUD.
+	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
+	_hud.text = "Lap %d/%d · %.1fs%s" % [lap, C.LAPS, race.time, "" if kart.item == "" else " · " + kart.item.to_upper()]
+	_place.text = PLACES[kart.place - 1]
+	_place.add_theme_color_override("font_color", [Color("ffd23f"), Color("e0e0e0"), Color("ffab91")][kart.place - 1] if kart.place <= 3 else Color.WHITE)
+	_buttons.item.modulate.a = 0.9 if kart.item != "" else 0.35
+	_buttons.item.get_child(0).text = kart.item.to_upper() if kart.item != "" else "ITEM"
+	_knob.position = Vector2(4.0 + C.STEER_REACH * (1.0 + _touch_steer), 4.0)
+	_banner_time = maxf(0.0, _banner_time - dt)
+	var counting: bool = race.countdown > 0.0
+	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER if counting or race.time < 1.0 else VERTICAL_ALIGNMENT_TOP
+	_big.add_theme_font_size_override("font_size", 110 if counting or race.time < 1.0 else 60)
+	_big.text = str(int(ceil(race.countdown))) if counting else ("GO!" if race.time < 1.0 else (_banner if _banner_time > 0.0 else ""))
+
+	# Results appear a moment after the finish, once the celebration has been seen.
+	_results.visible = finished and since > C.RESULTS_DELAY
+	_touch_ui.visible = DisplayServer.is_touchscreen_available() and not _results.visible
+	if _results.visible:
+		var lines := ["Finish!", ""]
+		for k in race.order:
+			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else "..."])
+		_standings.text = "\n".join(lines)
+
+	# Sounds and announcements, each fired once when something changes.
+	_sound.set_engine(0.0 if counting else absf(kart.speed) / C.MAX_SPEED)
+	_sound.set_screech(0.5 + 0.5 * minf(1.0, kart.drift_time) if kart.drift_dir != 0 and kart.y == 0.0 and not finished else 0.0)
+	var key: float = C.MUSIC_KEYS[track_ids().find(choice.track) % C.MUSIC_KEYS.size()]
+	_when("count", int(ceil(race.countdown)) if counting else 0, func(_b, now) -> void:
+		_sound.play("count" if now > 0 else "go")
+		if now == 0:
+			_sound.music(key))
+	_when("boost", boosting, func(_b, now) -> void:
+		if now: _sound.play("boost"))
+	_when("stun", kart.stun_time > 0.0, func(_b, now) -> void:
+		if now:
+			_sound.play("hit")
+			_shake = 1.0)
+	_when("item", kart.item, func(_b, now) -> void: _sound.play("pickup" if now != "" else "use"))
+	_when("air", kart.y != 0.0, func(_b, now) -> void:
+		_sound.play("jump" if now else "land")
+		if not now: _shake = 0.6)
+	_when("rescued", kart.rescued, func(_b, now) -> void:
+		if now: _sound.play("fall"))
+	_when("sky", kart.branch >= 0 and track.branches[kart.branch].lift > 0.0 and kart.vy > 0.0, func(_b, now) -> void:
+		if now: _sound.play("launch"))
+	_when("lap", lap, func(_b, now) -> void:
+		if finished:
+			return
+		_banner = "FINAL LAP!" if now == C.LAPS else "LAP %d" % now
+		_banner_time = 1.6
+		_sound.play("final_lap" if now == C.LAPS else "lap")
+		if now == C.LAPS:
+			_sound.music(key * C.MUSIC_FAST))
+	_when("finished", finished, func(_b, now) -> void:
+		if now:
+			_sound.play("finish")
+			_sound.music(0.0))
+
+
+## Touch during a race: slide a thumb on the left half of the screen to steer (STEER_REACH pixels is full lock).
+## On the right half, the Brake and Item buttons do what they say; holding anywhere else there drifts.
 func _input(event: InputEvent) -> void:
+	if race == null or _results.visible:
+		return
 	if event is InputEventScreenTouch:
-		var left: bool = event.position.x < get_viewport().get_visible_rect().size.x / 2.0
-		if event.pressed and left and _steer_touch < 0:
-			_steer_touch = event.index
-			_steer_anchor = event.position.x
-		elif event.pressed and not left:
-			_drift_touch = event.index
-		elif not event.pressed and event.index == _steer_touch:
-			_steer_touch = -1
-			_touch_steer = 0.0
-		elif not event.pressed and event.index == _drift_touch:
-			_drift_touch = -1
+		var size := get_viewport().get_visible_rect().size
+		if not event.pressed:
+			_held.erase(event.index)
+			if event.index == _steer_touch:
+				_steer_touch = -1
+				_touch_steer = 0.0
+		elif event.position.x < size.x / 2.0:
+			if _steer_touch < 0:
+				_steer_touch = event.index
+				_steer_anchor = event.position.x
+		else:
+			var what := "drift"
+			for name in ["brake", "item"]:
+				if _buttons[name].get_global_rect().grow(12.0).has_point(event.position):
+					what = name
+			_held[event.index] = what
 	elif event is InputEventScreenDrag and event.index == _steer_touch:
 		_touch_steer = clampf((event.position.x - _steer_anchor) / C.STEER_REACH, -1.0, 1.0)
