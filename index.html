@@ -28,17 +28,24 @@
   #lines { position: fixed; inset: -50%; pointer-events: none; opacity: 0;
     background: repeating-conic-gradient(transparent 0 3.2deg, #fff 3.2deg 3.7deg, transparent 3.7deg 9deg, #fff 9deg 9.3deg, transparent 9.3deg 13deg);
     -webkit-mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); mask-image: radial-gradient(closest-side, transparent 38%, #000 62%); }
-  .hint { position: fixed; bottom: 24px; font-size: 44px; color: #fff; opacity: .45; pointer-events: none; text-shadow: 0 2px 0 #3a2a1a; }
+  /* The steering slider: 140px of travel (2 x STEER_REACH in config.js) plus the knob. It rests bottom left and jumps to the thumb. */
+  body.racing #slider { display: flex; }
+  #slider { position: fixed; left: 22%; top: calc(100% - 64px); width: 204px; height: 64px; margin: -32px 0 0 -102px; box-sizing: border-box;
+    align-items: center; justify-content: space-between; padding: 0 8px; border-radius: 32px; pointer-events: none;
+    background: rgba(255, 244, 224, .35); border: 3px solid rgba(58, 42, 26, .5); color: #fff; font-size: 18px; opacity: .7; }
+  #slider.held { opacity: 1; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+    background: #ffb347; border: 4px solid #3a2a1a; box-sizing: border-box; }
   #brake, #drift, #item { position: fixed; border-width: 4px; border-radius: 50%; opacity: .8; touch-action: none; }
   button.held { transform: scale(.92); opacity: 1; }
-  #drift { right: max(24px, env(safe-area-inset-right)); bottom: 24px; width: 110px; height: 110px; background: #ffb347; }
-  #brake { right: calc(max(24px, env(safe-area-inset-right)) + 126px); bottom: 24px; width: 72px; height: 72px; }
-  #item { right: max(24px, env(safe-area-inset-right)); bottom: 150px; width: 84px; height: 84px; background: #fff4e0; font-size: 38px; padding: 0; }
+  #drift { right: max(20px, env(safe-area-inset-right)); bottom: 18px; width: 132px; height: 132px; background: #ffb347; font-size: 20px; }
+  #brake { right: calc(max(20px, env(safe-area-inset-right)) + 144px); bottom: 18px; width: 92px; height: 92px; }
+  #item { right: max(24px, env(safe-area-inset-right)); bottom: 162px; width: 96px; height: 96px; background: #fff4e0; font-size: 38px; padding: 0; }
   #big { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none;
     color: #fff; font-weight: 900; font-size: 120px; text-shadow: 0 6px 0 #3a2a1a, 0 0 8px #3a2a1a; }
   body.racing #big { display: flex; }
   #fade { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-  @media (pointer: fine) { .hint, #brake, #drift, #item { display: none !important; } }
+  @media (pointer: fine) { #slider, #brake, #drift, #item { display: none !important; } }
 
   /* Menu, lobby and results panels */
   .panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; box-sizing: border-box;
@@ -51,7 +58,7 @@
   /* The three choice rows are single lines that scroll sideways, so the menu stays short. */
   #cats, #karts, #tracks { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding: 4px 3px; scrollbar-width: thin; }
   #cats > *, #karts > *, #tracks > * { flex: none; }
-  body.done .hint, body.done #brake, body.done #drift, body.done #item { display: none; }
+  body.done #slider, body.done #brake, body.done #drift, body.done #item { display: none; }
   .panel h1 { margin: 0; font-size: 24px; color: #f08a24; text-shadow: 0 2px 0 #3a2a1a; }
   .panel h2 { margin: 0 0 6px; font-size: 20px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; align-items: center; }
@@ -78,9 +85,8 @@
 <div id="hud" class="race"></div>
 <div id="place" class="race"></div>
 <canvas id="map" class="race" width="192" height="192" aria-hidden="true"></canvas>
-<div id="steer" class="race" aria-label="Steering pad: left part steers left, right part steers right"></div>
-<div class="hint race" style="left: 10%">◀</div>
-<div class="hint race" style="left: 35%">▶</div>
+<div id="steer" class="race" aria-label="Steering: touch anywhere on the left half and slide left or right"></div>
+<div id="slider" class="race"><span>◀</span><div id="knob"></div><span>▶</span></div>
 <button id="item" class="race" aria-label="Item (none held)"></button>
 <button id="brake" class="race">BRAKE</button>
 <button id="drift" class="race">DRIFT</button>

@@ -62,7 +62,7 @@ Positions are trusted as sent, so this is for friend rooms, not public play.
 
 | | Phone (landscape) | Keyboard |
 |---|---|---|
-| Steer | Left thumb on the left half of the screen | A / D or arrow keys |
+| Steer | Touch anywhere on the left half and slide the thumb left or right; the further you slide, the harder it turns (full lock at `STEER_REACH` pixels) | A / D or arrow keys |
 | Drift | DRIFT button, held while steering; release for a boost | Space |
 | Brake / reverse | BRAKE button | S or Down |
 | Use item | Item button (shows the held item) | E or Shift |
