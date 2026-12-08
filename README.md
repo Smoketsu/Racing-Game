@@ -6,6 +6,8 @@ Multiplayer cat kart racer for the phone browser. Design: [GDD.md](GDD.md).
 
 Playable start to finish:
 
+- The menu shows your chosen cat and kart idling on the start line of the chosen
+  track, live, beside the choices; hazards show as red dots on the minimap.
 - Menu: pick a name, one of 8 cats, one of 6 karts (each with different Speed /
   Acceleration / Handling) and one of 12 tracks (Kitchen, Living Room, Cat Cafe, The Vet, Bathtub, Bedroom,
   Backyard, Laundry Room, Attic, Pet Store, Alley, Grooming Salon).

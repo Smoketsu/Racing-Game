@@ -775,6 +775,17 @@ try {
 } catch { /* storage unavailable or corrupt: use the defaults */ }
 const saveChoice = () => { try { localStorage.setItem('nardy-racing', JSON.stringify(choice)); } catch { /* not saved; harmless */ } };
 
+// ---- Menu preview ----
+let preview = null; // the kart model shown on the start line behind the menu, or null during a race
+// Puts the player's chosen cat and kart on the start line of the chosen track.
+function showPreview() {
+  clear(kartGroup);
+  preview = makeKart({ cat: choice.cat, kart: choice.kart });
+  const s = track.samples[0];
+  preview.group.position.set(s.x, s.y, s.z);
+  for (const extra of [...preview.sparks, preview.flame, preview.shield, preview.dot]) extra.visible = false;
+}
+
 // ---- Screens ----
 // Shows one screen: 'menu', 'lobby' or 'race'.
 function show(screen) {
@@ -782,6 +793,7 @@ function show(screen) {
   lobby.hidden = screen !== 'lobby';
   if (screen !== 'race') results.hidden = true;
   document.body.classList.toggle('racing', screen === 'race');
+  document.body.classList.remove('done');
 }
 
 // Fills a menu row with one button per option. key is the field of `choice` it sets;
@@ -796,11 +808,15 @@ function choiceRow(rowId, options, key, describe) {
       saveChoice();
       refresh();
       if (key === 'track' && !race) showTrack(option.id); // preview behind the menu
+      if (!race) showPreview();
     });
     $(rowId).append(button);
     return button;
   });
-  const refresh = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', options[i].id === choice[key]));
+  const refresh = () => buttons.forEach((b, i) => {
+    b.setAttribute('aria-pressed', options[i].id === choice[key]);
+    if (options[i].id === choice[key]) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the rows scroll sideways: keep the chosen one in sight
+  });
   refresh();
 }
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className ?? '' });
@@ -828,6 +844,8 @@ function startRace(id, drivers, me, authority) {
   window.__race = race; // exposed for debugging from the browser console
   window.__scene = scene; // likewise
   clear(kartGroup);
+  preview = null;
+  camera.clearViewOffset();
   clearEffects();
   models = drivers.map(makeKart);
   clear(itemGroup);
@@ -861,6 +879,7 @@ function toMenu(message = '') {
   clear(itemGroup);
   notice.textContent = message;
   show('menu');
+  showPreview();
 }
 
 // ---- Multiplayer ----
@@ -1084,6 +1103,11 @@ function drawRace(dt) {
   mapCtx.lineJoin = 'round';
   mapCtx.strokeStyle = '#3a2a1a'; mapCtx.lineWidth = 12; mapCtx.stroke(mapPath);
   mapCtx.strokeStyle = '#ffffff'; mapCtx.lineWidth = 7; mapCtx.stroke(mapPath);
+  for (const h of track.hazards) { // moving hazards, as small red dots
+    if (h.kind !== 'mover') continue;
+    const at = moverAt(track, h, race.time), [hx, hy] = toMap(at.x, at.z);
+    mapCtx.beginPath(); mapCtx.arc(hx, hy, 3, 0, Math.PI * 2); mapCtx.fillStyle = '#ff1744'; mapCtx.fill();
+  }
   [...race.karts.keys()].sort((a, b) => (a === race.me) - (b === race.me)).forEach((i) => {
     const [px, py] = toMap(race.karts[i].x, race.karts[i].z);
     mapCtx.beginPath();
@@ -1096,7 +1120,8 @@ function drawRace(dt) {
   // Results panel, once this player has finished.
   const finished = kart.finishTime != null;
   const sinceFinish = finished ? race.time - kart.finishTime : 0; // seconds since the player crossed the line
-  results.hidden = !(finished && sinceFinish > C.RESULTS_DELAY); // the standings wait a moment, so the celebration is seen first
+  results.hidden = !(finished && sinceFinish > C.RESULTS_DELAY);
+  document.body.classList.toggle('done', !results.hidden); // hides the touch buttons behind the standings // the standings wait a moment, so the celebration is seen first
   for (let burst = 0; finished && sinceFinish < C.RESULTS_DELAY + 2 && burst < 3; burst++) {
     // Confetti: bright puffs thrown up round the player's kart.
     puff(kart.x + (Math.random() - 0.5) * 8, groundAt(track, kart.x, kart.z, kart.trackIndex, kart.branch).y + 1 + Math.random() * 4, kart.z + (Math.random() - 0.5) * 8,
@@ -1149,12 +1174,22 @@ function frame(now) {
     }
     drawRace(dt);
   } else {
-    // Menu and lobby: the camera slowly circles the start line of the chosen track.
-    orbit += dt * 0.15;
+    // Menu and lobby: the camera slowly circles the chosen cat and kart on the start line of the chosen track.
+    orbit += dt * 0.25;
     const s = track.samples[0];
-    camera.position.set(s.x + Math.cos(orbit) * 45, 16, s.z + Math.sin(orbit) * 45);
-    camera.lookAt(s.x, 0, s.z);
+    camera.position.set(s.x + Math.cos(orbit) * 11, s.y + 4.5, s.z + Math.sin(orbit) * 11);
+    camera.lookAt(s.x, s.y + 1.6, s.z);
     camera.fov = C.CAM_FOV;
+    // On a wide screen the menu sits on the left, so the picture is shifted to put the kart in the space on the right.
+    const wide = innerWidth >= 700 && !menu.hidden;
+    if (wide) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * C.MENU_SHIFT, 0, innerWidth, innerHeight);
+    else camera.clearViewOffset();
+    if (preview) {
+      // The preview kart idles: wheels turning, cat bobbing and looking about.
+      for (const wheel of preview.wheels) wheel.spin.rotation.x += dt * 6;
+      preview.rider.position.y = Math.abs(Math.sin(now / 300)) * 0.25;
+      preview.rider.rotation.y = Math.sin(now / 900) * 0.4;
+    }
   }
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
@@ -1212,4 +1247,5 @@ if (location.hash.startsWith('#view-') && C.TRACKS[location.hash.slice(6)]) {
 
 showTrack(choice.track);
 show('menu');
+showPreview();
 requestAnimationFrame(frame);

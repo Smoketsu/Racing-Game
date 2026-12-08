@@ -714,6 +714,7 @@ export const CAT_LEAN = 0.3; // how far the cat leans into a turn at full steeri
 export const CAT_LOOK = 0.35; // how far it turns to look into the turn (rad)
 export const RESULTS_DELAY = 2.5; // after the player finishes, the standings wait this long while the camera circles the kart (s)
 export const ROULETTE_TIME = 0.8; // how long a collected item's icon spins before it settles (s)
+export const MENU_SHIFT = 0.3; // on wide screens the menu's 3D picture is shifted right by this share of the screen, into the space beside the menu panel (0-0.5)
 export const SHAKE = 0.5; // how far the camera jolts when the player is hit or lands a jump (m); it dies away in about a third of a second
 export const MUSIC_KEYS = [262, 294, 330, 349, 392, 440]; // key notes the music is played in (Hz); each track takes one in turn
 export const MUSIC_TEMPO = [132, 168]; // the music's speed at the start of a race, and on the final lap (beats per minute)
