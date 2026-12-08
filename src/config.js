@@ -132,6 +132,9 @@ export const SKY_EXIT_SAMPLES = 2; // the last samples of a skyway are back at g
 export const SKY_JUMP = 27; // upward speed the spring pad gives (m/s); enough to rise SKY_HEIGHT while crossing the gap
 export const SKY_LAUNCH_SPEED = 48; // the spring pad also brings a slower kart up to this forward speed (m/s)
 export const SKY_GUIDE = 4; // how quickly a launched kart is drawn onto the line of the skyway while in the air (per second)
+export const SHELF_EXTRA = 10; // a skyway's shelf is this much wider than its road on one side, to hold the track's props (m)
+export const SHELF_PROP_EVERY = 8; // one prop stands on the shelf every this many samples
+export const SHELF_PROP_SIZE = 7; // how big those props are (m)
 export const SKY_MARGIN = 3; // run-off between the edge of an elevated road and its guard rail (m)
 export const DROP_STEP = 1.5; // a kart on the ground whose road drops away by more than this in one step is in the air (m)
 export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
@@ -145,7 +148,8 @@ export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
 //   jumps  - where each jump ramp starts, as a fraction of one lap; a strip of water follows each
 //   bags   - where each row of Treat Bags sits, as a fraction of one lap
 //            (pads, jumps and bags may be left out: buildTrack then places them on the straightest stretches)
-//   colors - road, the two ground colours, sky/fog, the bottom of the gap after each jump, the trackside props, and the tunnel
+//   colors - road, the two ground colours, sky/fog, the bottom of the gap after each jump, the trackside props, the tunnel,
+//            and shelf: the colour of the shelf its skyway runs along
 //   props  - the two 3D models scattered beside this track and stood as giant gate posts along it (public/models/prop-<id>.glb)
 //   seams  - the road's surface pattern as [band, lines]: the road is shaded in alternating bands "band"
 //            samples long (0 = none: carpet, tarmac), with "lines" thin lines running along it (tiles need both, planks only bands)
@@ -177,7 +181,7 @@ export const TRACKS = {
     pads: [{ at: 0.13, offset: -7 }, { at: 0.57, offset: 7 }, { at: 0.8, offset: 0 }],
     jumps: [0.47, 0.89], // on the only two straight stretches: a jump in a bend throws karts wide
     bags: [0.1, 0.43, 0.76],
-    colors: { road: '#6b5b95', groundA: '#e3bd8b', groundB: '#c99a63', sky: '#fff3df', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'], tunnel: '#ffca28' },
+    colors: { road: '#6b5b95', groundA: '#e3bd8b', groundB: '#c99a63', sky: '#fff3df', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'], tunnel: '#ffca28', shelf: '#b98b5a' }, // shelf: its skyway is a wooden wall shelf
     props: ['mug', 'toaster'],
     room: {
       margin: 370, ground: { pattern: 'planks', tile: 28 }, // a butcher-block counter top
@@ -214,7 +218,7 @@ export const TRACKS = {
     pads: [{ at: 0.1, offset: 7 }, { at: 0.3, offset: -7 }, { at: 0.7, offset: 0 }],
     jumps: [0.49, 0.91],
     bags: [0.2, 0.44, 0.8],
-    colors: { road: '#7a4b3a', groundA: '#d9a066', groundB: '#b97a45', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'], tunnel: '#c9995c' },
+    colors: { road: '#7a4b3a', groundA: '#d9a066', groundB: '#b97a45', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'], tunnel: '#c9995c', shelf: '#8d5a3a' }, // shelf: its skyway is a bookshelf plank
     props: ['couch', 'yarnbasket'],
     room: {
       margin: 200, ground: { pattern: 'planks', tile: 36 }, // wooden floorboards
@@ -231,7 +235,7 @@ export const TRACKS = {
       model('armchair', [340, 150], 120),
       model('yarnbasket', [-140, 105], 50, { sway: 0.05 }),
     ],
-    branches: [shortcut(0.12, 0.28), alternate(0.3, 0.46, [[0.348, 54], [0.412, 54]])],
+    branches: [skyway(0.08, 0.25, 1, [[0.225, 0]]), alternate(0.3, 0.46, [[0.348, 54], [0.412, 54]])],
     tunnels: [[0.62, 30]], // a cardboard box
     hills: [[0.36, 0], [0.44, 8], [0.52, 0]],
     seams: [2, 0],
@@ -275,7 +279,7 @@ export const TRACKS = {
     name: 'The Vet',
     points: rounded([[290, 0], [290, 200], [100, 200], [30, 140], [-60, 140], [-130, 200], [-290, 200], [-290, 0]], 40),
     width: 28,
-    colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'], tunnel: '#42a5f5' },
+    colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'], tunnel: '#42a5f5', shelf: '#b0bec5' }, // shelf: its skyway is a steel instrument counter
     props: ['carrier', 'pillbottle'],
     room: {
       margin: 130, ground: { pattern: 'checker', tile: 30 }, // clinic floor tiles
@@ -304,7 +308,7 @@ export const TRACKS = {
     name: 'Bathtub Bend',
     points: ring([200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 1.5, 0.7),
     width: 28,
-    colors: { road: '#5c8fbf', groundA: '#ffffff', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'], tunnel: '#f48fb1' },
+    colors: { road: '#5c8fbf', groundA: '#ffffff', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'], tunnel: '#f48fb1', shelf: '#eceff1' }, // shelf: its skyway is a towel shelf
     props: ['rubberduck', 'soap'],
     room: {
       margin: 230, ground: { pattern: 'checker', tile: 24 }, // the tiled deck round the tub
@@ -320,7 +324,7 @@ export const TRACKS = {
       model('toilet', [440, -250], 250, { y: -70 }),
       box([0, -290], [260, 1, 120], '#f8bbd0', { y: -70, turn: 0 }), // bath mat on the floor
     ],
-    branches: [shortcut(0.11, 0.3), shortcut(0.7, 0.86), alternate(0.34, 0.52, [[0.394, 54], [0.466, 54]])],
+    branches: [skyway(0.23, 0.39, -1, [[0.365, 0]]), shortcut(0.7, 0.86), alternate(0.34, 0.52, [[0.394, 54], [0.466, 54]])],
     tunnels: [[0.58, 26]], // a rolled-up towel
     hills: [[0.1, 0], [0.25, 8], [0.4, 0], [0.6, 0], [0.75, 8], [0.9, 0]],
     seams: [2, 5],
@@ -334,7 +338,7 @@ export const TRACKS = {
     name: 'Bedroom',
     points: rounded([[220, 0], [220, 380], [40, 380], [40, 180], [-220, 180], [-220, 0]]),
     width: 28,
-    colors: { road: '#7e57c2', groundA: '#d1c4e9', groundB: '#b39ddb', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'], tunnel: '#f06292' },
+    colors: { road: '#7e57c2', groundA: '#d1c4e9', groundB: '#b39ddb', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'], tunnel: '#f06292', shelf: '#6d4c41' }, // shelf: its skyway is a headboard shelf
     props: ['pillow', 'slipper'],
     room: {
       margin: 300, ground: { pattern: 'checker', tile: 90 }, // patchwork quilt
@@ -351,7 +355,7 @@ export const TRACKS = {
       model('slipper', [360, -130], 110, { y: -60 }), model('slipper', [400, -40], 110, { y: -60 }),
       box([5, -150], [300, 1, 130], '#f06292', { y: -60, turn: 0 }), // bedside rug
     ],
-    branches: [shortcut(0.28, 0.45), alternate(0.05, 0.15, [[0.08, -54], [0.12, -54]])],
+    branches: [shortcut(0.28, 0.45), skyway(0.03, 0.16, -1, [[0.135, 0]])],
     tunnels: [[0.78, 28]], // under the blanket
     hills: [[0.08, 0], [0.16, 6], [0.24, 0], [0.46, 0], [0.54, 6], [0.62, 0], [0.74, 0], [0.82, 7], [0.9, 0]],
     seams: [0, 0],
@@ -364,7 +368,7 @@ export const TRACKS = {
     name: 'Backyard',
     points: ring([260, 215, 240, 170, 250, 200, 165, 230, 190, 250, 175, 220], 1.2, 1),
     width: 34,
-    colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'], tunnel: '#795548' },
+    colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'], tunnel: '#795548', shelf: '#a1887f' }, // shelf: its skyway is the top of a fence
     props: ['flowerpot', 'wateringcan'],
     room: {
       margin: 150, ground: { pattern: 'stripes', tile: 50 }, // mown lawn
@@ -453,7 +457,7 @@ export const TRACKS = {
     jumps: [0.21, 0.87],
     bags: [0.15, 0.81, 0.54],
     width: 28,
-    colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'], tunnel: '#ff9800' },
+    colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'], tunnel: '#ff9800', shelf: '#ffa726' }, // shelf: its skyway is a shop shelf
     props: ['fishbowl', 'kibblebag'],
     room: {
       margin: 120, ground: { pattern: 'checker', tile: 30 }, // shop floor tiles
@@ -469,7 +473,7 @@ export const TRACKS = {
       ...[-200, -60, 80, 220].map((x) => model('aquarium', [x, 345], 110)), // fish tanks along the back wall
       model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120, { sway: 0.07 }),
     ],
-    branches: [shortcut(0.79, 0.91), alternate(0.03, 0.13, [[0.06, -54], [0.1, -54]])],
+    branches: [skyway(0.64, 0.81, -1, [[0.785, 0]]), alternate(0.03, 0.13, [[0.06, -54], [0.1, -54]])],
     tunnels: [[0.29, 22]], // a see-through hamster tube
     glassTunnel: true,
     hills: [[0.28, 0], [0.35, 8], [0.42, 0], [0.57, 0], [0.64, 8], [0.71, 0]],
@@ -483,7 +487,7 @@ export const TRACKS = {
     name: 'Alley Cat Alley',
     points: rounded([[310, 0], [310, 130], [100, 130], [40, 180], [-40, 180], [-100, 130], [-310, 130], [-310, 0], [-80, 0], [-20, -50], [60, -50], [120, 0]], 40),
     width: 24,
-    colors: { road: '#455a64', groundA: '#607d8b', groundB: '#455a64', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'], tunnel: '#37474f' },
+    colors: { road: '#455a64', groundA: '#607d8b', groundB: '#455a64', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'], tunnel: '#37474f', shelf: '#37474f' }, // shelf: its skyway is a fire escape
     props: ['trashcan', 'fishbone'],
     room: {
       margin: 60, ground: { pattern: 'bricks', tile: 14 }, // cobbles
@@ -513,7 +517,7 @@ export const TRACKS = {
     name: 'Grooming Salon',
     points: ring([220, 160, 235, 180, 150, 230, 165, 240, 185, 155, 225], 1.1, 1.05),
     width: 28,
-    colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'], tunnel: '#ce93d8' },
+    colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'], tunnel: '#ce93d8', shelf: '#ce93d8' }, // shelf: its skyway is a glass shelf
     props: ['hairbrush', 'shampoo'],
     room: {
       margin: 130, ground: { pattern: 'checker', tile: 36 }, // salon floor tiles

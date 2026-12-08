@@ -123,12 +123,18 @@ Every track has branches: roads that leave the main loop and rejoin it further o
   half way along.
 
 - A **skyway** is a second level. A pink spring pad in the run-off beside the road
-  throws you up onto a narrow elevated road on pillars, which can cross over the
-  main track and has a Treat Strip on it; at its end you drop back down onto
-  the main road. Kitchen, The Vet, Backyard, Alley and Grooming Salon have one
-  (`skyway(from, to, side)` in `TRACKS`; the `SKY_*` numbers set its height,
-  pad and guard rails). The road underneath can never reach the elevated part:
-  the game tracks which level each kart is on.
+  throws you up onto a narrow elevated road, which can cross over the main
+  track and has a Treat Strip on it; at its end you drop back down onto the
+  main road. Each one is a shelf of its room, on legs, with that track's props
+  standing along it: a wall shelf (Kitchen), a bookshelf plank (Living Room),
+  an instrument counter (The Vet), a towel shelf over the water (Bathtub), a
+  headboard shelf (Bedroom), the top of a fence (Backyard), a shop shelf (Pet
+  Store), a fire escape (Alley) and a glass shelf (Salon). On the Living Room,
+  Bathtub, Bedroom and Pet Store it took the place of a shortcut or alternate
+  lane. Written as `skyway(from, to, side)` in `TRACKS`; `colors.shelf` and
+  the `SKY_*` and `SHELF_*` numbers set its look, height, pad and guard rails.
+  The road underneath can never reach the elevated part: the game tracks which
+  level each kart is on.
 
 Bots take about half the branches, differently each lap. Branches are one line
 each in `TRACKS` in `src/config.js` (`shortcut(from, to)` and
@@ -236,5 +242,5 @@ red cone at its front. If one faces the wrong way, give it a turn in
 ## What is left
 
 - From the design doc and not built: music, meows,
-  rejoining a race after a disconnect, skyways on the other seven tracks, bots that
+  rejoining a race after a disconnect, skyways on the Cat Cafe, Laundry Room and Attic, bots that
   dodge hazards, hazards on the minimap, and jumps or hazards on the branches.

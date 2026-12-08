@@ -301,17 +301,39 @@ function showTrack(id) {
     }
     if (road.pad != null) ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
     if (road.lift) {
-      // The spring pad that throws karts up to it, and a pillar under the elevated road every few samples.
+      // The spring pad that throws karts up to it.
       ribbonHole = null;
       ribbon([-edge, 0.06], [edge, 0.06], '#ff4fa3', 0, C.SKY_PAD_SAMPLES - 1);
       ribbon([-edge + 2, 0.07], [edge - 2, 0.07], '#ffffff', 0, C.SKY_PAD_SAMPLES - 1, 1);
+      // The shelf the elevated road runs along: a slab under it, wider on one side, on pairs of legs, with the track's props standing on it.
+      ribbonHole = road.hole;
+      const shelf = colors.shelf ?? colors.tunnel, shade = new THREE.Color(shelf).multiplyScalar(0.75);
+      const far = road.side * (side0 + C.SHELF_EXTRA), near = -road.side * (side0 + 1.5); // the shelf's two edges: the wide side is the one away from the main road it left
+      ribbon([near, -0.06], [far, -0.06], shelf); // top
+      ribbon([near, -2], [far, -2], shade); // underside
+      ribbon([near, -0.06], [near, -2], shade); // edges
+      ribbon([far, -0.06], [far, -2], shade);
+      ribbonHole = null;
+      const onRoad = (x, z) => roads.some((other) => other.foot.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + 4) ** 2)); // would this spot be on a road below?
       road.samples.forEach((s, i) => {
-        if (!s.high || s.air || i % 7) return;
-        if (roads.some((other) => other.foot.some((o) => (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < (other.width / 2 + 3) ** 2))) return; // would stand on a road
-        const pillar = toon(new THREE.BoxGeometry(3, s.y, 3), colors.tunnel ?? colors.props[2], 1.02);
-        pillar.position.set(s.x, s.y / 2 - 0.2, s.z);
-        pillar.rotation.y = Math.atan2(s.tx, s.tz);
-        trackGroup.add(pillar);
+        if (!s.high || s.air || road.hole[i]) return;
+        if (i % 7 === 0) {
+          for (const lateral of [near * 0.9, far * 0.9]) { // a leg under each edge
+            const x = s.x + s.nx * lateral, z = s.z + s.nz * lateral;
+            if (onRoad(x, z)) continue;
+            const leg = toon(new THREE.BoxGeometry(4, s.y - 2, 4), shade, 1.02);
+            leg.position.set(x, (s.y - 2) / 2 - 0.2, z);
+            leg.rotation.y = Math.atan2(s.tx, s.tz);
+            trackGroup.add(leg);
+          }
+        }
+        if (i % C.SHELF_PROP_EVERY === 3) {
+          const lateral = road.side * (side0 + C.SHELF_EXTRA / 2 + 0.5); // in the middle of the wide side
+          const prop = slot(`prop-${C.TRACKS[id].props[Math.floor(i / C.SHELF_PROP_EVERY) % 2]}`, C.SHELF_PROP_SIZE, null);
+          prop.position.set(s.x + s.nx * lateral, s.y, s.z + s.nz * lateral);
+          prop.rotation.y = Math.atan2(-road.side * s.nx, -road.side * s.nz); // facing the road
+          trackGroup.add(prop);
+        }
       });
     }
   }

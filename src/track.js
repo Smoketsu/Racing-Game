@@ -44,7 +44,8 @@ function straightestSpots(samples) {
 //             samples (like the main ones, plus main: the main-loop sample each counts as for
 //             progress), and the sample its Treat Strip starts at (null = none). Also margin: the
 //             run-off between its road edge and wall (m), and lift: above 0 for a skyway, whose
-//             samples carry high (it is up in the air there) and air (no road there yet).
+//             samples carry high (it is up in the air there) and air (no road there yet), and
+//             side: which side of the main road a skyway's pad is on (1 left, -1 right).
 export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [], hills = [], tunnels = [] }) {
   // Cuts a curve through the given [x, z] points into evenly spaced samples.
   const cut = (through, closed) => {
@@ -162,7 +163,7 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
         sample.grade = next.high === sample.high ? (next.y - sample.y) / SAMPLE_SPACING : 0; // the step up to or down from a skyway is a cliff, not a slope
       });
       return { from, to, width: def.width ?? width, samples: path, pad: def.pad ? Math.floor(path.length / 2) : null,
-        lift: def.lift ?? 0, margin: def.lift ? SKY_MARGIN : OFFROAD_MARGIN };
+        lift: def.lift ?? 0, side: def.side ?? 0, margin: def.lift ? SKY_MARGIN : OFFROAD_MARGIN };
     }),
   };
 }

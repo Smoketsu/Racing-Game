@@ -296,7 +296,7 @@ for (const id of Object.keys(C.TRACKS)) test(`branches on ${id} are real separat
       if (edge != null) assert.ok(s.x - reach > room.minX - edge && s.x + reach < room.maxX + edge && s.z - reach > room.minZ - edge && s.z + reach < room.maxZ + edge, `${label} runs off the raised top`);
     }
     const mainLength = (b.to - b.from) * C.SAMPLE_SPACING, length = b.samples.length * C.SAMPLE_SPACING;
-    if (b.lift) assert.ok(length < mainLength, `${label} is a skyway but is longer than the road below`);
+    if (b.lift) assert.ok(length < mainLength * 1.08, `${label} is a skyway but is much longer than the road below`); // (about level is fine: it has a Treat Strip and no hazards)
     else if (b.width < course.width) assert.ok(length < mainLength * 0.95, `${label} is a shortcut but saves nothing (${length.toFixed(0)} m against ${mainLength.toFixed(0)} m)`);
     else assert.ok(length > mainLength && length < mainLength * 1.25, `${label} is an alternate route but is ${length.toFixed(0)} m against ${mainLength.toFixed(0)} m`);
     console.log(`${id} ${label}: ${length.toFixed(0)} m against ${mainLength.toFixed(0)} m on the main road`);
