@@ -129,6 +129,17 @@ furniture, and that shortcuts really are shorter.
 were raised by about the same factor so driving feels the same; change them
 together.
 
+## Kart animation and effects
+
+- **Wheels** roll with the kart's speed, and the front pair turns with the steering.
+- **Drifting** swings the kart's tail out, pours smoke from the rear tyres (white,
+  then blue and orange as the Purr Boost charges) and leaves tyre marks on the road.
+- **Dust** in the track's ground colour kicks up off-road, **exhaust puffs** trail a
+  boost, and a kart **squashes** and throws up a ring of dust when it lands a jump.
+- All of it is tuned by the `WHEEL_*`, `DRIFT_YAW`, `LAND_SQUASH`, `PUFF_*` and
+  `SKID_*` numbers in `src/config.js`. Puffs and tyre marks are each drawn as one
+  batch and capped in number, to stay cheap on phones.
+
 ## Set pieces
 
 - **Jumps over gaps.** The road climbs 6 m to each ramp and the road after it is

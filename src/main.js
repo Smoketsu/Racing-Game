@@ -505,9 +505,17 @@ function makeKart(driver) {
   const kartShape = part(new THREE.Group(), 0, 0, 0); // placeholder kart, shown until the kart model loads
   const catShape = part(new THREE.Group(), 0, 0, 0); // placeholder cat, shown until the cat model loads
   part(toon(new THREE.BoxGeometry(w, h, l), kart.color), 0, floor + h / 2, 0, kartShape); // kart body
-  for (const x of [-w / 2 - 0.1, w / 2 + 0.1]) {
-    for (const z of [l / 2 - 0.4, -l / 2 + 0.4]) {
-      part(toon(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), '#3a2a1a', 0), x, 0.45, z, kartShape).rotation.z = Math.PI / 2; // wheel
+  // Wheels that spin and steer. They stay when the kart model loads, standing over the wheels moulded into it.
+  //   wheels - one per wheel: { steer, spin, front }: the part that turns left and right, the part inside it that rolls, and whether it is a front wheel
+  const wheels = [];
+  for (const x of [-1, 1]) {
+    for (const z of [1, -1]) {
+      const steer = part(new THREE.Group(), x * (w / 2 + C.WHEEL_WIDTH / 2), C.WHEEL_RADIUS, z * (l / 2 - 0.1));
+      const spin = part(new THREE.Group(), 0, 0, 0, steer);
+      part(toon(new THREE.CylinderGeometry(C.WHEEL_RADIUS, C.WHEEL_RADIUS, C.WHEEL_WIDTH, 14), '#2b2b2b', 1.05), 0, 0, 0, spin).rotation.z = Math.PI / 2; // tyre
+      part(toon(new THREE.CylinderGeometry(C.WHEEL_RADIUS * 0.55, C.WHEEL_RADIUS * 0.55, C.WHEEL_WIDTH + 0.06, 10), '#fff4e0', 0), 0, 0, 0, spin).rotation.z = Math.PI / 2; // hub
+      part(toon(new THREE.BoxGeometry(C.WHEEL_WIDTH + 0.1, C.WHEEL_RADIUS * 1.7, 0.16), kart.color, 0), 0, 0, 0, spin); // a bar across the hub, so the spinning shows
+      wheels.push({ steer, spin, front: z > 0 });
     }
   }
   part(toon(new THREE.SphereGeometry(0.75, 16, 12), cat.fur), 0, top + 0.2, -0.1, catShape).scale.set(1, 1.1, 1); // cat body
@@ -541,8 +549,60 @@ function makeKart(driver) {
   const shield = part(new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 12), shieldMat), 0, 1.4, 0, group);
   const dot = part(new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), dotMat), 0, 0.3, 5, group);
   kartGroup.add(group);
-  return { group, body, sparks, flame, shadow, shield, dot, hop: 0, wasDrifting: false, sink: 0 };
+  // Also kept per kart for animation: yaw (extra body swing in a drift), squash (1 just after landing, easing to 0),
+  // wasAir (was it airborne last frame), puffTimer (seconds until its next puff), skidRun (metres since its last tyre marks).
+  return { group, body, sparks, flame, shadow, shield, dot, wheels, half: [w / 2, l / 2], hop: 0, wasDrifting: false, sink: 0, yaw: 0, squash: 0, wasAir: false, puffTimer: 0, skidRun: 0 };
 }
+
+// ---- Smoke, dust and tyre marks ----
+// Puffs are little balls that swell and fade; all of them are drawn in one go for speed.
+const puffMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8 }), C.PUFF_COUNT);
+puffMesh.frustumCulled = false;
+scene.add(puffMesh);
+// puffs[i] drives instance i: position, velocity (m/s), seconds left, and size at its biggest (m)
+const puffs = Array.from({ length: C.PUFF_COUNT }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, size: 0 }));
+let nextPuff = 0; // which puff is reused next
+const puffColor = new THREE.Color(), puffMatrix = new THREE.Matrix4();
+function puff(x, y, z, color, size = 0.9, spread = 1.5) {
+  Object.assign(puffs[nextPuff], { x, y, z, vx: (Math.random() - 0.5) * spread, vy: 0.8 + Math.random() * 1.2, vz: (Math.random() - 0.5) * spread, life: C.PUFF_LIFE, size: size * (0.7 + Math.random() * 0.6) });
+  puffMesh.setColorAt(nextPuff, puffColor.set(color));
+  puffMesh.instanceColor.needsUpdate = true;
+  nextPuff = (nextPuff + 1) % C.PUFF_COUNT;
+}
+function drawPuffs(dt) {
+  puffs.forEach((p, i) => {
+    p.life = Math.max(0, p.life - dt);
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const age = 1 - p.life / C.PUFF_LIFE; // 0 = new, 1 = gone
+    const scale = p.life ? p.size * (0.35 + age) * (1 - age * age) : 0; // swells, then shrinks away
+    puffMesh.setMatrixAt(i, puffMatrix.makeScale(scale, scale, scale).setPosition(p.x, p.y, p.z));
+  });
+  puffMesh.instanceMatrix.needsUpdate = true;
+}
+// Tyre marks: dark strips left lying on the road.
+const skidMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 1.7).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#1c1410', transparent: true, opacity: 0.4, depthWrite: false }), C.SKID_COUNT);
+skidMesh.frustumCulled = false;
+scene.add(skidMesh);
+let nextSkid = 0; // which mark is reused next
+const skidPose = new THREE.Object3D(); // works out each mark's position and tilt
+skidPose.rotation.order = 'YXZ';
+function skid(x, y, z, heading, ground) {
+  skidPose.position.set(x, y + 0.075, z);
+  skidPose.rotation.set(-Math.atan(ground.grade), heading, -Math.atan(ground.slope));
+  skidPose.updateMatrix();
+  skidMesh.setMatrixAt(nextSkid, skidPose.matrix);
+  skidMesh.instanceMatrix.needsUpdate = true;
+  nextSkid = (nextSkid + 1) % C.SKID_COUNT;
+}
+// Removes every puff and tyre mark, for the start of a race.
+function clearEffects() {
+  for (const p of puffs) p.life = 0;
+  for (let i = 0; i < C.SKID_COUNT; i++) skidMesh.setMatrixAt(i, puffMatrix.makeScale(0, 0, 0));
+  skidMesh.instanceMatrix.needsUpdate = true;
+  puff(0, -99, 0, '#fff'); // makes sure the colour table exists before the first frame
+}
+clearEffects();
 
 // ---- Treat Bags and loose items ----
 const itemGroup = new THREE.Group(); // Treat Bags and loose items of the current race
@@ -632,6 +692,7 @@ function startRace(id, drivers, me, authority) {
   window.__race = race; // exposed for debugging from the browser console
   window.__scene = scene; // likewise
   clear(kartGroup);
+  clearEffects();
   models = drivers.map(makeKart);
   clear(itemGroup);
   objectModels.clear();
@@ -751,8 +812,37 @@ function drawRace(dt) {
     m.group.rotation.x += (-Math.atan(ground.grade) - m.group.rotation.x) * ease(10);
     m.group.rotation.z += (-Math.atan(ground.slope) - m.group.rotation.z) * ease(10);
     m.shadow.position.y = 0.06 - k.y; // stays on the ground while the kart jumps
-    m.body.rotation.y = k.stunTime > 0 ? k.stunTime * 14 : 0; // spin while spun out
+    m.yaw += (-k.driftDir * C.DRIFT_YAW - m.yaw) * ease(8); // swing the tail out in a drift
+    m.body.rotation.y = k.stunTime > 0 ? k.stunTime * 14 : m.yaw; // spin while spun out
     m.body.rotation.z = k.steer * C.BODY_ROLL;
+    // Wheels roll with the speed, and the front pair turns with the steering.
+    for (const wheel of m.wheels) {
+      wheel.spin.rotation.x += k.speed / C.WHEEL_RADIUS * dt;
+      if (wheel.front) wheel.steer.rotation.y = -k.steer * C.WHEEL_STEER;
+    }
+    // Squash flat for a moment on landing.
+    if (m.wasAir && k.y === 0) m.squash = 1;
+    m.squash = Math.max(0, m.squash - dt * 5);
+    const squash = Math.sin(m.squash * Math.PI) * C.LAND_SQUASH;
+    m.body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+    // Smoke, dust and tyre marks from the rear wheels.
+    const fx = Math.sin(k.heading), fz = Math.cos(k.heading); // the kart's forward direction
+    const rear = [-1, 1].map((side) => [k.x - fx * m.half[1] + fz * side * m.half[0], k.z - fz * m.half[1] - fx * side * m.half[0]]); // rear wheel positions
+    const gy = ground.y - m.sink;
+    if (m.wasAir && k.y === 0 && !firstFrame) for (let n = 0; n < 12; n++) puff(k.x + (Math.random() - 0.5) * 3, gy + 0.3, k.z + (Math.random() - 0.5) * 3, '#fff4e0', 1.3, 7); // landing burst
+    m.wasAir = k.y > 0;
+    m.puffTimer -= dt;
+    if (m.puffTimer <= 0 && k.y === 0 && Math.abs(k.speed) > 6) {
+      m.puffTimer = C.PUFF_EVERY;
+      if (k.driftDir) for (const [x, z] of rear) puff(x, gy + 0.3, z, chargeLevel(k.driftTime) ? SPARK_COLORS[chargeLevel(k.driftTime)] : '#ffffff'); // tyre smoke, coloured once a boost is charged
+      else if (k.offroad) for (const [x, z] of rear) puff(x, gy + 0.3, z, C.TRACKS[trackId].colors.groundB, 1.1); // dust in the track's ground colour
+      if (k.boostTime > 0) puff(k.x - fx * (m.half[1] + 1), gy + 1, k.z - fz * (m.half[1] + 1), Math.random() < 0.5 ? '#ffd23f' : '#ff7043', 0.8, 3); // exhaust
+    }
+    m.skidRun += Math.abs(k.speed) * dt;
+    if (k.driftDir && k.y === 0 && m.skidRun > C.SKID_EVERY) {
+      m.skidRun = 0;
+      for (const [x, z] of rear) skid(x, gy, z, k.travel, ground);
+    }
     m.body.rotation.x += ((k.boostTime > 0 ? -C.BOOST_PITCH : 0) - m.body.rotation.x) * ease(8);
     if (k.driftDir && !m.wasDrifting) m.hop = C.HOP_TIME;
     m.wasDrifting = k.driftDir !== 0;
@@ -768,6 +858,7 @@ function drawRace(dt) {
     m.dot.visible = k.laserTime > 0;
   });
 
+  drawPuffs(dt);
   drawHazards(race.time);
   race.bags.forEach((bag, i) => {
     bagModels[i].visible = bag.respawn === 0;
