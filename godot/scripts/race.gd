@@ -16,37 +16,60 @@ var bags: Array[Dictionary] = []
 ## Loose items on the track as { type, x, z, vx, vz, index, life, owner, age, look }:
 ## type is "yarn", "hairball" or "cucumber"; v is velocity (m/s); owner is the kart that used it.
 var objects: Array[Dictionary] = []
+var me := 0  ## which kart this machine's player drives, or -1 on the server
+## True if this machine decides shared things (items, places, finishing): solo play and the server.
+## A phone in a multiplayer race sets it false and follows the server's snapshots.
+var authority := true
+var item_requested := false  ## set when the player presses Item without authority; the network code asks the server and clears it
+var _next_id := 1  ## id the next loose item will get
 var _item_was_down := false  ## whether the player's Item button was held last step, to act once per press
 var _models := true  ## false in tests: nothing is drawn
 
 
-## Builds the race on a track: the player (first driver) at the back of the grid, bots ahead.
+## Builds a solo race on a track: the player (first driver) at the back of the grid, seven bots ahead.
 ##   start_at - lap fraction the grid is placed at (0 = the start line; other values are for testing)
 func setup(on_track, player_cat := "nardy", player_kart := "box", models := true, start_at := 0.0) -> void:
-	track = on_track
-	_models = models
-	var n: int = track.samples.size()
+	setup_drivers(on_track, fill_with_bots([{ "cat": player_cat, "kart": player_kart, "bot": false, "remote": false, "skill": 1.0 }]), 0, models, start_at)
+
+
+## Tops a driver list up to MAX_PLAYERS with bots in random karts, taking the cats nobody chose.
+static func fill_with_bots(drivers: Array) -> Array:
+	var free: Array = C.CATS.filter(func(c): return not drivers.any(func(d): return d.cat == c))
+	free.shuffle()
 	var skills := C.BOT_SKILLS.duplicate()
 	skills.shuffle()
-	var cats: Array = C.CATS.filter(func(c): return c != player_cat)
-	cats.shuffle()
-	for i in C.MAX_PLAYERS:
-		var row := C.MAX_PLAYERS - 1 - i  # grid slot counted from the front; the player (i = 0) starts at the back
+	var all := drivers.duplicate()
+	while all.size() < C.MAX_PLAYERS:
+		all.append({ "cat": free[all.size() % free.size()], "kart": C.KARTS[randi() % C.KARTS.size()], "bot": true, "remote": false, "skill": skills[all.size() % skills.size()] })
+	return all
+
+
+## Builds a race from a driver list.
+##   drivers  - one per kart: { cat, kart, bot, remote, skill }. bot = the computer drives it; remote = another
+##              machine simulates it (in multiplayer: on a phone, everyone but you; on the server, the humans)
+##   my_index - which kart this machine's player drives, or -1 on the server
+func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, start_at := 0.0) -> void:
+	track = on_track
+	me = my_index
+	_models = models
+	var n: int = track.samples.size()
+	var count := drivers.size()
+	for i in count:
+		var d: Dictionary = drivers[i]
+		var row := count - 1 - i  # grid slot counted from the front; the first driver starts at the back
 		var back := C.GRID_FIRST_ROW + (row / 2) * C.GRID_ROW_GAP  # samples behind the start line
+		var stats: Dictionary = C.KART_INFO[d.kart]
 		var k = Node3D.new()
 		k.set_script(Kart)
 		add_child(k)
-		var id: String = player_kart if i == 0 else C.KARTS[randi() % C.KARTS.size()]
-		var stats: Dictionary = C.KART_INFO[id]
-		k.setup(track, player_cat if i == 0 else cats[i - 1], id,
-			posmod(int(start_at * n) - back, n), (1.0 if row % 2 else -1.0) * C.GRID_SIDE_OFFSET, models)
+		k.setup(track, d.cat, d.kart, posmod(int(start_at * n) - back, n), (1.0 if row % 2 else -1.0) * C.GRID_SIDE_OFFSET, models)
 		k.progress = -float(back)
 		k.place = row + 1
-		k.is_bot = i > 0
-		if k.is_bot:
-			k.skill = skills[i - 1]
-			k.lane = (float((i * 3) % C.MAX_PLAYERS) / (C.MAX_PLAYERS - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
-		k.skill *= 1.0 + (stats.speed - 3) * C.SPEED_PER_STAT  # the kart's stats
+		k.is_bot = d.bot
+		k.remote = d.remote
+		if d.bot:
+			k.lane = (float((i * 3) % count) / maxi(1, count - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
+		k.skill = d.skill * (1.0 + (stats.speed - 3) * C.SPEED_PER_STAT)  # the kart's Speed stat folds into the driver's top speed
 		k.accel_mult = 1.0 + (stats.accel - 3) * C.ACCEL_PER_STAT
 		k.turn_mult = 1.0 + (stats.handling - 3) * C.HANDLING_PER_STAT
 		karts.append(k)
@@ -69,6 +92,14 @@ static func roll_item(place: int, kart_count: int) -> String:
 	return allowed[randi() % allowed.size()]
 
 
+## Changes a physics value on a kart. If another machine simulates that kart, the change is also queued
+## in its nudges so the network code can deliver it there.
+static func _nudge(k, field: String, value) -> void:
+	k.set(field, value)
+	if k.remote:
+		k.nudges.append([field, value])
+
+
 ## Applies an effect to a kart, unless Zoomies or a Box Fort protects it.
 ## effect: "stun", "slow", "startle", "laser", "slip" or "bounce".
 static func hit(k, effect: String) -> void:
@@ -83,11 +114,11 @@ static func hit(k, effect: String) -> void:
 		"startle":
 			k.slow_time = C.SLOW_TIME
 			if k.y == 0.0:
-				k.vy = C.STARTLE_JUMP
+				_nudge(k, "vy", C.STARTLE_JUMP)
 		"slip": k.slip_time = C.SLIP_TIME
 		"bounce":
 			if k.y == 0.0:
-				k.vy = C.BOUNCE_JUMP
+				_nudge(k, "vy", C.BOUNCE_JUMP)
 		"laser":
 			k.laser_time = C.LASER_TIME
 			k.laser_dir = -1.0 if randf() < 0.5 else 1.0
@@ -98,10 +129,10 @@ func use_item(k) -> void:
 	var item: String = k.item
 	k.item = ""
 	match item:
-		"catnip": k.boost_time = maxf(k.boost_time, C.CATNIP_TIME)
+		"catnip": _nudge(k, "boost_time", maxf(k.boost_time, C.CATNIP_TIME))
 		"zoomies":
 			k.zoomies_time = C.ZOOMIES_TIME
-			k.boost_time = C.ZOOMIES_TIME
+			_nudge(k, "boost_time", C.ZOOMIES_TIME)
 		"boxfort": k.shield_time = C.SHIELD_TIME
 		"yarn": _drop(k, "yarn", 1.0, C.YARN_SPEED, C.YARN_LIFE)
 		"hairball": _drop(k, "hairball", -1.0, 0.0, C.TRAP_LIFE)
@@ -119,7 +150,8 @@ func use_item(k) -> void:
 func _drop(k, type: String, side: float, speed: float, life: float) -> void:
 	var forward := Vector2(sin(k.heading), cos(k.heading))
 	var o := { "type": type, "x": k.x + forward.x * side * C.DROP_DISTANCE, "z": k.z + forward.y * side * C.DROP_DISTANCE,
-		"vx": forward.x * speed, "vz": forward.y * speed, "index": k.track_index, "life": life, "owner": k, "age": 0.0, "look": null }
+		"vx": forward.x * speed, "vz": forward.y * speed, "index": k.track_index, "life": life, "owner": k, "age": 0.0, "look": null, "id": _next_id }
+	_next_id += 1
 	if _models:
 		o.look = Models.fitted("prop-" + type, 2.2)
 		add_child(o.look)
@@ -147,12 +179,22 @@ func step(mine: Dictionary, dt: float) -> void:
 			k.set(timer, maxf(0.0, k.get(timer) - dt))
 		var driven: bool = k.is_bot or k.finish_time >= 0.0  # the computer takes over a finished kart
 		# Items: bots wait a moment then use theirs; the player uses theirs on a button press.
-		if driven and k.item != "":
+		if k.remote:
+			# Another machine simulates this kart; glide it along its last known course until the next update.
+			k.x += sin(k.travel) * k.speed * dt
+			k.z += cos(k.travel) * k.speed * dt
+			if authority and k.finish_time < 0.0 and k.progress >= C.LAPS * n:
+				k.finish_time = time
+			continue
+		if authority and driven and k.item != "":
 			k.item_timer -= dt
 			if k.item_timer <= 0.0:
 				use_item(k)
 		elif not driven and item_pressed and k.item != "":
-			use_item(k)
+			if authority:
+				use_item(k)
+			else:
+				item_requested = true  # the server owns items; ask it
 		# Top speed: driver skill, plus catch-up for karts further back, minus any item effects.
 		k.speed_mult = (k.skill + C.CATCHUP_MAX * (k.place - 1) / maxf(1.0, karts.size() - 1)) \
 			* (C.STUN_SPEED_MULT if k.stun_time > 0.0 else 1.0) * (C.SLOW_SPEED_MULT if k.slow_time > 0.0 else 1.0)
@@ -174,8 +216,11 @@ func step(mine: Dictionary, dt: float) -> void:
 		var s: Dictionary = track.samples[k.track_index]  # (zones are only on the main road)
 		k.x += s.nx * push * dt
 		k.z += s.nz * push * dt
-		if k.finish_time < 0.0 and k.progress >= C.LAPS * n:
+		if authority and k.finish_time < 0.0 and k.progress >= C.LAPS * n:
 			k.finish_time = time
+	if not authority:
+		_glide_objects(dt)
+		return  # everything below is decided by the server
 
 	# Track hazards: movers affect a kart that touches them, zones with an effect a kart inside them.
 	for k in karts:
@@ -261,6 +306,61 @@ func step(mine: Dictionary, dt: float) -> void:
 		return a.finish_time < b.finish_time if a.finish_time >= 0.0 else a.progress > b.progress)
 	for i in order.size():
 		order[i].place = i + 1
+
+
+## On a phone in multiplayer: loose items keep moving between the server's updates.
+func _glide_objects(dt: float) -> void:
+	for o in objects:
+		o.x += o.vx * dt
+		o.z += o.vz * dt
+
+
+# ---- Multiplayer snapshots ----
+## What the machine simulating a kart owns and reports, and what only the server decides.
+const PHYSICS := ["x", "z", "heading", "travel", "speed", "steer", "drift_dir", "drift_time", "boost_time", "y", "track_index", "branch", "branch_at"]
+const RULES := ["place", "progress", "finish_time", "item", "stun_time", "slow_time", "slip_time", "shield_time", "laser_time", "laser_dir", "zoomies_time", "is_bot"]
+
+
+## Server side: everything a phone needs to draw the race right now.
+func snapshot() -> Dictionary:
+	return {
+		"countdown": countdown, "time": time,
+		"karts": karts.map(func(k): return (PHYSICS + RULES).map(func(f): return k.get(f))),
+		"bags": bags.map(func(b): return b.respawn),
+		"objects": objects.map(func(o): return [o.id, o.type, o.x, o.z, o.vx, o.vz, o.index]),
+	}
+
+
+## Phone side: brings this race up to date with a server snapshot. The player's own kart keeps its own
+## physics and takes only the values the server decides.
+func apply_snapshot(snap: Dictionary) -> void:
+	countdown = snap.countdown
+	time = snap.time
+	var fields := PHYSICS + RULES
+	for i in mini(karts.size(), snap.karts.size()):
+		for j in fields.size():
+			if i != me or j >= PHYSICS.size():
+				karts[i].set(fields[j], snap.karts[i][j])
+	for i in mini(bags.size(), snap.bags.size()):
+		bags[i].respawn = snap.bags[i]
+	var known := {}
+	for o in objects:
+		known[o.id] = o
+	var now: Array[Dictionary] = []
+	for row in snap.objects:
+		var o: Dictionary = known.get(row[0], { "id": row[0], "type": row[1], "life": 1.0, "age": 1.0, "owner": null, "look": null })
+		o.x = row[2]; o.z = row[3]; o.vx = row[4]; o.vz = row[5]; o.index = row[6]
+		if o.look == null and _models:
+			o.look = Models.fitted("prop-" + o.type, 2.2)
+			add_child(o.look)
+		known.erase(row[0])
+		now.append(o)
+	for gone in known.values():
+		if gone.look:
+			gone.look.queue_free()
+	objects = now
+	order = karts.duplicate()
+	order.sort_custom(func(a, b) -> bool: return a.place < b.place)
 
 
 ## Moves every model to match the race.

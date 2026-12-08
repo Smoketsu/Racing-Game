@@ -36,6 +36,8 @@ var finish_time := -1.0  ## race time when it finished (s), or -1 while still ra
 var skill := 1.0  ## share of full top speed this driver reaches (bots are below 1; the kart's Speed stat folds in)
 var accel_mult := 1.0  ## acceleration multiplier from the kart's Accel stat
 var turn_mult := 1.0  ## turn-rate multiplier from the kart's Handling stat
+var remote := false  ## another machine simulates this kart (multiplayer); here it only glides between updates
+var nudges: Array = []  ## physics changes ([field, value]) waiting to be sent to the machine that simulates this kart
 var squash := 0.0  ## 1 just after landing a jump, easing to 0
 var _was_air := false  ## airborne at the last draw
 var _smoke: CPUParticles3D  ## puffs from the rear: drift smoke, off-road dust, boost exhaust

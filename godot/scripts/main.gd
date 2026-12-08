@@ -7,18 +7,27 @@ extends Node3D
 ##   --shot=<path>  save a screenshot to this file after a moment, then quit (the countdown is skipped)
 ##   --frames=<n>   take that screenshot on frame n instead of frame 60
 ##   --finish       end the race at once, to see the results
+##   --nettest=create|join --code=<file> --out=<file>   multiplayer self-test: create a room (writing its code to the
+##                  file) or join the room in the file, race for a few seconds, write what this machine sees, and quit
+##   --server       run as the multiplayer server (use with --headless): see net.gd
 
 const C = preload("res://scripts/config.gd")
 const Race = preload("res://scripts/race.gd")
 const Kart = preload("res://scripts/kart.gd")
 const Sound = preload("res://scripts/sound.gd")
+const Net = preload("res://scripts/net.gd")
 const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
 var track  ## the track on screen (a track.gd node)
 var race  ## the race being run (a race.gd node), or null in the menu
 var kart  ## the player's kart in the race
-var choice := { "cat": "nardy", "kart": "box", "track": "kitchen" }  ## what the player picked in the menu
+var choice := { "cat": "nardy", "kart": "box", "track": "kitchen", "server": "ws://localhost:8090" }  ## what the player picked in the menu
+var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree where it is)
+var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
+var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
+var _address: LineEdit  ## the game server's address
+var _code: LineEdit  ## room code to join
 var _preview  ## the kart shown on the start line behind the menu
 var _sound
 var _cam: Camera3D
@@ -47,9 +56,23 @@ var _shot_after := 60  ## which frame it is taken on
 var _frames := 0  ## frames drawn so far
 var _start_at := 0.0  ## lap fraction the grid is placed at, from the command line
 var _finish_now := false  ## --finish was given
+var _nettest := ""  ## "create" or "join" during the multiplayer self-test
+var _nettest_files := ["", ""]  ## its code file and its output file
+var _nettest_step := 0  ## how far through it this machine is
 
 
 func _ready() -> void:
+	net = Node.new()
+	net.name = "Net"
+	net.set_script(Net)
+	net.main = self
+	add_child(net)
+	if OS.get_cmdline_user_args().has("--server"):
+		net.main = null
+		net.host()
+		set_process(false)
+		set_process_input(false)
+		return  # the server draws nothing
 	_sound = Node.new()
 	_sound.set_script(Sound)
 	add_child(_sound)
@@ -92,6 +115,12 @@ func _ready() -> void:
 			_shot = arg.trim_prefix("--shot=")
 		if arg == "--finish":
 			_finish_now = true
+		if arg.begins_with("--nettest="):
+			_nettest = arg.trim_prefix("--nettest=")
+		if arg.begins_with("--code="):
+			_nettest_files[0] = arg.trim_prefix("--code=")
+		if arg.begins_with("--out="):
+			_nettest_files[1] = arg.trim_prefix("--out=")
 	if straight_in != "":
 		choice.track = straight_in
 		start_race()
@@ -205,14 +234,51 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_outline_color", Color("3a2a1a"))
 	title.add_theme_constant_override("outline_size", 8)
 	column.add_child(title)
-	var go := _button("Race!", Color("ffb347"))
-	go.add_theme_font_size_override("font_size", 28)
-	go.pressed.connect(start_race)
-	column.add_child(go)
+	_go = _button("Race!", Color("ffb347"))
+	_go.add_theme_font_size_override("font_size", 28)
+	_go.pressed.connect(func() -> void:
+		if net.room.size() == 0:
+			start_race()
+		elif net.room.you == 0:
+			net.srv_start.rpc_id(1, choice.track))  # the host starts the room's race on the chosen track
+	column.add_child(_go)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
 	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
 		func(id): return "%s\n%d / %d / %d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
 	_choice_row(column, "Track", "track", track_ids(), func(id): return id.capitalize())
+	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
+	var head := Label.new()
+	head.text = "Play with friends"
+	head.add_theme_color_override("font_color", Color("3a2a1a"))
+	column.add_child(head)
+	_address = LineEdit.new()
+	_address.placeholder_text = "Game server, e.g. ws://192.168.1.20:8090"
+	_address.text = choice.get("server", "ws://localhost:%d" % Net.PORT)
+	column.add_child(_address)
+	var friends := HBoxContainer.new()
+	column.add_child(friends)
+	var create := _button("Create room")
+	create.pressed.connect(func() -> void: _enter_room(""))
+	friends.add_child(create)
+	_code = LineEdit.new()
+	_code.placeholder_text = "CODE"
+	_code.max_length = 4
+	_code.custom_minimum_size.x = 90
+	friends.add_child(_code)
+	var join := _button("Join room")
+	join.pressed.connect(func() -> void:
+		if _code.text.length() == 4:
+			_enter_room(_code.text))
+	friends.add_child(join)
+	var leave := _button("Leave")
+	leave.pressed.connect(func() -> void:
+		net.leave()
+		net_room())
+	friends.add_child(leave)
+	_status = Label.new()
+	_status.add_theme_color_override("font_color", Color("b23c17"))
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_status)
 	var mute := _button("Sound: on")
 	mute.pressed.connect(func() -> void:
 		_sound.muted = not _sound.muted
@@ -236,7 +302,11 @@ func _build_ui() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	list.add_child(row)
 	var again := _button("Race again", Color("ffb347"))
-	again.pressed.connect(start_race)
+	again.pressed.connect(func() -> void:
+		if net.room.size() == 0:
+			start_race()
+		else:
+			show_menu())  # in a room, the host starts the next race from the menu
 	row.add_child(again)
 	var back := _button("Menu")
 	back.pressed.connect(show_menu)
@@ -272,12 +342,85 @@ func _choice_row(parent: Control, heading: String, key: String, ids: Array, desc
 		b.button_pressed = id == choice[key]
 		b.pressed.connect(func() -> void:
 			choice[key] = id
+			if net.room.size() > 0 and key != "track":
+				return  # cat and kart are fixed once in a room
 			var saved := ConfigFile.new()
 			for k in choice:
 				saved.set_value("choice", k, choice[k])
 			saved.save(SAVE)
 			show_menu())
 		flow.add_child(b)
+
+
+## The multiplayer self-test (see --nettest above), advanced a step at a time from _process.
+func _net_selftest() -> void:
+	match _nettest_step:
+		0:
+			if _nettest == "create":
+				choice.cat = "nardy"
+				_enter_room("")
+				_nettest_step = 1
+			elif FileAccess.file_exists(_nettest_files[0]):
+				choice.cat = "oreo"
+				_enter_room(FileAccess.get_file_as_string(_nettest_files[0]).strip_edges())
+				_nettest_step = 2
+		1:
+			if net.room.size() > 0:
+				FileAccess.open(_nettest_files[0], FileAccess.WRITE).store_string(net.room.code)
+				_nettest_step = 2
+		2:
+			if _nettest == "create" and net.room.size() > 0 and net.room.players.size() == 2 and race == null:
+				net.srv_start.rpc_id(1, "laundry")
+			if race and race.time > 6.0:
+				var lines := ["players %s seat %d authority %s" % [net.room.players, race.me, race.authority]]
+				for k in race.karts:
+					lines.append("%s %d %d place %d bot %s" % [k.cat_id, roundi(k.x / 10.0), roundi(k.z / 10.0), k.place, k.is_bot])
+				FileAccess.open(_nettest_files[1], FileAccess.WRITE).store_string("\n".join(lines))
+				get_tree().quit()
+
+
+# ---- Multiplayer (called by net.gd) ----
+
+func _enter_room(code: String) -> void:
+	choice.server = _address.text
+	_status.text = "Connecting..."
+	net.enter(_address.text, code, choice.cat, choice.kart)
+
+
+## The room changed (or was left): show who is in it and what the main button does.
+func net_room() -> void:
+	if net.room.size() == 0:
+		_status.text = ""
+		_go.text = "Race!"
+		_go.disabled = false
+		return
+	_status.text = "Room %s: %s" % [net.room.code, ", ".join(net.room.players)]
+	_go.text = "Start race" if net.room.you == 0 else "Waiting for the host to start"
+	_go.disabled = net.room.you != 0 or net.room.racing
+
+
+func net_error(text: String) -> void:
+	if race and not race.authority:
+		show_menu()
+	net_room()
+	_status.text = text
+
+
+## The server started the room's race.
+func net_start(track_id: String, drivers: Array, seat: int) -> void:
+	choice.track = track_id
+	_clear_race()
+	_show_track()
+	race = Node3D.new()
+	race.set_script(Race)
+	add_child(race)
+	race.setup_drivers(track, drivers, seat)
+	race.authority = false
+	kart = race.karts[seat]
+	_cam.position = Vector3(kart.x, 30.0, kart.z)
+	_menu.visible = false
+	_results.visible = false
+	_touch_ui.visible = DisplayServer.is_touchscreen_available()
 
 
 ## Loads the chosen track if it is not the one on screen.
@@ -365,6 +508,8 @@ func _process(delta: float) -> void:
 		_preview.speed = 6.0
 		_preview.draw(dt)
 	_frames += 1
+	if _nettest != "":
+		_net_selftest()
 	if _shot != "" and _frames == 2 and race:
 		race.countdown = 0.0  # screenshots skip the countdown
 	if _shot != "" and _frames == _shot_after:
