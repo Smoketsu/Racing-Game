@@ -152,8 +152,10 @@ together.
   turn can be held flat out without a drift. How tight a turn must be, how
   steep the banking gets and how much it helps are `BANK_FROM`, `BANK_FULL`,
   `BANK_MAX` and `BANK_GRIP` in `src/config.js`.
-- Karts tilt with the road, the camera rides up and down with it, and an
-  embankment fills in under any road that is above the floor.
+- Karts tilt with the road and the camera rides up and down with it.
+- Wherever a road is above the floor, the ground slopes up to meet it over
+  `BERM_WIDTH` metres (less where another road is close), so raised roads and
+  shortcuts read as hills, not floating slabs.
 
 ## Track hazards
 

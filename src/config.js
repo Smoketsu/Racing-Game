@@ -533,6 +533,7 @@ export const JUMP_SPEED = 11; // upward speed a ramp gives a kart at top speed; 
 export const JUMP_RISE = 6; // how far the road climbs to each jump, which is also how deep the gap after the ramp is (m)
 export const JUMP_APPROACH = 18; // the climb to a jump starts this many samples before the ramp
 export const JUMP_DESCENT = 24; // after the gap the road takes this many samples to come back down
+export const BERM_WIDTH = 45; // where a road is above the floor, the ground slopes up to it over this distance beyond the wall (m)
 export const HOOP_RADIUS = 15; // radius of the hoop karts fly through over each gap (m)
 export const TUNNEL_HEIGHT = [9, 14]; // height of a tunnel's side walls, and of its flat roof (m)
 export const GRAVITY = 25; // how fast airborne karts are pulled back down (m/s^2)

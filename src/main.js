@@ -196,8 +196,10 @@ function ribbon(a, b, color, start = 0, count = undefined, dash = 0) {
   for (let i = 0; i <= count; i++) {
     const s = samples[(start + i) % n];
     // Heights are measured up from the road surface, which rises with hills and tilts with banking; a[2] or b[2] true = from the floor instead.
-    const ya = a[2] ? a[1] : a[1] + s.y - a[0] * s.slope, yb = b[2] ? b[1] : b[1] + s.y - b[0] * s.slope;
-    pos.push(s.x + s.nx * a[0], ya, s.z + s.nz * a[0], s.x + s.nx * b[0], yb, s.z + s.nz * b[0]);
+    // The second edge's lateral may be a function of the sample, for strips whose width varies along the road.
+    const lb = typeof b[0] === 'function' ? b[0](s) : b[0];
+    const ya = a[2] ? a[1] : a[1] + s.y - a[0] * s.slope, yb = b[2] ? b[1] : b[1] + s.y - lb * s.slope;
+    pos.push(s.x + s.nx * a[0], ya, s.z + s.nz * a[0], s.x + s.nx * lb, yb, s.z + s.nz * lb);
     if (i < count && !(dash && Math.floor(i / dash) % 2) && !ribbonGap?.(s, a[0], b[0]) && !ribbonHole?.[(start + i) % n]) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const geo = new THREE.BufferGeometry();
@@ -248,13 +250,38 @@ function showTrack(id) {
     }
     ribbon([-0.25, 0.04], [0.25, 0.04], '#ffffff', 0, undefined, 2); // dashed centre line
     for (const side of [-1, 1]) {
-      ribbon([side * edge, 0.012], [side * side0, 0.012], colors.groundB); // the strip between road and wall, which has to rise and tilt with the road
+      // The strip between road and wall, which has to rise and tilt with the road. It may overlap another
+      // road's strip, but is cut wherever any of it would lie on another road's tarmac.
+      ribbonGap = (s, near, far) => roads.some((other) => other !== road && [near, (near + far) / 2, far].some((lateral) => {
+        const x = s.x + s.nx * lateral, z = s.z + s.nz * lateral;
+        return other.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + 0.5) ** 2);
+      }));
+      ribbon([side * edge, 0.012], [side * side0, 0.012], colors.groundB);
       ribbonGap = gap; // from here on: kerbs, walls and embankments, which open up at junctions
       ribbon([side * edge, 0.04], [side * (edge - 1), 0.04], '#ffffff'); // kerb
       ribbon([side * edge, 0.05], [side * (edge - 1), 0.05], '#ff6f61', 0, undefined, 1); // kerb stripes
       ribbon([side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
       ribbon([side * side0, 0], [side * side0, 1.2], '#fff4e0'); // wall
-      ribbon([side * side0, 0], [side * side0, -(C.TRACKS[id].room.pool?.depth ?? 0) - 0.5, true], colors.groundB); // embankment: fills in under the wall wherever the road is above the floor (and forms the side of a pool)
+      const pool = C.TRACKS[id].room.pool;
+      if (pool) {
+        ribbon([side * side0, 0], [side * side0, -pool.depth - 0.5, true], colors.groundB); // straight down: the tub's rim, and the side of the pool
+      } else {
+        // Wherever the road is above the floor, the ground slopes up to meet it, so it never looks like a floating slab.
+        // The slope reaches out BERM_WIDTH, or less where another stretch of road is in the way.
+        const reach = (s) => {
+          for (let share = 1; share > 0; share -= 0.25) {
+            const out = side0 + C.BERM_WIDTH * share, x = s.x + s.nx * side * out, z = s.z + s.nz * side * out;
+            const blocked = roads.some((other) => other.samples.some((o) => o !== s && (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + C.OFFROAD_MARGIN + 1) ** 2
+              && (other !== road || (o.x - s.x) ** 2 + (o.z - s.z) ** 2 > out * out * 1.5))); // on its own road, only stretches that are somewhere else
+            if (!blocked) return side * out;
+          }
+          return side * (side0 + 0.5);
+        };
+        // Use the shortest reach among each sample's neighbours, so the slope narrows gradually and never swings across a road.
+        const reaches = road.samples.map(reach), count = reaches.length;
+        const eased = new Map(road.samples.map((s, i) => [s, side * Math.min(...[-2, -1, 0, 1, 2].map((d) => Math.abs(reaches[road.open ? Math.max(0, Math.min(count - 1, i + d)) : (i + d + count) % count])))]));
+        ribbon([side * side0, 0], [(s) => eased.get(s), -0.3, true], colors.groundA); // (cut at junctions like the walls)
+      }
       ribbon([side * side0, 1.2], [side * (side0 + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
       ribbonGap = null;
     }
