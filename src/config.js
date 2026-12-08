@@ -543,12 +543,17 @@ for (const t of Object.values(TRACKS)) {
 }
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
-export const RAMP_SAMPLES = 2; // length of a jump ramp, in track samples
-export const WATER_SAMPLES = 8; // length of the gap after a ramp, in track samples; karts that fall into it are slowed like off-road
-export const JUMP_SPEED = 11; // upward speed a ramp gives a kart at top speed; slower karts get less, so they fall short (m/s)
-export const JUMP_RISE = 6; // how far the road climbs to each jump, which is also how deep the gap after the ramp is (m)
-export const JUMP_APPROACH = 18; // the climb to a jump starts this many samples before the ramp
-export const JUMP_DESCENT = 24; // after the gap the road takes this many samples to come back down
+export const RAMP_SAMPLES = 3; // length of a jump ramp, in track samples
+export const WATER_SAMPLES = 12; // length of the gap after a ramp, in track samples; karts that fall into it are slowed like off-road
+export const JUMP_SPEED = 16.5; // upward speed a ramp gives a kart going fast enough; slower karts get less, so they fall short (m/s)
+export const JUMP_FULL_AT = 0.8; // share of top speed at which a kart gets the full JUMP_SPEED (0-1)
+export const JUMP_RISE = 10; // how far the road climbs to each jump, which is also how deep the gap after the ramp is (m)
+export const JUMP_APPROACH = 14; // the climb to a jump starts this many samples before the ramp
+export const JUMP_DESCENT = 30; // after the gap the road takes this many samples to come back down
+export const RAMP_HEIGHT = 3; // height of the kicker at the lip of each ramp (m)
+export const LAND_BOOST_TIME = 0.6; // boost given for landing a ramp jump on the road beyond the gap (s)
+export const SPRING_SAMPLES = 3; // the last this-many samples of each gap's floor are a spring pad
+export const SPRING_JUMP = 19; // upward speed the spring pad gives a kart that fell into the gap, enough to hop back out (m/s)
 export const BERM_WIDTH = 45; // where a road is above the floor, the ground slopes up to it over this distance beyond the wall (m)
 export const HOOP_RADIUS = 15; // radius of the hoop karts fly through over each gap (m)
 export const TUNNEL_HEIGHT = [9, 14]; // height of a tunnel's side walls, and of its flat roof (m)

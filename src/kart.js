@@ -21,6 +21,7 @@ import { locate } from './track.js';
 //   gripMult   - grip multiplier set by the race each step (soap, puddles); 1 = normal
 //   branch     - which shortcut or alternate route the kart is on (index into track.branches), or -1 on the main loop
 //   branchAt   - on a branch, the nearest branch sample
+//   ramped     - true while in the air from a jump ramp, so a clean landing can be rewarded
 //   grade      - gradient of the road under the kart (rise per metre forward)
 //   bank       - how banked the road under the kart is, as a share of BANK_MAX (0-1)
 // index and lateral place it on the track: which sample, and metres left of the centre line.
@@ -28,7 +29,7 @@ export function createKart(track, index = 0, lateral = 0) {
   const s = track.samples[index];
   return {
     x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1, branch: -1, branchAt: 0, grade: 0, bank: 0,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1, branch: -1, branchAt: 0, grade: 0, bank: 0, ramped: false,
   };
 }
 
@@ -118,13 +119,21 @@ export function stepKart(k, input, track, dt) {
   if (k.y > 0 || k.vy > 0) {
     k.y += k.vy * dt;
     k.vy -= C.GRAVITY * dt;
-    if (k.y <= 0) k.y = k.vy = 0; // landed
+    if (k.y <= 0) {
+      k.y = k.vy = 0; // landed
+      const inGap = !loc.branch && track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES, C.WATER_SAMPLES));
+      if (k.ramped && !inGap) k.boostTime = Math.max(k.boostTime, C.LAND_BOOST_TIME); // cleared the gap: landing boost
+      k.ramped = false;
+    }
   } else if (loc.branch) {
     // Branches have no jumps: the main loop's ramps and water are somewhere else.
   } else if (!k.offroad && track.jumps.some((j) => inZone(j, C.RAMP_SAMPLES))) {
-    k.vy = C.JUMP_SPEED * Math.max(0, Math.min(1.2, k.speed / C.MAX_SPEED)); // slow karts barely leave the ground
+    k.vy = C.JUMP_SPEED * Math.max(0, Math.min(1, k.speed / C.MAX_SPEED / C.JUMP_FULL_AT)); // slow karts barely leave the ground; anything near top speed gets the full launch, so fast karts do not overshoot the landing
+    k.ramped = true;
   } else if (track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES, C.WATER_SAMPLES))) {
-    k.offroad = true; // splashed down in the water
+    k.offroad = true; // down in the gap
+    // The far end of the gap's floor is a spring pad that throws the kart back up onto the road.
+    if (track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES + C.WATER_SAMPLES - C.SPRING_SAMPLES, C.SPRING_SAMPLES))) k.vy = C.SPRING_JUMP;
   }
 
   // Treat Strips.

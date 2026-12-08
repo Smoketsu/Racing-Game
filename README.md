@@ -146,10 +146,18 @@ together.
 
 ## Set pieces
 
-- **Jumps over gaps.** The road climbs 6 m to each ramp and the road after it is
-  missing: a pit down to the floor, coloured per track (sink water, spilled
-  coffee, and so on), with a hoop over the middle to fly through. A kart that
-  falls short drops into the pit and is slowed until it drives out the far side.
+- **Jumps over gaps.** The road climbs a steep 10 m to each ramp, and the road
+  after it is missing for about 45 m: a pit down to the floor, coloured per
+  track, with a hoop over the middle to fly through. Clear it and you get a
+  short landing boost. Fall short and you drop into the pit, where a pink
+  spring pad at the far end bounces you back up onto the road. The numbers are
+  `JUMP_*`, `RAMP_HEIGHT`, `WATER_SAMPLES`, `LAND_BOOST_TIME` and `SPRING_*` in
+  `src/config.js`.
+- **Driving through the room.** Roads run under furniture: the sofa and coffee
+  table (Living Room), cafe and grooming tables, exam tables and a pet carrier
+  stand (Vet), a bread board with the toaster (Kitchen), a bath caddy, a
+  breakfast tray with teddy (Bedroom), garden benches (Backyard), roof beams
+  (Attic), a second washing line (Laundry) and sale banners (Pet Store).
 - **Tunnels.** Each track has one, themed by colour: a cereal box (Kitchen), a
   cardboard box (Living Room, Attic), under the counter (Cat Cafe), a pet
   carrier (The Vet), a rolled towel (Bathtub), under the blanket (Bedroom), a

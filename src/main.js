@@ -301,7 +301,7 @@ function showTrack(id) {
   for (const j of track.jumps) {
     // Ramp: one sloped panel across the road, from the ground up to rampTop.
     const a = track.samples[j], b = track.samples[(j + C.RAMP_SAMPLES) % track.samples.length]; // ramp foot and ramp lip
-    const rampTop = 1.2; // height of the ramp lip (m)
+    const rampTop = C.RAMP_HEIGHT; // height of the ramp lip (m)
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([
       a.x - a.nx * half, a.y + 0.06, a.z - a.nz * half, a.x + a.nx * half, a.y + 0.06, a.z + a.nz * half,
@@ -313,6 +313,8 @@ function showTrack(id) {
     const gap = j + C.RAMP_SAMPLES; // first sample of the gap
     ribbon([-wall, 0.3 - C.JUMP_RISE], [wall, 0.3 - C.JUMP_RISE], colors.water, gap, C.WATER_SAMPLES);
     for (const side of [-1, 1]) ribbon([side * wall, 0], [side * wall, -C.JUMP_RISE], seam, gap, C.WATER_SAMPLES); // the pit's sides
+    const spring = ribbon([-wall + 2, 0.5 - C.JUMP_RISE], [wall - 2, 0.5 - C.JUMP_RISE], '#ff4fa3', gap + C.WATER_SAMPLES - C.SPRING_SAMPLES, C.SPRING_SAMPLES - 1); // spring pad at the far end
+    ribbon([-wall + 5, 0.6 - C.JUMP_RISE], [wall - 5, 0.6 - C.JUMP_RISE], '#ffffff', gap + C.WATER_SAMPLES - C.SPRING_SAMPLES, C.SPRING_SAMPLES - 1, 1);
     for (const end of [gap, gap + C.WATER_SAMPLES]) { // the cut faces of the road at each end of the gap
       const e = track.samples[end % n];
       const face = new THREE.BufferGeometry();
