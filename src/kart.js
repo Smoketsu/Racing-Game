@@ -21,12 +21,14 @@ import { locate } from './track.js';
 //   gripMult   - grip multiplier set by the race each step (soap, puddles); 1 = normal
 //   branch     - which shortcut or alternate route the kart is on (index into track.branches), or -1 on the main loop
 //   branchAt   - on a branch, the nearest branch sample
+//   grade      - gradient of the road under the kart (rise per metre forward)
+//   bank       - how banked the road under the kart is, as a share of BANK_MAX (0-1)
 // index and lateral place it on the track: which sample, and metres left of the centre line.
 export function createKart(track, index = 0, lateral = 0) {
   const s = track.samples[index];
   return {
     x: s.x + s.nx * lateral, z: s.z + s.nz * lateral, heading: Math.atan2(s.tx, s.tz), travel: Math.atan2(s.tx, s.tz), speed: 0, steer: 0,
-    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1, branch: -1, branchAt: 0,
+    driftDir: 0, driftTime: 0, boostTime: 0, trackIndex: index, lateral, offroad: false, y: 0, vy: 0, speedMult: 1, accelMult: 1, turnMult: 1, gripMult: 1, branch: -1, branchAt: 0, grade: 0, bank: 0,
   };
 }
 
@@ -63,7 +65,8 @@ export function stepKart(k, input, track, dt) {
   const steerScale = clamp(k.speed / C.TURN_FULL_SPEED, -1, 1); // negative in reverse, so steering flips like a real car
   // Harder to turn the faster you go. Drifting is exempt: it is the way to corner at speed.
   const speedFade = k.driftDir ? 1
-    : 1 - (1 - C.TURN_AT_TOP_SPEED) * Math.max(0, (Math.abs(k.speed) - C.TURN_FADE_FROM) / (C.MAX_SPEED - C.TURN_FADE_FROM));
+    : 1 - (1 - C.TURN_AT_TOP_SPEED) * Math.max(0, (Math.abs(k.speed) - C.TURN_FADE_FROM) / (C.MAX_SPEED - C.TURN_FADE_FROM))
+      * (1 - k.bank * C.BANK_GRIP); // banking gives the steering its bite back, so a banked turn can be held without a drift
   k.heading -= turn * C.TURN_RATE * k.turnMult * steerScale * speedFade * dt;
 
   // Slide: the direction of travel chases the heading; slowly while drifting.
@@ -72,7 +75,8 @@ export function stepKart(k, input, track, dt) {
 
   // Speed. maxSpeed is the top speed allowed right now.
   const boosting = k.boostTime > 0;
-  const maxSpeed = C.MAX_SPEED * k.speedMult * (boosting ? C.BOOST_SPEED_MULT : 1) * (k.offroad ? C.OFFROAD_SPEED_MULT : 1);
+  const maxSpeed = C.MAX_SPEED * k.speedMult * (boosting ? C.BOOST_SPEED_MULT : 1) * (k.offroad ? C.OFFROAD_SPEED_MULT : 1)
+    * (1 - clamp(k.grade, -0.3, 0.3) * C.SLOPE_SPEED); // slower uphill, faster downhill
   if (input.brake) k.speed = Math.max(k.speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED);
   else if (k.speed < maxSpeed) {
     // Quick off the line, then a long climb: acceleration shrinks as speed nears the top.
@@ -91,6 +95,8 @@ export function stepKart(k, input, track, dt) {
   k.lateral = loc.lateral;
   k.branch = loc.branch ? track.branches.indexOf(loc.branch) : -1;
   k.branchAt = loc.at ?? 0;
+  k.grade = loc.sample.grade;
+  k.bank = loc.sample.bank;
   const half = (loc.branch?.width ?? track.width) / 2; // distance from centre line to the edge of the road the kart is on
   k.offroad = k.y === 0 && Math.abs(k.lateral) > half;
 

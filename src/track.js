@@ -1,6 +1,6 @@
 // Track maths. No rendering here, so it runs in the browser, in tests and on the server.
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES } from './config.js';
+import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES, OFFROAD_MARGIN, BANK_MAX, BANK_FROM, BANK_FULL, BANK_WINDOW } from './config.js';
 
 // Finds the straightest stretches of a track, for placing jumps.
 // Returns two lap fractions at least a third of a lap apart, clear of the start line and grid.
@@ -25,8 +25,11 @@ function straightestSpots(samples) {
 
 // Turns a track definition (see TRACKS in config.js) into evenly spaced samples.
 // Returns:
-//   samples - array of { x, z, tx, tz, nx, nz }: position, unit tangent
-//             (direction of travel) and unit normal (points to the left).
+//   samples - array of { x, z, tx, tz, nx, nz, y, grade, slope, bank }: position, unit tangent
+//             (direction of travel) and unit normal (points to the left); height of the centre
+//             line (m); gradient along the road (rise per metre forward); banking (drop per metre
+//             to the left, so positive = left side low); and how banked it is as a share of
+//             BANK_MAX (0-1).
 //   width   - road width in metres.
 //   length  - lap length in metres.
 //   pads    - Treat Strips as { index, offset }: the sample each starts at, and
@@ -39,7 +42,7 @@ function straightestSpots(samples) {
 //             the main-loop samples where it leaves and rejoins, its road width (m), its own
 //             samples (like the main ones, plus main: the main-loop sample each counts as for
 //             progress), and the sample its Treat Strip starts at (null = none).
-export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [] }) {
+export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [], hills = [] }) {
   // Cuts a curve through the given [x, z] points into evenly spaced samples.
   const cut = (through, closed) => {
     const curve = new CatmullRomCurve3(through.map(([x, z]) => new Vector3(x, 0, z)), closed, 'centripetal');
@@ -54,8 +57,44 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
     }
     return { samples: out, length: curve.getLength() };
   };
+  // Gives every sample of a road its height, gradient and banking.
+  //   road   - the samples; closed - whether the last joins the first; roadWidth - its width (m)
+  //   baseAt - (sample index) => the road's height there before banking (m)
+  const shape = (road, closed, roadWidth, baseAt) => {
+    const count = road.length;
+    const get = (i) => (closed ? road[((i % count) + count) % count] : road[Math.max(0, Math.min(count - 1, i))]);
+    // How fast the heading turns at each sample (rad per metre; positive = turning left).
+    const turn = road.map((a, i) => { const b = get(i + 1); return Math.atan2(b.tx * a.tz - b.tz * a.tx, a.tx * b.tx + a.tz * b.tz) / SAMPLE_SPACING; });
+    // The average of a per-sample value over the samples around i.
+    const smooth = (values, i) => {
+      let total = 0;
+      for (let j = -BANK_WINDOW; j <= BANK_WINDOW; j++) total += values[closed ? ((i + j) % count + count) % count : Math.max(0, Math.min(count - 1, i + j))];
+      return total / (2 * BANK_WINDOW + 1);
+    };
+    // Banking wanted at each sample, as a signed share of BANK_MAX (-1 to 1; positive = left side low), from the averaged turn.
+    const wanted = road.map((_, i) => {
+      const average = smooth(turn, i);
+      return Math.sign(average) * Math.max(0, Math.min(1, (Math.abs(average) - BANK_FROM) / (BANK_FULL - BANK_FROM)));
+    });
+    road.forEach((sample, i) => {
+      const share = smooth(wanted, i); // averaged again, so the road twists gradually even where the turn flips
+      sample.slope = Math.tan(BANK_MAX * share);
+      sample.bank = Math.abs(share);
+      sample.y = baseAt(i) + (roadWidth / 2 + OFFROAD_MARGIN) * Math.abs(sample.slope); // lifted so the inside wall stays at the base height
+    });
+    road.forEach((sample, i) => { sample.grade = (get(i + 1).y - sample.y) / SAMPLE_SPACING; });
+  };
+  // The height the hills give at a lap fraction: smooth between the listed points, level elsewhere.
+  const hillAt = (fraction) => {
+    if (!hills.length) return 0;
+    const next = hills.findIndex(([at]) => at > fraction);
+    if (next <= 0) return hills.at(next)[1]; // before the first point or after the last: level at the last height
+    const [a, ha] = hills[next - 1], [b, hb] = hills[next], u = (fraction - a) / (b - a);
+    return ha + (hb - ha) * u * u * (3 - 2 * u);
+  };
   const { samples, length } = cut(points, true);
   const sampleCount = samples.length;
+  shape(samples, true, width, (i) => hillAt(i / sampleCount));
   if (!jumps) {
     // Not placed by hand: jumps go on the two straightest stretches, a row of Treat Bags
     // just before each jump and one between them, and Treat Strips after each jump and between.
@@ -76,6 +115,24 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
       const path = cut([beside(from, 0), ...def.via.map(([f, out]) => beside(at(f), out)), beside(to, 0)], false).samples;
       // Each branch sample counts as the main-loop sample the same share of the way from "from" to "to", so progress keeps counting.
       path.forEach((sample, i) => { sample.main = from + Math.floor((to - from) * i / path.length); });
+      // Its height runs evenly from the main road's height where it leaves to the height where it rejoins.
+      shape(path, false, def.width ?? width, (i) => samples[from].y + (samples[to].y - samples[from].y) * i / path.length);
+      // Near each end, ease its surface into the main road's there, so the two meet without a step even on a banked turn.
+      const blend = 12; // how many samples from each end the easing reaches
+      path.forEach((sample, i) => {
+        const fromEnd = Math.min(i, path.length - 1 - i);
+        if (fromEnd >= blend) return;
+        const anchor = i < blend ? from : to;
+        let near = samples[anchor]; // the main-loop sample closest to this one, searched round the junction
+        for (let j = anchor - blend; j <= anchor + blend; j++) {
+          const m = samples[((j % sampleCount) + sampleCount) % sampleCount];
+          if ((m.x - sample.x) ** 2 + (m.z - sample.z) ** 2 < (near.x - sample.x) ** 2 + (near.z - sample.z) ** 2) near = m;
+        }
+        const lateral = (sample.x - near.x) * near.nx + (sample.z - near.z) * near.nz, w = 1 - fromEnd / blend;
+        sample.y += (near.y - lateral * near.slope - sample.y) * w;
+        sample.slope += (near.slope - sample.slope) * w;
+      });
+      path.forEach((sample, i) => { sample.grade = (path[Math.min(path.length - 1, i + 1)].y - sample.y) / SAMPLE_SPACING; });
       return { from, to, width: def.width ?? width, samples: path, pad: def.pad ? Math.floor(path.length / 2) : null };
     }),
   };
@@ -136,4 +193,13 @@ export function locate(track, x, z, hint) {
   }
   const { sample, index, branch, at } = best;
   return { index, lateral: (x - sample.x) * sample.nx + (z - sample.z) * sample.nz, branch, at, sample };
+}
+
+// The road surface under a point: { y, grade, slope } - its height (m), and the gradient and
+// banking of the road there (see samples in buildTrack). hint is as for locate.
+export function groundAt(track, x, z, hint) {
+  const { sample: s, lateral, branch } = locate(track, x, z, hint);
+  const reach = (branch?.width ?? track.width) / 2 + OFFROAD_MARGIN;
+  const along = (x - s.x) * s.tx + (z - s.z) * s.tz; // how far past the sample the point is, along the road
+  return { y: s.y + along * s.grade - Math.max(-reach, Math.min(reach, lateral)) * s.slope, grade: s.grade, slope: s.slope };
 }

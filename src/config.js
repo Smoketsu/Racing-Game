@@ -32,6 +32,12 @@ export const BOOST_SPEED_MULT = 1.35; // top-speed multiplier during any boost
 export const PAD_BOOST_TIME = 1.0; // boost duration from driving over a Treat Strip (s)
 
 // ---- Tracks (src/track.js) ----
+export const BANK_MAX = 0.3; // steepest banking on the tightest turns: how far the road tilts, outside edge up (rad)
+export const BANK_FROM = 1 / 220; // turns gentler than this are not banked at all (curvature, 1 / turn radius in m)
+export const BANK_FULL = 1 / 90; // turns at least this tight get the full BANK_MAX
+export const BANK_WINDOW = 8; // banking is worked out from the turn averaged over this many samples either side, so it eases in and out
+export const BANK_GRIP = 0.8; // on a fully banked turn, this share of the usual weakening of steering at speed is taken away, so the turn can be held flat out without a drift (0-1)
+export const SLOPE_SPEED = 0.5; // top speed changes by this share of the road's gradient: with 0.5, a 10% climb is 5% slower and a 10% descent 5% faster
 export const MAP_SCALE = 1.3; // every track's layout, room and scenery below is written at its original size and enlarged by this
 export const SAMPLE_SPACING = 3.8; // distance between the evenly spaced points a track is cut into for physics and meshes (m)
 
@@ -134,6 +140,9 @@ export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
 //              pool   - { color, depth }: the inside of the loop is sunk and filled with water
 //   scenery - furniture and fittings placed by hand (see the builders above)
 //   branches - shortcuts and alternate routes (see the builders above)
+//   hills  - the road's height round the lap as [at, height] pairs: lap fraction and metres above the floor;
+//            it rises and falls smoothly between them, and is flat at the last height round to the first.
+//            Banking on tight turns is added automatically on top (see BANK_MAX).
 //   hazards - this track's own hazard, as a list of movers and zones (see the builders above)
 export const TRACKS = {
   kitchen: {
@@ -143,7 +152,7 @@ export const TRACKS = {
       [65, 325], [-32, 292], [-50, 195], [-130, 162], [-162, 65], [-97, 0],
     ],
     width: 28,
-    pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
+    pads: [{ at: 0.13, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }], // the first is early, so its boost is over before the sink jump and the tight turn after it
     jumps: [0.275, 0.935],
     bags: [0.1, 0.45, 0.76],
     colors: { road: '#6b5b95', groundA: '#e3bd8b', groundB: '#c99a63', sky: '#fff3df', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'] },
@@ -163,6 +172,7 @@ export const TRACKS = {
       model('mug', [70, 240], 40),
     ],
     branches: [shortcut(0.36, 0.52), alternate(0.06, 0.17, [[0.093, -54], [0.137, -54]])],
+    hills: [[0.44, 0], [0.52, 6], [0.6, 6], [0.7, 0]],
     seams: [3, 3],
     hazards: [
       // Stove burners: they glow on and off; a cat that drives over a hot one jumps and is slowed.
@@ -197,6 +207,7 @@ export const TRACKS = {
       model('yarnbasket', [-140, 105], 50),
     ],
     branches: [shortcut(0.12, 0.28), alternate(0.3, 0.46, [[0.348, 54], [0.412, 54]])],
+    hills: [[0.36, 0], [0.44, 8], [0.52, 0]],
     seams: [2, 0],
     hazards: [
       // Robot vacuums: they trundle round the track against the traffic, weaving, and spin out karts they bump.
@@ -226,6 +237,7 @@ export const TRACKS = {
       model('espresso', [-80, 270], 80, { y: 60 }), model('cupcake', [40, 270], 45, { y: 60 }), model('coffeecup', [110, 270], 40, { y: 60 }),
     ],
     branches: [shortcut(0.73, 0.88), alternate(0.37, 0.52, [[0.415, 54], [0.475, 54]])],
+    hills: [[0.18, 0], [0.26, 7], [0.34, 0], [0.58, 0], [0.66, 7], [0.74, 0]],
     seams: [4, 3],
     hazards: [
       // Spilled coffee: puddles that take away a kart's grip for a moment.
@@ -252,6 +264,7 @@ export const TRACKS = {
       box([0, 333], [50, 16, 5], '#ef5350', { y: 120 }), box([0, 333], [16, 50, 5], '#ef5350', { y: 103 }), // red cross
     ],
     branches: [shortcut(0.12, 0.26), alternate(0.3, 0.48, [[0.354, 54], [0.426, 54]])],
+    hills: [[0.42, 0], [0.5, 9], [0.58, 0]],
     seams: [0, 3],
     hazards: [
       // Syringes: they slide back and forth across the corridor; a jab makes the cat drowsy (slowed).
@@ -278,6 +291,7 @@ export const TRACKS = {
       box([0, -290], [260, 1, 120], '#f8bbd0', { y: -70, turn: 0 }), // bath mat on the floor
     ],
     branches: [shortcut(0.11, 0.3), shortcut(0.7, 0.86), alternate(0.34, 0.52, [[0.394, 54], [0.466, 54]])],
+    hills: [[0.1, 0], [0.25, 8], [0.4, 0], [0.6, 0], [0.75, 8], [0.9, 0]],
     seams: [2, 5],
     hazards: [
       // Soap slicks: long stretches of the tub rim with almost no grip.
@@ -306,6 +320,7 @@ export const TRACKS = {
       box([5, -150], [300, 1, 130], '#f06292', { y: -60, turn: 0 }), // bedside rug
     ],
     branches: [shortcut(0.28, 0.45), alternate(0.05, 0.15, [[0.08, -54], [0.12, -54]])],
+    hills: [[0.08, 0], [0.16, 6], [0.24, 0], [0.46, 0], [0.54, 6], [0.62, 0], [0.74, 0], [0.82, 7], [0.9, 0]],
     seams: [0, 0],
     hazards: [
       // Pillows: drive into one and the kart is thrown high into the air.
@@ -329,6 +344,7 @@ export const TRACKS = {
       model('wateringcan', [-120, 40], 60), model('flowerpot', [-350, -310], 80),
     ],
     branches: [shortcut(0.26, 0.41), alternate(0.04, 0.18, [[0.082, 54], [0.138, 54]])],
+    hills: [[0.08, 0], [0.22, 10], [0.36, 2], [0.56, 12], [0.76, 0]],
     seams: [5, 0],
     hazards: [
       // Sprinklers: they switch on and off; wet road is slippery and slow.
@@ -354,6 +370,7 @@ export const TRACKS = {
       ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0 })),
     ],
     branches: [shortcut(0.14, 0.33), shortcut(0.7, 0.86), alternate(0.43, 0.57, [[0.472, -54], [0.528, -54]])],
+    hills: [[0.22, 0], [0.38, 7], [0.54, 0]],
     seams: [4, 3],
     hazards: [
       // Tumble dryer vents: a steady wind blows karts across the road.
@@ -383,6 +400,7 @@ export const TRACKS = {
       model('oldtrunk', [-300, 300], 90),
     ],
     branches: [shortcut(0.1, 0.3), alternate(0.36, 0.52, [[0.408, -54], [0.472, -54]])],
+    hills: [[0.05, 0], [0.3, 14], [0.62, 14], [0.88, 0]],
     seams: [1, 0],
     hazards: [
       // Cobwebs: sticky clumps that slow a kart that drives through one.
@@ -392,6 +410,9 @@ export const TRACKS = {
   petstore: {
     name: 'Pet Store',
     points: rounded([[220, 0], [220, 280], [110, 280], [110, 110], [0, 110], [0, 280], [-110, 280], [-110, 110], [-220, 110], [-220, 0]], 50),
+    pads: [{ at: 0.23, offset: -7 }, { at: 0.97, offset: 7 }, { at: 0.54, offset: 0 }], // placed by hand: the automatic spot boosted karts straight into a hairpin
+    jumps: [0.21, 0.87],
+    bags: [0.15, 0.81, 0.54],
     width: 28,
     colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'] },
     props: ['fishbowl', 'kibblebag'],
@@ -409,6 +430,7 @@ export const TRACKS = {
       model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120),
     ],
     branches: [shortcut(0.79, 0.91), alternate(0.03, 0.13, [[0.06, -54], [0.1, -54]])],
+    hills: [[0.28, 0], [0.35, 8], [0.42, 0], [0.57, 0], [0.64, 8], [0.71, 0]],
     seams: [3, 0],
     hazards: [
       // Hamster balls: escaped hamsters roll along the aisles, slower than the karts, weaving; bumping one spins the kart out.
@@ -436,6 +458,7 @@ export const TRACKS = {
       model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26),
     ],
     branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]])],
+    hills: [[0.28, 0], [0.35, 9], [0.42, 0], [0.78, 0], [0.85, 9], [0.92, 0]],
     seams: [0, 0],
     hazards: [
       // Rats: they dart across the alley, fast; hitting one spins the kart out.
@@ -461,6 +484,7 @@ export const TRACKS = {
       model('shampoo', [300, 300], 80), model('hairbrush', [300, -300], 80),
     ],
     branches: [shortcut(0.13, 0.28), alternate(0.72, 0.83, [[0.753, -54], [0.797, -54]])],
+    hills: [[0.3, 0], [0.4, 8], [0.5, 0]],
     seams: [2, 2],
     hazards: [
       // Hair dryers: they puff on and off, blasting karts sideways.

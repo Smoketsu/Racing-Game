@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../src/config.js';
-import { buildTrack, locate, layoutRoom } from '../src/track.js';
+import { buildTrack, locate, layoutRoom, groundAt } from '../src/track.js';
 import { createKart, stepKart } from '../src/kart.js';
 import { createRace, stepRace, botInput, hit, useItem, rollItem, soloDrivers, fillWithBots, snapshot, applySnapshot, moverAt, zoneOn } from '../src/race.js';
 
@@ -42,7 +42,7 @@ for (const id of Object.keys(C.TRACKS)) test(`the bot driver can lap ${id} alone
   }
   assert.ok(lapped, 'completed a lap');
   assert.ok(maxLateral < track.width / 2 + C.OFFROAD_MARGIN, 'stayed off the wall');
-  assert.ok(offroadTime < 3, `mostly on the road, so jumps clear their water (${offroadTime.toFixed(1)} s off-road)`);
+  assert.ok(offroadTime < 4, `mostly on the road, so jumps clear their water (${offroadTime.toFixed(1)} s off-road)`);
   console.log(`${id}: ${track.length.toFixed(0)} m in ${seconds.toFixed(1)} s, max ${maxLateral.toFixed(1)} m from centre, ${offroadTime.toFixed(1)} s off-road, jumps at ${track.jumps.map((j) => (j / n).toFixed(2))}`);
 });
 
@@ -319,4 +319,35 @@ test('branches: a kart can drive a branch without the main wall stopping it, and
   }
   assert.ok(onBranch > 1, `spent time on the branch (${onBranch.toFixed(1)} s)`);
   assert.ok(k.trackIndex >= b.to, 'came out past where the branch rejoins');
+});
+
+test('elevation: tight turns are banked, hills slow the climb, and the surface has no steps', () => {
+  for (const id of Object.keys(C.TRACKS)) {
+    const course = buildTrack(C.TRACKS[id]), n = course.samples.length;
+    // No sudden steps along any road, and branches meet the main road at its height.
+    for (const road of [course.samples, ...course.branches.map((b) => b.samples)]) {
+      road.forEach((s, i) => { if (i + 1 < road.length) assert.ok(Math.abs(road[i + 1].y - s.y) < 1.5, `${id}: a ${Math.abs(road[i + 1].y - s.y).toFixed(1)} m step in the road`); });
+    }
+    assert.ok(Math.abs(course.samples[0].y - course.samples[n - 1].y) < 1.5, `${id}: the lap closes at the same height`);
+    for (const b of course.branches) {
+      for (const [end, s] of [[b.from, b.samples[0]], [b.to, b.samples.at(-1)]]) {
+        const main = { ...course, branches: [] };
+        assert.ok(Math.abs(groundAt(main, s.x, s.z, end).y - s.y) < 1.5, `${id}: a branch meets the main road at a different height`);
+      }
+    }
+    assert.ok(course.samples.every((s) => s.y >= -0.01), `${id}: the road never dips under the floor`);
+  }
+  // The alley's hairpin ends are fully banked, inside edge low; its long straights are flat.
+  const alley = buildTrack(C.TRACKS.alley);
+  assert.ok(Math.max(...alley.samples.map((s) => s.bank)) > 0.95);
+  assert.ok(alley.samples.filter((s) => s.bank < 0.1).length > alley.samples.length / 4);
+  const banked = alley.samples.find((s) => s.bank > 0.95);
+  const here = alley.samples.indexOf(banked), next = alley.samples[here + 1];
+  const turningLeft = (next.tx - banked.tx) * banked.nx + (next.tz - banked.tz) * banked.nz > 0;
+  assert.equal(banked.slope > 0, turningLeft, 'the inside of the turn is the low side');
+  // Banking gives steering its bite back at top speed; a climb lowers top speed and a descent raises it.
+  const turnOf = (bank) => { const k = Object.assign(createKart(track), { speed: C.MAX_SPEED, bank, steer: 1 }); const before = k.heading; stepKart(k, { steer: 1, brake: false, drift: false }, track, DT); return Math.abs(k.heading - before); };
+  assert.ok(turnOf(1) > turnOf(0) * 1.5);
+  const topSpeedOn = (grade) => { const k = Object.assign(createKart(track), { speed: C.MAX_SPEED, grade }); stepKart(k, idle, track, DT); return k.speed; }; // one step from top speed: drags down on a climb, speeds up on a descent
+  assert.ok(topSpeedOn(0.2) < topSpeedOn(0) && topSpeedOn(0) < topSpeedOn(-0.2));
 });

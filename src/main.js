@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as C from './config.js';
-import { buildTrack, locate, layoutRoom } from './track.js';
+import { buildTrack, locate, layoutRoom, groundAt } from './track.js';
 import { chargeLevel } from './kart.js';
 import { createRace, stepRace, soloDrivers, applySnapshot, PHYSICS_FIELDS, moverAt, zoneOn } from './race.js';
 import { input } from './input.js';
@@ -194,7 +194,9 @@ function ribbon(a, b, color, start = 0, count = undefined, dash = 0) {
   const pos = [], idx = [];
   for (let i = 0; i <= count; i++) {
     const s = samples[(start + i) % n];
-    pos.push(s.x + s.nx * a[0], a[1], s.z + s.nz * a[0], s.x + s.nx * b[0], b[1], s.z + s.nz * b[0]);
+    // Heights are measured up from the road surface, which rises with hills and tilts with banking; a[2] or b[2] true = from the floor instead.
+    const ya = a[2] ? a[1] : a[1] + s.y - a[0] * s.slope, yb = b[2] ? b[1] : b[1] + s.y - b[0] * s.slope;
+    pos.push(s.x + s.nx * a[0], ya, s.z + s.nz * a[0], s.x + s.nx * b[0], yb, s.z + s.nz * b[0]);
     if (i < count && !(dash && Math.floor(i / dash) % 2) && !ribbonGap?.(s, a[0], b[0])) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const geo = new THREE.BufferGeometry();
@@ -245,6 +247,8 @@ function showTrack(id) {
       ribbon([side * edge, 0.05], [side * (edge - 1), 0.05], '#ff6f61', 0, undefined, 1); // kerb stripes
       ribbon([side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], '#ff9d3c', 0, undefined, 2); // wall stripes
       ribbon([side * side0, 0], [side * side0, 1.2], '#fff4e0'); // wall
+      ribbon([side * edge, 0.012], [side * side0, 0.012], colors.groundB); // the strip between road and wall, which has to rise and tilt with the road
+      ribbon([side * side0, 0], [side * side0, -0.5, true], colors.groundB); // embankment: fills in under the wall wherever the road is above the floor
       ribbon([side * side0, 1.2], [side * (side0 + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
     }
     if (road.pad != null) ribbon([-C.PAD_WIDTH / 2, 0.05], [C.PAD_WIDTH / 2, 0.05], '#ffd23f', road.pad, C.PAD_SAMPLES); // a branch's Treat Strip
@@ -258,8 +262,8 @@ function showTrack(id) {
     const rampTop = 1.2; // height of the ramp lip (m)
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([
-      a.x - a.nx * half, 0.06, a.z - a.nz * half, a.x + a.nx * half, 0.06, a.z + a.nz * half,
-      b.x - b.nx * half, rampTop, b.z - b.nz * half, b.x + b.nx * half, rampTop, b.z + b.nz * half,
+      a.x - a.nx * half, a.y + 0.06, a.z - a.nz * half, a.x + a.nx * half, a.y + 0.06, a.z + a.nz * half,
+      b.x - b.nx * half, b.y + rampTop, b.z - b.nz * half, b.x + b.nx * half, b.y + rampTop, b.z + b.nz * half,
     ], 3));
     geo.setIndex([0, 1, 2, 1, 3, 2]);
     trackGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ff9d3c', side: THREE.DoubleSide })));
@@ -274,7 +278,7 @@ function showTrack(id) {
   const n = track.samples.length;
   const beside = (index, lateral) => { // world position of a point beside sample index, lateral metres left of the centre line
     const s = track.samples[index % n];
-    return [s.x + s.nx * lateral, 0, s.z + s.nz * lateral];
+    return [s.x + s.nx * lateral, s.y - lateral * s.slope, s.z + s.nz * lateral];
   };
   hazardLooks = track.hazards.map((h) => {
     if (h.kind === 'mover') return trackGroup.add(slot(`prop-${h.model}`, h.size)).children.at(-1);
@@ -320,7 +324,7 @@ function showTrack(id) {
     // A sunken pool fills the inside of the loop: cut a hole in the surface along the inner wall, and put water below.
     const inner = Math.sign(locate(track, (minX + maxX) / 2, (minZ + maxZ) / 2, null).lateral) * wall; // the inner wall, as a lateral offset
     top.holes.push(new THREE.Path(track.samples.map((s) => new THREE.Vector2(s.x + s.nx * inner, -(s.z + s.nz * inner)))));
-    ribbon([inner, 0], [inner, -def.pool.depth], '#ffffff'); // the pool's side
+    ribbon([inner, 0], [inner, -def.pool.depth, true], '#ffffff'); // the pool's side, from the rim down to the water
     const water = flat(new THREE.PlaneGeometry(maxX - minX, maxZ - minZ), new THREE.MeshBasicMaterial({ color: def.pool.color }));
     water.position.set((minX + maxX) / 2, -def.pool.depth, (minZ + maxZ) / 2);
     water.renderOrder = -2; // before the surface round it, which is drawn without depth and would otherwise be painted over
@@ -392,7 +396,7 @@ function drawHazards(time) {
     if (h.kind === 'zone') { look.material.opacity = zoneOn(h, time) ? 0.75 : 0.12; return; } // a faint patch warns where a blinking zone is
     const p = moverAt(track, h, time);
     if (p.x !== look.position.x || p.z !== look.position.z) look.rotation.y = Math.atan2(p.x - look.position.x, p.z - look.position.z); // face the way it moves
-    look.position.set(p.x, 0, p.z);
+    look.position.set(p.x, groundAt(track, p.x, p.z, null).y, p.z);
   });
 }
 
@@ -423,6 +427,7 @@ function makeKart(driver) {
   const floor = 0.4; // height of the underside of the kart body (m)
   const top = floor + h; // height of the top of the kart body, where the cat sits (m)
   const group = new THREE.Group();
+  group.rotation.order = 'YXZ'; // heading first, then the tilt of the road under it
   const body = new THREE.Group();
   group.add(body);
   const part = (mesh, x, y, z, parent = body) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
@@ -561,7 +566,7 @@ function startRace(id, drivers, me, authority) {
   objectModels.clear();
   bagModels = race.bags.map((bag) => {
     const mesh = getModel('prop-treatbag', 2.4, 'max') ?? toon(new THREE.BoxGeometry(1.6, 1.6, 1.6), '#ffd23f');
-    mesh.position.set(bag.x, 0.8, bag.z);
+    mesh.position.set(bag.x, 0.8 + groundAt(track, bag.x, bag.z, null).y, bag.z);
     itemGroup.add(mesh);
     return mesh;
   });
@@ -665,8 +670,12 @@ function drawRace(dt) {
   race.karts.forEach((k, i) => {
     const m = models[i];
     // Karts simulated elsewhere glide to their reported position, hiding network jitter.
-    m.group.position.lerp(modelTarget.set(k.x, k.y, k.z), firstFrame || !k.remote ? 1 : ease(C.NET_SMOOTHING));
+    const ground = groundAt(track, k.x, k.z, k.trackIndex); // the road surface under this kart
+    m.group.position.lerp(modelTarget.set(k.x, k.y + ground.y, k.z), firstFrame || !k.remote ? 1 : ease(C.NET_SMOOTHING));
     m.group.rotation.y = k.heading;
+    // Tilt with the road: nose up on a climb, leaning with the banking (assumes the kart points roughly along the road).
+    m.group.rotation.x += (-Math.atan(ground.grade) - m.group.rotation.x) * ease(10);
+    m.group.rotation.z += (-Math.atan(ground.slope) - m.group.rotation.z) * ease(10);
     m.shadow.position.y = 0.06 - k.y; // stays on the ground while the kart jumps
     m.body.rotation.y = k.stunTime > 0 ? k.stunTime * 14 : 0; // spin while spun out
     m.body.rotation.z = k.steer * C.BODY_ROLL;
@@ -699,7 +708,7 @@ function drawRace(dt) {
       objectModels.set(o.id, mesh);
     }
     const mesh = objectModels.get(o.id);
-    mesh.position.set(o.x, mesh.isMesh ? 1 : 0, o.z); // placeholder shapes are centred on their middle, models on their underside
+    mesh.position.set(o.x, (mesh.isMesh ? 1 : 0) + groundAt(track, o.x, o.z, o.trackIndex).y, o.z); // placeholder shapes are centred on their middle, models on their underside
     if (o.type === 'yarn') mesh.rotation.y += dt * 8; // rolling
   }
   for (const [id, mesh] of objectModels) {
@@ -707,9 +716,10 @@ function drawRace(dt) {
   }
 
   const fx = Math.sin(kart.travel), fz = Math.cos(kart.travel); // unit direction of travel; the camera sits behind this, so slides show the kart's side
-  camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT, kart.z - fz * C.CAM_DISTANCE);
+  const floor = groundAt(track, kart.x, kart.z, kart.trackIndex).y; // height of the road under the player; the camera rides up and down with it
+  camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT + floor, kart.z - fz * C.CAM_DISTANCE);
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
-  camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5, kart.z + fz * C.CAM_LOOK_AHEAD);
+  camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5 + floor, kart.z + fz * C.CAM_LOOK_AHEAD);
   const pace = Math.min(Math.abs(kart.speed) / C.MAX_SPEED, 1); // speed as a share of normal top speed (0-1)
   const boosting = kart.boostTime > 0;
   camera.fov += ((boosting ? C.CAM_BOOST_FOV : C.CAM_FOV + (C.CAM_SPEED_FOV - C.CAM_FOV) * pace) - camera.fov) * ease(5);

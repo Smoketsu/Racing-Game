@@ -78,7 +78,7 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `tools/models.mjs` | Generates the 3D models with Tripo and shrinks them into `public/models/`. Not part of the game. |
 | `public/models/` | The game's 3D models, one small `.glb` file each. |
 | `server.js` | Game server: serves the built game and runs the rooms. |
-| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, branches, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, branches, hills and banking, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
 
 ## Rooms
 
@@ -129,6 +129,19 @@ furniture, and that shortcuts really are shorter.
 were raised by about the same factor so driving feels the same; change them
 together.
 
+## Hills and banking
+
+- **Hills.** Each track has a `hills` line in `TRACKS` (`src/config.js`): the road's
+  height at a few points round the lap, with smooth rises and falls between
+  them. Climbs lower top speed a little and descents raise it (`SLOPE_SPEED`).
+- **Banking.** Tight turns are banked automatically, outside edge up, like an
+  oval speedway. On a banked turn steering keeps its bite at top speed, so the
+  turn can be held flat out without a drift. How tight a turn must be, how
+  steep the banking gets and how much it helps are `BANK_FROM`, `BANK_FULL`,
+  `BANK_MAX` and `BANK_GRIP` in `src/config.js`.
+- Karts tilt with the road, the camera rides up and down with it, and an
+  embankment fills in under any road that is above the floor.
+
 ## Track hazards
 
 | Track | Hazard | What it does |
@@ -177,5 +190,5 @@ red cone at its front. If one faces the wrong way, give it a turn in
 ## What is left
 
 - From the design doc and not built: music, meows,
-  rejoining a race after a disconnect, hills (every track is flat), bots that
+  rejoining a race after a disconnect, roads crossing over each other, bots that
   dodge hazards, hazards on the minimap, and jumps or hazards on the branches.
