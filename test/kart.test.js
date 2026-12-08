@@ -389,6 +389,17 @@ test('skyway: the spring pad lifts a kart onto the elevated road, the road below
   assert.ok(top > course.samples[sky.from].y + C.SKY_HEIGHT - 4, 'which is a level above the main road');
   assert.ok(fell, 'and dropped off its end');
   assert.ok(seconds < 30, 'and landed back on the main road');
+  // There is nothing to land on where no road is drawn: a kart that comes down in the open air after the pad falls to the ground below.
+  const gap = sky.samples.findIndex((sample) => sample.air) + 4, spot = sky.samples[gap];
+  const low = Object.assign(createKart(course, spot.main), { x: spot.x, z: spot.z, heading: Math.atan2(spot.tx, spot.tz), travel: Math.atan2(spot.tx, spot.tz), branch: number, branchAt: gap, y: -3, vy: -1, speed: 20, surface: spot.y });
+  for (let t = 0; t < 3 && (low.y !== 0 || low.vy !== 0); t += DT) stepKart(low, idle, course, DT);
+  assert.equal(low.branch, -1, 'it ends up on the lower level');
+  assert.ok(low.surface < spot.y - C.SKY_HEIGHT + 3, 'on the ground');
+  // A slow kart on the pad is still thrown far enough to land on the drawn road.
+  const slow = createKart(course, sky.from);
+  Object.assign(slow, { x: sky.samples[0].x, z: sky.samples[0].z, speed: 12 });
+  for (let t = 0; t < 4 && !(slow.branch === number && slow.y === 0 && slow.vy === 0 && sky.samples[slow.branchAt].high); t += DT) stepKart(slow, idle, course, DT);
+  assert.ok(sky.samples[slow.branchAt].high && !sky.samples[slow.branchAt].air, 'a slow kart lands on the elevated road');
   // A kart on the main road directly under the skyway stays on the main road.
   const under = sky.samples.find((s, i) => s.high && i > 30 && Math.hypot(s.x - course.samples[s.main].x, s.z - course.samples[s.main].z) < 6);
   if (under) assert.equal(locate(course, under.x, under.z, under.main).branch, null);

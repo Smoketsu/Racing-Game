@@ -112,7 +112,15 @@ export function stepKart(k, input, track, dt) {
 
   // Wall: push the kart back inside and cut its speed.
   const limit = half + (loc.branch?.margin ?? C.OFFROAD_MARGIN); // distance from centre line to wall
-  if (Math.abs(k.lateral) > limit) {
+  if (loc.sample.air) {
+    // The open air after a skyway's spring pad: nothing solid here, and the launch carries the kart along the
+    // line of the road it is heading for, like being fired from a cannon, so it comes down in the middle of it.
+    const pull = 1 - Math.exp(-C.SKY_GUIDE * dt);
+    k.heading = k.travel = Math.atan2(loc.sample.tx, loc.sample.tz);
+    k.x -= loc.sample.nx * k.lateral * pull;
+    k.z -= loc.sample.nz * k.lateral * pull;
+    k.lateral -= k.lateral * pull;
+  } else if (Math.abs(k.lateral) > limit) {
     const s = loc.sample;
     const over = k.lateral - Math.sign(k.lateral) * limit; // how far past the wall, signed
     k.x -= s.nx * over;
@@ -129,8 +137,17 @@ export function stepKart(k, input, track, dt) {
     // (y can be below 0 for a moment: a kart rising from a skyway's spring pad is still under the road it is heading for.)
     k.y += k.vy * dt;
     k.vy -= C.GRAVITY * dt;
-    if (k.y <= 0 && k.vy <= 0) {
-      // shortcut: a kart too slow to reach a skyway is simply put on it; give it a proper fall back if that ever shows.
+    // Under an elevated road there is only something to land on where the road is actually drawn. Over the open air
+    // at either end of it, or when coming at it from underneath, the kart falls on down to the ground below.
+    const here = loc.sample, row = loc.branch?.samples, along = (k.x - here.x) * here.tx + (k.z - here.z) * here.tz; // (along: metres past this sample)
+    const noRoad = here.high && (here.air || (along < 0 && row[loc.at - 1].air) || (along > 0 && !row[loc.at + 1].high) || k.y < -C.DROP_STEP);
+    const floor = noRoad ? -loc.branch.lift : 0; // where it would land, measured from the surface height it is counted against
+    if (k.y <= floor && k.vy <= 0) {
+      if (noRoad) {
+        // Down on the ground under the skyway: back on the lower level.
+        k.branch = -1;
+        k.surface -= loc.branch.lift;
+      }
       k.y = k.vy = 0; // landed
       const inGap = !loc.branch && track.jumps.some((j) => inZone(j + C.RAMP_SAMPLES, C.WATER_SAMPLES));
       if (k.ramped && !inGap) k.boostTime = Math.max(k.boostTime, C.LAND_BOOST_TIME); // cleared the gap: landing boost
@@ -138,6 +155,7 @@ export function stepKart(k, input, track, dt) {
     }
   } else if (loc.branch?.lift && loc.at < C.SKY_PAD_SAMPLES) {
     k.vy = C.SKY_JUMP; // a skyway's spring pad
+    k.speed = Math.max(k.speed, C.SKY_LAUNCH_SPEED); // and a shove forward, so every kart clears the open air and comes down on the road
   } else if (loc.branch) {
     // Branches have no jumps: the main loop's ramps and water are somewhere else.
   } else if (!k.offroad && track.jumps.some((j) => inZone(j, C.RAMP_SAMPLES))) {
