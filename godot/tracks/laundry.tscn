@@ -1,0 +1,279 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/track.gd" id="track"]
+[ext_resource type="PackedScene" path="res://models/prop-sock.glb" id="m_sock"]
+[ext_resource type="PackedScene" path="res://models/prop-washer.glb" id="m_washer"]
+[ext_resource type="PackedScene" path="res://models/prop-tumbledryer.glb" id="m_tumbledryer"]
+[ext_resource type="PackedScene" path="res://models/prop-ironingboard.glb" id="m_ironingboard"]
+[ext_resource type="PackedScene" path="res://models/prop-detergent.glb" id="m_detergent"]
+
+[sub_resource type="Curve3D" id="curve"]
+closed = true
+_data = {
+"points": PackedVector3Array(-82.824, 0, 0, 82.824, 0, 0, 0, 0, -193.7, -72.063, 0, -40.827, 49.092, 0, 27.813, 241.8, 0, -136.5, 0, 0, -56.423, 0, 0, 56.423, 341.9, 0.646, 0, 49.092, 0, -27.813, -72.063, 0, 40.827, 241.8, 6.457, 136.5, 82.824, 0, 0, -82.824, 0, 0, 0, 1.094, 193.7, 71.996, 0, 40.944, -48.825, 0, -27.767, -241.8, 0, 136.5, 0, 0, 56.168, 0, 0, -56.168, -340.6, 0, 0, -48.825, 0, 27.767, 71.996, 0, -40.944, -241.8, 0, -136.5),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 8
+
+[sub_resource type="BoxMesh" id="box_0"]
+size = Vector3(1007.498, 338, 2)
+
+[sub_resource type="StandardMaterial3D" id="mat_0"]
+albedo_color = Color(0.89, 0.949, 0.992, 1)
+
+[sub_resource type="BoxMesh" id="box_1"]
+size = Vector3(1007.498, 338, 2)
+
+[sub_resource type="BoxMesh" id="box_2"]
+size = Vector3(712.399, 338, 2)
+
+[sub_resource type="BoxMesh" id="box_3"]
+size = Vector3(712.399, 338, 2)
+
+[sub_resource type="BoxMesh" id="box_4"]
+size = Vector3(832, 2.6, 2.6)
+
+[sub_resource type="StandardMaterial3D" id="mat_1"]
+albedo_color = Color(0.925, 0.937, 0.945, 1)
+
+[sub_resource type="BoxMesh" id="box_5"]
+size = Vector3(832, 2.6, 2.6)
+
+[node name="LaundryRoom" type="Path3D"]
+curve = SubResource("curve")
+script = ExtResource("track")
+width = 28
+road_color = Color(0.329, 0.431, 0.478, 1)
+shoulder_color = Color(0.878, 0.878, 0.878, 1)
+ground_color = Color(0.961, 0.961, 0.961, 1)
+sky_color = Color(0.89, 0.949, 0.992, 1)
+ground_margin = 162.5
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="WallNorth" type="Node3D" parent="Room"]
+position = Vector3(0.65, 0, -356.2)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallNorth"]
+position = Vector3(0, 169, 0)
+mesh = SubResource("box_0")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="WallSouth" type="Node3D" parent="Room"]
+position = Vector3(0.65, 0, 356.199)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallSouth"]
+position = Vector3(0, 169, 0)
+mesh = SubResource("box_1")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="WallWest" type="Node3D" parent="Room"]
+position = Vector3(-503.099, 0, 0)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallWest"]
+position = Vector3(0, 169, 0)
+mesh = SubResource("box_2")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="WallEast" type="Node3D" parent="Room"]
+position = Vector3(504.399, 0, 0)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallEast"]
+position = Vector3(0, 169, 0)
+mesh = SubResource("box_3")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="Scenery" type="Node3D" parent="."]
+
+[node name="box0" type="Node3D" parent="Scenery"]
+position = Vector3(0, 123.5, 78)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/box0"]
+position = Vector3(0, 1.3, 0)
+mesh = SubResource("box_4")
+surface_material_override/0 = SubResource("mat_1")
+
+[node name="sock1" type="Node3D" parent="Scenery"]
+position = Vector3(-325, 59.8, 78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock1" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock2" type="Node3D" parent="Scenery"]
+position = Vector3(-208, 59.8, 78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock2" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock3" type="Node3D" parent="Scenery"]
+position = Vector3(-91, 59.8, 78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock3" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock4" type="Node3D" parent="Scenery"]
+position = Vector3(26, 59.8, 78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock4" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock5" type="Node3D" parent="Scenery"]
+position = Vector3(143, 59.8, 78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock5" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock6" type="Node3D" parent="Scenery"]
+position = Vector3(260, 59.8, 78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock6" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="washer7" type="Node3D" parent="Scenery"]
+position = Vector3(-390, 0, 288.6)
+rotation = Vector3(0, 3.142, 0)
+scale = Vector3(182, 182, 182)
+
+[node name="Model" parent="Scenery/washer7" instance=ExtResource("m_washer")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="tumbledryer8" type="Node3D" parent="Scenery"]
+position = Vector3(-195, 0, 288.6)
+rotation = Vector3(0, 3.142, 0)
+scale = Vector3(182, 182, 182)
+
+[node name="Model" parent="Scenery/tumbledryer8" instance=ExtResource("m_tumbledryer")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="washer9" type="Node3D" parent="Scenery"]
+position = Vector3(0, 0, 288.6)
+rotation = Vector3(0, 3.142, 0)
+scale = Vector3(182, 182, 182)
+
+[node name="Model" parent="Scenery/washer9" instance=ExtResource("m_washer")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="tumbledryer10" type="Node3D" parent="Scenery"]
+position = Vector3(195, 0, 288.6)
+rotation = Vector3(0, 3.142, 0)
+scale = Vector3(182, 182, 182)
+
+[node name="Model" parent="Scenery/tumbledryer10" instance=ExtResource("m_tumbledryer")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="washer11" type="Node3D" parent="Scenery"]
+position = Vector3(390, 0, 288.6)
+rotation = Vector3(0, 3.142, 0)
+scale = Vector3(182, 182, 182)
+
+[node name="Model" parent="Scenery/washer11" instance=ExtResource("m_washer")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="ironingboard12" type="Node3D" parent="Scenery"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.571, 0)
+scale = Vector3(260, 260, 260)
+
+[node name="Model" parent="Scenery/ironingboard12" instance=ExtResource("m_ironingboard")]
+position = Vector3(0, 0.317, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="detergent13" type="Node3D" parent="Scenery"]
+position = Vector3(-195, 0, 26)
+rotation = Vector3(0, 1.571, 0)
+scale = Vector3(91, 91, 91)
+
+[node name="Model" parent="Scenery/detergent13" instance=ExtResource("m_detergent")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="detergent14" type="Node3D" parent="Scenery"]
+position = Vector3(429, 0, -279.5)
+rotation = Vector3(0, -1.571, 0)
+scale = Vector3(117, 117, 117)
+
+[node name="Model" parent="Scenery/detergent14" instance=ExtResource("m_detergent")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="box15" type="Node3D" parent="Scenery"]
+position = Vector3(0, 123.5, -78)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/box15"]
+position = Vector3(0, 1.3, 0)
+mesh = SubResource("box_5")
+surface_material_override/0 = SubResource("mat_1")
+
+[node name="sock16" type="Node3D" parent="Scenery"]
+position = Vector3(-273, 59.8, -78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock16" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock17" type="Node3D" parent="Scenery"]
+position = Vector3(-156, 59.8, -78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock17" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock18" type="Node3D" parent="Scenery"]
+position = Vector3(-39, 59.8, -78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock18" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock19" type="Node3D" parent="Scenery"]
+position = Vector3(78, 59.8, -78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock19" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="sock20" type="Node3D" parent="Scenery"]
+position = Vector3(195, 59.8, -78)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(65, 65, 65)
+
+[node name="Model" parent="Scenery/sock20" instance=ExtResource("m_sock")]
+position = Vector3(0, 0.455, 0)
+rotation = Vector3(0, -1.571, 0)

@@ -1,0 +1,262 @@
+[gd_scene load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://scripts/track.gd" id="track"]
+[ext_resource type="PackedScene" path="res://models/prop-toaster.glb" id="m_toaster"]
+[ext_resource type="PackedScene" path="res://models/prop-fridge.glb" id="m_fridge"]
+[ext_resource type="PackedScene" path="res://models/prop-faucet.glb" id="m_faucet"]
+[ext_resource type="PackedScene" path="res://models/prop-kettle.glb" id="m_kettle"]
+[ext_resource type="PackedScene" path="res://models/prop-mug.glb" id="m_mug"]
+
+[sub_resource type="Curve3D" id="curve"]
+closed = true
+_data = {
+"points": PackedVector3Array(-52.261, 0, 4.249, 54.675, 0, -4.445, 0, 0, 0, -54.009, 0, -9.602, 49.755, 0, 8.845, 162.5, 0, -26, -27.549, 0, -42.365, 29.401, 0, 45.213, 292.5, 0, 52, 15.683, 0, -51.602, -14.434, 0, 47.494, 317.2, 0, 211.9, 16.317, 0, -46.88, -14.474, 0, 41.583, 211.9, 0, 317.2, 19.884, 0, -39.284, -23.026, 0, 45.491, 235.3, 0, 447.2, 50.758, 0, -4.823, -55.113, 0, 5.237, 105.3, 0, 527.8, 36.78, 0, 41.378, -35.459, 0, -39.891, -52, 1.874, 474.5, 32.275, 0, 42.508, -28.321, 0, -37.301, -81.9, 6, 317.2, 30.515, 0, 35.528, -36.25, 0, -42.205, -211.9, 0, 263.9, -11.272, 0, 54.482, 10.119, 0, -48.91, -263.9, 0, 105.3, -46.39, 0, 18.51, 48.7, 0, -19.432, -157.3, 0, 0),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 12
+
+[sub_resource type="BoxMesh" id="box_0"]
+size = Vector3(1551.549, 728, 2)
+
+[sub_resource type="StandardMaterial3D" id="mat_0"]
+albedo_color = Color(1, 0.973, 0.906, 1)
+
+[sub_resource type="BoxMesh" id="box_1"]
+size = Vector3(1551.549, 728, 2)
+
+[sub_resource type="BoxMesh" id="box_2"]
+size = Vector3(1518.438, 728, 2)
+
+[sub_resource type="BoxMesh" id="box_3"]
+size = Vector3(1518.438, 728, 2)
+
+[sub_resource type="BoxMesh" id="box_4"]
+size = Vector3(745.549, 116.8, 712.438)
+
+[sub_resource type="StandardMaterial3D" id="mat_1"]
+albedo_color = Color(0.957, 0.945, 0.918, 1)
+
+[sub_resource type="BoxMesh" id="box_5"]
+size = Vector3(1551.549, 1, 1518.438)
+
+[sub_resource type="StandardMaterial3D" id="mat_2"]
+albedo_color = Color(0.961, 0.961, 0.961, 1)
+
+[sub_resource type="BoxMesh" id="box_6"]
+size = Vector3(93.6, 5.2, 104)
+
+[sub_resource type="StandardMaterial3D" id="mat_3"]
+albedo_color = Color(0.788, 0.6, 0.361, 1)
+
+[sub_resource type="BoxMesh" id="box_7"]
+size = Vector3(5, 46.8, 5)
+
+[sub_resource type="BoxMesh" id="box_8"]
+size = Vector3(5, 46.8, 5)
+
+[sub_resource type="BoxMesh" id="box_9"]
+size = Vector3(5, 46.8, 5)
+
+[sub_resource type="BoxMesh" id="box_10"]
+size = Vector3(5, 46.8, 5)
+
+[sub_resource type="BoxMesh" id="box_11"]
+size = Vector3(767, 429, 26)
+
+[sub_resource type="StandardMaterial3D" id="mat_4"]
+albedo_color = Color(0.702, 0.831, 0.878, 1)
+
+[sub_resource type="BoxMesh" id="box_12"]
+size = Vector3(767, 117, 65)
+
+[sub_resource type="StandardMaterial3D" id="mat_5"]
+albedo_color = Color(0.553, 0.431, 0.388, 1)
+
+[node name="KitchenCounter" type="Path3D"]
+curve = SubResource("curve")
+script = ExtResource("track")
+width = 28
+road_color = Color(0.42, 0.357, 0.584, 1)
+shoulder_color = Color(0.788, 0.604, 0.388, 1)
+ground_color = Color(0.89, 0.741, 0.545, 1)
+sky_color = Color(1, 0.953, 0.875, 1)
+ground_margin = 78
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="WallNorth" type="Node3D" parent="Room"]
+position = Vector3(28.62, -117, -508.808)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallNorth"]
+position = Vector3(0, 364, 0)
+mesh = SubResource("box_0")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="WallSouth" type="Node3D" parent="Room"]
+position = Vector3(28.62, -117, 1009.63)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallSouth"]
+position = Vector3(0, 364, 0)
+mesh = SubResource("box_1")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="WallWest" type="Node3D" parent="Room"]
+position = Vector3(-747.155, -117, 250.411)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallWest"]
+position = Vector3(0, 364, 0)
+mesh = SubResource("box_2")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="WallEast" type="Node3D" parent="Room"]
+position = Vector3(804.394, -117, 250.411)
+rotation = Vector3(0, 1.571, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/WallEast"]
+position = Vector3(0, 364, 0)
+mesh = SubResource("box_3")
+surface_material_override/0 = SubResource("mat_0")
+
+[node name="Block" type="Node3D" parent="Room"]
+position = Vector3(28.62, -117, 250.411)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/Block"]
+position = Vector3(0, 58.4, 0)
+mesh = SubResource("box_4")
+surface_material_override/0 = SubResource("mat_1")
+
+[node name="Floor" type="Node3D" parent="Room"]
+position = Vector3(28.62, -118, 250.411)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Room/Floor"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("box_5")
+surface_material_override/0 = SubResource("mat_2")
+
+[node name="Scenery" type="Node3D" parent="."]
+
+[node name="table0" type="Node3D" parent="Scenery"]
+position = Vector3(321.771, 0, 140.119)
+rotation = Vector3(0, 0.109, 0)
+
+[node name="Top" type="Node3D" parent="Scenery/table0"]
+position = Vector3(0, 46.8, 0)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/table0/Top"]
+position = Vector3(0, 2.6, 0)
+mesh = SubResource("box_6")
+surface_material_override/0 = SubResource("mat_3")
+
+[node name="Leg0" type="Node3D" parent="Scenery/table0"]
+position = Vector3(-41.8, 0, -47)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/table0/Leg0"]
+position = Vector3(0, 23.4, 0)
+mesh = SubResource("box_7")
+surface_material_override/0 = SubResource("mat_3")
+
+[node name="Leg1" type="Node3D" parent="Scenery/table0"]
+position = Vector3(-41.8, 0, 47)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/table0/Leg1"]
+position = Vector3(0, 23.4, 0)
+mesh = SubResource("box_8")
+surface_material_override/0 = SubResource("mat_3")
+
+[node name="Leg2" type="Node3D" parent="Scenery/table0"]
+position = Vector3(41.8, 0, -47)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/table0/Leg2"]
+position = Vector3(0, 23.4, 0)
+mesh = SubResource("box_9")
+surface_material_override/0 = SubResource("mat_3")
+
+[node name="Leg3" type="Node3D" parent="Scenery/table0"]
+position = Vector3(41.8, 0, 47)
+rotation = Vector3(0, 0, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/table0/Leg3"]
+position = Vector3(0, 23.4, 0)
+mesh = SubResource("box_10")
+surface_material_override/0 = SubResource("mat_3")
+
+[node name="toaster1" type="Node3D" parent="Scenery"]
+position = Vector3(321.771, 52, 140.119)
+rotation = Vector3(0, 0.109, 0)
+scale = Vector3(78, 78, 78)
+
+[node name="Model" parent="Scenery/toaster1" instance=ExtResource("m_toaster")]
+position = Vector3(0, 0.466, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="box2" type="Node3D" parent="Scenery"]
+position = Vector3(28.6, -117, 625.3)
+rotation = Vector3(0, 3.142, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/box2"]
+position = Vector3(0, 214.5, 0)
+mesh = SubResource("box_11")
+surface_material_override/0 = SubResource("mat_4")
+
+[node name="box3" type="Node3D" parent="Scenery"]
+position = Vector3(28.6, 169, 582.4)
+rotation = Vector3(0, 3.142, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Scenery/box3"]
+position = Vector3(0, 58.5, 0)
+mesh = SubResource("box_12")
+surface_material_override/0 = SubResource("mat_5")
+
+[node name="fridge4" type="Node3D" parent="Scenery"]
+position = Vector3(634.4, -117, 244.4)
+rotation = Vector3(0, -1.571, 0)
+scale = Vector3(442, 442, 442)
+
+[node name="Model" parent="Scenery/fridge4" instance=ExtResource("m_fridge")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="faucet5" type="Node3D" parent="Scenery"]
+position = Vector3(115.434, 0, 577.606)
+rotation = Vector3(0, -3.012, 0)
+scale = Vector3(44.2, 44.2, 44.2)
+
+[node name="Model" parent="Scenery/faucet5" instance=ExtResource("m_faucet")]
+position = Vector3(0, 0.5, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="kettle6" type="Node3D" parent="Scenery"]
+position = Vector3(49.4, 0, 244.4)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(91, 91, 91)
+
+[node name="Model" parent="Scenery/kettle6" instance=ExtResource("m_kettle")]
+position = Vector3(0, 0.346, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="toaster7" type="Node3D" parent="Scenery"]
+position = Vector3(-114.4, 0, 114.4)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(71.5, 71.5, 71.5)
+
+[node name="Model" parent="Scenery/toaster7" instance=ExtResource("m_toaster")]
+position = Vector3(0, 0.466, 0)
+rotation = Vector3(0, -1.571, 0)
+
+[node name="mug8" type="Node3D" parent="Scenery"]
+position = Vector3(114.4, 0, 390)
+rotation = Vector3(0, 3.142, 0)
+scale = Vector3(52, 52, 52)
+
+[node name="Model" parent="Scenery/mug8" instance=ExtResource("m_mug")]
+position = Vector3(0, 0.298, 0)
+rotation = Vector3(0, -1.571, 0)

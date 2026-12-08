@@ -2,6 +2,8 @@
 
 Multiplayer cat kart racer for the phone browser. Design: [GDD.md](GDD.md).
 
+> A Godot 4 port, for editing tracks by hand, is under way in [`godot/`](godot/README.md). The web version below is still the complete game.
+
 ## Status
 
 Playable start to finish:
