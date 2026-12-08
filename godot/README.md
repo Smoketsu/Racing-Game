@@ -127,8 +127,7 @@ animated cats, floor patterns, moving scenery, the minimap, toon shading with ou
 
 ## Not ported, or different
 
-- Wall patterns (walls are plain colours), tyre marks, the slopes' floor pattern and the
-  anime speed lines.
+- Wall patterns (walls are plain colours), tyre marks and the slopes' floor pattern.
 - There is no player-name entry (players show as their cat's name).
 - The music's final-lap speed-up also raises its pitch.
 - Rejoining a race after a disconnect.

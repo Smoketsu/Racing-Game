@@ -26,6 +26,7 @@ var race  ## the race being run (a race.gd node), or null in the menu
 var kart  ## the player's kart in the race
 var choice := { "cat": "nardy", "kart": "box", "track": "kitchen", "server": "ws://localhost:8090" }  ## what the player picked in the menu
 var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree where it is)
+var _lines: ColorRect  ## the anime speed-line overlay
 var _map  ## the minimap (a minimap.gd control), top right during a race
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
@@ -172,6 +173,12 @@ func _box(color := Color("fff4e0"), radius := 18) -> StyleBoxFlat:
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	_lines = ColorRect.new()
+	_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lines.material = ShaderMaterial.new()
+	_lines.material.shader = preload("res://scripts/speed_lines.gdshader")
+	layer.add_child(_lines)
 	_hud = _label(26, 8)
 	_hud.position = Vector2(16, 10)
 	layer.add_child(_hud)
@@ -464,6 +471,7 @@ func _clear_race() -> void:
 	_sound.set_screech(0.0)
 	_sound.music(0.0)
 	_map.race = null
+	_lines.material.set_shader_parameter("strength", 0.0)
 	_was.clear()
 	_shake = 0.0
 	_banner_time = 0.0
@@ -570,6 +578,9 @@ func _race_frame(dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt * 3.0)
 	_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0.0) * _shake * C.SHAKE * 2.0
 	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else forward * C.CAM_LOOK_AHEAD))
+	# Speed lines fade in near top speed and are strongest while boosting.
+	var speedy := 0.8 if kart.boost_time > 0.0 else clampf((absf(kart.speed) / C.MAX_SPEED - C.SPEED_LINES_FROM) / (1.0 - C.SPEED_LINES_FROM), 0.0, 1.0) * 0.25
+	_lines.material.set_shader_parameter("strength", 0.0 if kart.finish_time >= 0.0 else speedy)
 	for k in race.karts:  # a kart the camera is all but inside is hidden, so it never fills the screen
 		k.visible = k == kart or k.position.distance_to(_cam.position) > C.CAM_HIDE_WITHIN
 	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
