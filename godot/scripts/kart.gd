@@ -20,23 +20,34 @@ var offroad := false  ## beyond the road edge
 var grade := 0.0  ## gradient of the road under the kart
 var bank := 0.0  ## how banked the road under the kart is (0-1)
 var progress := 0.0  ## track samples covered since the start line
+var y := 0.0  ## height above the road (m); above 0 while airborne
+var vy := 0.0  ## upward speed (m/s)
+var ramped := false  ## in the air from a jump ramp, so a clean landing can be rewarded
+var rescued := false  ## put back after falling into a gap, until it has landed beyond one
+var speed_mult := 1.0  ## top-speed multiplier set by the race: bot skill and catch-up
+var lane := 0.0  ## bots only: where it likes to drive, metres left of the centre line
+var is_bot := false  ## the computer drives it
+var place := 1  ## current position in the race, 1 = first
+var finish_time := -1.0  ## race time when it finished (s), or -1 while still racing
 
 var _body: Node3D  ## the part that leans and swings
 var _rider: Node3D  ## the cat
 var _wheels: Array = []  ## one [steer node, spin node, is front] per wheel
 
 
-## Puts the kart on the track at a sample, facing along it, and builds its model.
-func setup(on_track, cat_id: String, kart_id: String, index := 0) -> void:
+## Puts the kart on the track at a sample (and `side` metres left of the centre line), facing along it, and builds its model.
+func setup(on_track, cat_id: String, kart_id: String, index := 0, side := 0.0, models := true) -> void:
 	track = on_track
 	var s: Dictionary = track.samples[index]
-	x = s.x
-	z = s.z
+	x = s.x + s.nx * side
+	z = s.z + s.nz * side
+	lateral = side
 	heading = atan2(s.tx, s.tz)
 	travel = heading
 	track_index = index
-	_build(cat_id, kart_id)
-	draw(1.0)
+	if models:  # (tests run without them)
+		_build(cat_id, kart_id)
+		draw(1.0)
 
 
 ## Purr Boost level earned by a drift held this long: 0, 1 or 2.
@@ -76,11 +87,12 @@ func step(input: Dictionary, dt: float) -> void:
 
 	# Slide: the direction of travel chases the heading; slowly while drifting.
 	var slip := wrapf(heading - travel, -PI, PI)
-	travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * dt))
+	if y == 0.0:  # no grip in the air
+		travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * dt))
 
 	# Speed.
 	var boosting := boost_time > 0.0
-	var top := C.MAX_SPEED * (C.BOOST_SPEED_MULT if boosting else 1.0) * (C.OFFROAD_SPEED_MULT if offroad else 1.0) * (1.0 - clampf(grade, -0.3, 0.3) * C.SLOPE_SPEED)
+	var top := C.MAX_SPEED * speed_mult * (C.BOOST_SPEED_MULT if boosting else 1.0) * (C.OFFROAD_SPEED_MULT if offroad else 1.0) * (1.0 - clampf(grade, -0.3, 0.3) * C.SLOPE_SPEED)
 	if input.brake:
 		speed = maxf(speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED)
 	elif speed < top:
@@ -102,14 +114,76 @@ func step(input: Dictionary, dt: float) -> void:
 	grade = s.grade
 	bank = s.bank
 	var half: float = track.width / 2.0
-	offroad = absf(lateral) > half
+	offroad = y == 0.0 and absf(lateral) > half
 	var limit := half + C.OFFROAD_MARGIN
-	if absf(lateral) > limit:  # the wall: push back inside and cut the speed
+	if rescued and ramped:
+		# Second try at a jump after falling in: carried over the gap along the line of the road.
+		var pull := 1.0 - exp(-C.SKY_GUIDE * dt)
+		heading = atan2(s.tx, s.tz)
+		travel = heading
+		x -= s.nx * lateral * pull
+		z -= s.nz * lateral * pull
+		lateral -= lateral * pull
+	elif absf(lateral) > limit:  # the wall: push back inside, and cut the speed unless in the air
 		var over := lateral - signf(lateral) * limit
 		x -= s.nx * over
 		z -= s.nz * over
 		lateral -= over
-		speed = clampf(speed, -C.WALL_SPEED_CAP, C.WALL_SPEED_CAP)
+		if y == 0.0:
+			speed = clampf(speed, -C.WALL_SPEED_CAP, C.WALL_SPEED_CAP)
+
+	# Jumps: fly if airborne; otherwise a ramp launches the kart, and the gap after it sends it back.
+	var on_ramp := false
+	var in_gap := false
+	var gap_jump := 0
+	for j in track.jumps:
+		if track.in_zone(track_index, j, C.RAMP_SAMPLES):
+			on_ramp = true
+		if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.WATER_SAMPLES):
+			in_gap = true
+			gap_jump = j
+	if y > 0.0 or vy > 0.0:
+		y += vy * dt
+		vy -= C.GRAVITY * dt
+		if y <= 0.0:
+			y = 0.0
+			vy = 0.0
+			if ramped and not in_gap:
+				boost_time = maxf(boost_time, C.LAND_BOOST_TIME)  # cleared the gap: landing boost
+				rescued = false
+			ramped = false
+	elif on_ramp:
+		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, 0.0, 1.0)  # slow karts barely leave the ground
+		ramped = true
+		if rescued:
+			vy = C.JUMP_SPEED
+			speed = maxf(speed, C.MAX_SPEED * C.RESPAWN_SPEED)
+	elif in_gap:
+		# Fell into the gap: back on the road before the jump, dropping in already at speed.
+		var back_index := posmod(gap_jump - C.RESPAWN_BACK, track.samples.size())
+		var back: Dictionary = track.samples[back_index]
+		progress -= posmod(track_index - back_index, track.samples.size())
+		x = back.x
+		z = back.z
+		heading = atan2(back.tx, back.tz)
+		travel = heading
+		track_index = back_index
+		lateral = 0.0
+		speed = C.MAX_SPEED * C.RESPAWN_SPEED
+		steer = 0.0
+		drift_dir = 0
+		drift_time = 0.0
+		y = C.RESPAWN_DROP
+		boost_time = 0.0
+		rescued = true
+		offroad = false
+		return
+
+	# Treat Strips.
+	if y == 0.0:
+		for p in track.pads:
+			if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - p.offset) < C.PAD_WIDTH / 2.0:
+				boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
 
 	# Progress round the lap, allowing for crossing the start line either way.
 	var n: int = track.samples.size()
@@ -121,10 +195,23 @@ func step(input: Dictionary, dt: float) -> void:
 	progress += moved
 
 
+## Steering for a computer-driven kart: aim at a point further along its lane, steer back from the road's
+## edges, and drift when the turn needed is sharp. Returns the same shape as player input.
+func bot_input() -> Dictionary:
+	var n: int = track.samples.size()
+	var aim: Dictionary = track.samples[(track_index + C.BOT_LOOK_AHEAD) % n]
+	var diff := wrapf(atan2(aim.x + aim.nx * lane - x, aim.z + aim.nz * lane - z) - heading, -PI, PI)
+	var off: float = (lateral - lane) / (track.width / 2.0)  # how far from its lane, as a share of half the road
+	var away := signf(off) * maxf(0.0, absf(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN
+	var wheel := clampf(-diff * C.BOT_STEER_GAIN + away, -1.0, 1.0)
+	var drift: bool = signf(wheel) == drift_dir if drift_dir != 0 else absf(diff) > C.BOT_DRIFT_ANGLE
+	return { "steer": wheel, "brake": false, "drift": drift }
+
+
 ## Moves the model to match the physics. dt is only used to smooth the leaning and to spin the wheels.
 func draw(dt: float) -> void:
 	var ease := 1.0 - exp(-10.0 * dt)
-	position = Vector3(x, track.ground_y(x, z, track_index), z)
+	position = Vector3(x, track.ground_y(x, z, track_index) + y, z)
 	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, 0.0, ease))
 	_body.rotation.y = lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)
 	_body.rotation.z = steer * C.BODY_ROLL

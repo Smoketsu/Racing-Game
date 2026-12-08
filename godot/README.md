@@ -31,6 +31,11 @@ Open a scene in `tracks/`, for example `tracks/kitchen.tscn`.
 - **Furniture.** Everything under `Scenery` is an ordinary node: select it and move,
   turn or scale it. To add a model, drag a `.glb` from `models/` into the 3D view.
   The room's walls are under `Room`.
+- **Jumps, Treat Strips and tunnels** are the markers under `Features`. Drag one along
+  the road and it snaps to the nearest point of the track; the road rebuilds. A jump makes
+  the road climb to it by itself and leaves a gap after the ramp. A Treat Strip sits where
+  you put it across the road. A tunnel has a Length in the Inspector. To add one, duplicate
+  a marker and set its Kind. The lap check expects every track to have two jumps.
 - **A new track.** Duplicate a scene in `tracks/`, rename it, and reshape it. Every scene
   in that folder appears in the game's track list.
 
@@ -51,7 +56,8 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/track.gd` | Builds the road from the curve, works out banking, and tells the game where a kart is on the track. Runs in the editor too. |
 | `scripts/kart.gd` | Kart physics (a port of `src/kart.js`) and the kart's model. |
 | `scripts/models.gd` | Loads a model and fits it to a size. |
-| `scripts/main.gd` | The game: track loading, controls, camera, HUD. |
+| `scripts/feature.gd` | The marker for a jump, Treat Strip or tunnel. |
+| `scripts/main.gd` | The game: track loading, the race and its bots, controls, camera, HUD. |
 | `tracks/*.tscn` | The twelve tracks, converted from the web version by `tools/godot_export.mjs`. |
 | `tests/lap_test.gd` | The lap check above. |
 
@@ -61,12 +67,13 @@ It overwrites `tracks/`, so do not run it after editing tracks in Godot.
 ## What is ported so far
 
 Driving with the same feel (same numbers), drift boosts, hills, banking, off-road and
-walls, lap counting, the chase camera, all twelve layouts with their room walls and
-furniture, kart and cat models with spinning wheels.
+walls, the chase camera, all twelve layouts with their room walls and furniture, kart
+and cat models with spinning wheels, jumps over gaps (with the put-back when you fall
+in), Treat Strips, tunnels, and a full race: seven bot cats, a starting grid, countdown,
+bumping, positions and a finish.
 
 ## Not ported yet
 
-Bots, items and Treat Bags, Treat Strips, jumps and gaps, tunnels, shortcuts and skyways,
-hazards, the menu (cat and kart choice), sound and music, smoke and other effects, floor
+Items and Treat Bags, shortcuts and skyways, hazards, the menu (cat and kart choice), sound and music, smoke and other effects, floor
 and wall patterns, the bathtub's water, moving scenery, touch buttons for brake and item,
 multiplayer, and web or phone export presets.

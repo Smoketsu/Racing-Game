@@ -39,6 +39,41 @@ const BANK_FULL := 1.0 / 85.0  ## turns at least this tight get the full BANK_MA
 const BANK_WINDOW := 12  ## banking is worked out from the turn averaged over this many samples either side
 const BANK_GRIP := 0.8  ## on a fully banked turn, this share of the weakening of steering at speed is taken away (0-1)
 const BERM_WIDTH := 30.0  ## where a road is above the floor, the ground slopes up to it over this distance beyond the wall (m)
+const PAD_WIDTH := 6.0  ## width of a Treat Strip (m)
+const PAD_SAMPLES := 5  ## length of a Treat Strip, in track samples
+const PAD_BOOST_TIME := 1.0  ## boost duration from driving over a Treat Strip (s)
+const RAMP_SAMPLES := 3  ## length of a jump ramp, in track samples
+const WATER_SAMPLES := 12  ## length of the gap after a ramp, in track samples
+const RAMP_HEIGHT := 3.0  ## height of the kicker at the lip of each ramp (m)
+const JUMP_SPEED := 17.5  ## upward speed a ramp gives a kart going fast enough (m/s)
+const JUMP_FULL_AT := 0.8  ## share of top speed at which a kart gets the full JUMP_SPEED (0-1)
+const JUMP_RISE := 10.0  ## how far the road climbs to each jump, which is also how deep the gap is (m)
+const JUMP_APPROACH := 14  ## the climb to a jump starts this many samples before the ramp
+const JUMP_DESCENT := 30  ## after the gap the road takes this many samples to come back down
+const GRAVITY := 25.0  ## how fast airborne karts are pulled back down (m/s^2)
+const LAND_BOOST_TIME := 0.6  ## boost given for landing a ramp jump beyond the gap (s)
+const RESPAWN_BACK := 30  ## a kart that falls into a gap is put back this many samples before the ramp
+const RESPAWN_DROP := 6.0  ## it drops in from this height (m)
+const RESPAWN_SPEED := 0.9  ## and is already moving at this share of top speed (0-1)
+const SKY_GUIDE := 4.0  ## how quickly a kart on its second try at a jump is drawn onto the line of the road in the air (per second)
+const HOOP_RADIUS := 15.0  ## radius of the hoop over each gap (m)
+const TUNNEL_HEIGHT := 15.0  ## height of the top of a tunnel's arch (m)
+
+# ---- Race rules and bots (main.gd, kart.gd) ----
+const COUNTDOWN_TIME := 3.0  ## seconds of countdown before the start
+const CATCHUP_MAX := 0.08  ## extra top speed for the kart in last place, scaled down to nothing for first
+const KART_RADIUS := 1.5  ## karts closer than twice this bump each other apart (m)
+const GRID_FIRST_ROW := 4  ## how far behind the start line the front grid row sits, in track samples
+const GRID_ROW_GAP := 3  ## gap between grid rows, in track samples
+const GRID_SIDE_OFFSET := 4.0  ## how far left or right of the centre line each grid slot sits (m)
+const MAX_PLAYERS := 8  ## karts per race, the player plus bots
+const BOT_SKILLS := [0.8, 0.82, 0.84, 0.86, 0.88, 0.91, 0.94]  ## share of full top speed each bot drives at
+const BOT_LOOK_AHEAD := 16  ## how many track samples ahead a bot aims
+const BOT_STEER_GAIN := 4.0  ## how hard a bot steers per radian of heading error
+const BOT_DRIFT_ANGLE := 0.15  ## heading error above which a bot starts a drift (rad)
+const BOT_LANE_SPREAD := 8.0  ## bots' preferred lanes are spread this far either side of the centre line (m)
+const BOT_EDGE_FROM := 0.4  ## a bot steers back toward its lane once this far from it, as a share of half the road width
+const BOT_EDGE_GAIN := 2.0  ## how hard it steers back, per half road width beyond that
 const LAPS := 3  ## laps per race
 
 # ---- Camera and kart look (main.gd, kart.gd) ----

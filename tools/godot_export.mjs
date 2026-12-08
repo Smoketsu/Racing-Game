@@ -2,7 +2,7 @@
 // Run with: node tools/godot_export.mjs
 // Each scene is a Path3D with godot/scripts/track.gd on it (the road follows its curve), the room's walls,
 // and the scenery as ordinary nodes. Running it again overwrites the scenes, including any edits made in Godot.
-// Not carried over yet: jumps, tunnels, shortcuts and skyways, hazards, Treat Strips and Bags, pools, moving scenery.
+// Not carried over yet: shortcuts and skyways, hazards, Treat Bags, pools, moving scenery.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -60,7 +60,15 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
 
   const raised = def.room.raised, floorY = -(raised?.height ?? 0);
   const name = def.name.replace(/[^A-Za-z0-9]/g, '');
-  nodes.push(`[node name="${name}" type="Path3D"]\ncurve = SubResource("curve")\nscript = ExtResource("track")\nwidth = ${f(def.width)}\nroad_color = ${color(def.colors.road)}\nshoulder_color = ${color(def.colors.groundB)}\nground_color = ${color(def.colors.groundA)}\nsky_color = ${color(def.colors.sky)}\nground_margin = ${f(raised?.edge ?? def.room.margin)}`);
+  nodes.push(`[node name="${name}" type="Path3D"]\ncurve = SubResource("curve")\nscript = ExtResource("track")\nwidth = ${f(def.width)}\nroad_color = ${color(def.colors.road)}\nshoulder_color = ${color(def.colors.groundB)}\nground_color = ${color(def.colors.groundA)}\nsky_color = ${color(def.colors.sky)}\ngap_color = ${color(def.colors.water)}\ntunnel_color = ${color(def.colors.tunnel ?? def.colors.props[2])}\nground_margin = ${f(raised?.edge ?? def.room.margin)}`);
+
+  // Features: markers on the road for jumps, Treat Strips and tunnels (see godot/scripts/feature.gd).
+  nodes.push(`[node name="Features" type="Node3D" parent="."]`);
+  const marker = (label, kind, index, out = 0, extra = '') => { const s = built.samples[index % n];
+    nodes.push(`[node name="${label}" type="Marker3D" parent="Features"]\nposition = ${vec(s.x + s.nx * out, 0, s.z + s.nz * out)}\nscript = ExtResource("feature")\nkind = ${kind}${extra}`); };
+  built.jumps.forEach((j, i) => marker(`Jump${i + 1}`, 0, j));
+  built.pads.forEach((p, i) => marker(`TreatStrip${i + 1}`, 1, p.index, p.offset));
+  built.tunnels.forEach((t, i) => marker(`Tunnel${i + 1}`, 2, t.index, 0, `\nlength = ${t.length}`));
 
   // The room: walls, and for a raised track the block it stands on and the floor far below.
   nodes.push(`[node name="Room" type="Node3D" parent="."]`);
@@ -97,7 +105,7 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
       [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz], j) => block(`Leg${j}`, `Scenery/${label}`, [leg, h * 0.9, leg], p.color, sx * (w / 2 - leg), 0, sz * (l / 2 - leg)));
     }
   }
-  ext.unshift(`[ext_resource type="Script" path="res://scripts/track.gd" id="track"]`);
+  ext.unshift(`[ext_resource type="Script" path="res://scripts/track.gd" id="track"]`, `[ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]`);
   await writeFile(`godot/tracks/${id}.tscn`, `[gd_scene load_steps=${ext.length + sub.length + 1} format=3]\n\n${ext.join('\n')}\n\n${sub.join('\n\n')}\n\n${nodes.join('\n\n')}\n`);
   console.log(id, `${pts.length} curve points, ${room.pieces.length} scenery pieces`);
 }

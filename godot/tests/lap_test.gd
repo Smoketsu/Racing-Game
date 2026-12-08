@@ -1,5 +1,6 @@
 extends SceneTree
-## Checks every track scene: a computer driver must complete a lap without touching a wall.
+## Checks every track scene: a computer driver must complete a lap without touching a wall or falling into a gap,
+## and the track must have its two jumps.
 ## Run from the repository root with:  godot --headless --path godot -s res://tests/lap_test.gd
 
 const C = preload("res://scripts/config.gd")
@@ -17,24 +18,23 @@ func _init() -> void:
 		var kart = Node3D.new()
 		kart.set_script(Kart)
 		root.add_child(kart)
-		kart.setup(track, "nardy", "box", 0)
+		kart.setup(track, "nardy", "box", 0, 0.0, false)
 		var seconds := 0.0
 		var widest := 0.0  # furthest it got from the centre line (m)
+		var falls := 0  # times it fell into a gap and was put back
 		var dt := 1.0 / 60.0
 		while seconds < 120.0 and kart.progress < n:
-			# Aim at a point further along the centre line; drift when the turn needed is sharp.
-			var aim: Dictionary = track.samples[(kart.track_index + 16) % n]
-			var diff := wrapf(atan2(aim.x - kart.x, aim.z - kart.z) - kart.heading, -PI, PI)
-			var steer := clampf(-diff * 4.0 - kart.lateral / (track.width / 2.0) * 0.0, -1.0, 1.0)
-			var drift: bool = signf(steer) == kart.drift_dir if kart.drift_dir != 0 else absf(diff) > 0.15
-			kart.step({ "steer": steer, "brake": false, "drift": drift }, dt)
+			var was: bool = kart.rescued
+			kart.step(kart.bot_input(), dt)
+			if kart.rescued and not was:
+				falls += 1
 			widest = maxf(widest, absf(kart.lateral))
 			seconds += dt
 		var limit: float = track.width / 2.0 + C.OFFROAD_MARGIN
-		var ok: bool = kart.progress >= n and widest < limit - 0.01
+		var ok: bool = kart.progress >= n and widest < limit - 0.01 and falls == 0 and track.jumps.size() == 2
 		if not ok:
 			failed += 1
-		print("%s %s: %d m lap in %.1f s, up to %.1f m from the centre (wall at %.1f), highest point %.1f m" % ["ok  " if ok else "FAIL", id, int(n * C.SAMPLE_SPACING), seconds, widest, limit, track.samples.map(func(s): return s.y).max()])
+		print("%s %s: %d m lap in %.1f s, up to %.1f m from the centre (wall at %.1f), %d jumps, %d strips, %d tunnels, fell in %d times" % ["ok  " if ok else "FAIL", id, int(n * C.SAMPLE_SPACING), seconds, widest, limit, track.jumps.size(), track.pads.size(), track.tunnels.size(), falls])
 		kart.free()
 		track.free()
 	print("%d of %d tracks failed" % [failed, Main.track_ids().size()])

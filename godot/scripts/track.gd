@@ -32,7 +32,18 @@ const C = preload("res://scripts/config.gd")
 @export var ground_margin := 300.0:
 	set(v): ground_margin = v; _queue()
 
+## Colour of the bottom of the gap after each jump.
+@export var gap_color := Color("4fc3f7"):
+	set(v): gap_color = v; _queue()
+@export var tunnel_color := Color("c9995c"):
+	set(v): tunnel_color = v; _queue()
+
 var samples: Array[Dictionary] = []  ## see the top of this file
+var jumps: Array[int] = []  ## the sample each jump's ramp starts at (from the Jump markers)
+var pads: Array[Dictionary] = []  ## Treat Strips as { index, offset }: first sample, and metres left of the centre line
+var tunnels: Array[Dictionary] = []  ## tunnels as { index, length } in samples
+var _hole: Array[bool] = []  ## per sample: true in the gap after a jump, where there is no road
+var _cut := false  ## while true, _ribbon leaves the gaps out
 var _queued := false  ## a rebuild is already waiting for the end of this frame
 
 
@@ -72,8 +83,50 @@ func build() -> void:
 		var b := pts[(i + 1) % count]
 		var d := Vector2(b.x - a.x, b.z - a.z).normalized()
 		samples.append({ "x": a.x, "z": a.z, "y": a.y, "tx": d.x, "tz": d.y, "nx": d.y, "nz": -d.x, "grade": 0.0, "slope": 0.0, "bank": 0.0 })
+	_features()
 	_bank()
 	_mesh()
+
+
+## Reads the feature markers under this track, and makes the road climb to each jump.
+func _features() -> void:
+	jumps.clear()
+	pads.clear()
+	tunnels.clear()
+	var n := samples.size()
+	for marker in find_children("*", "Marker3D", true, false):
+		if not "kind" in marker:
+			continue
+		var at: Vector3 = to_local(marker.global_position) if marker.is_inside_tree() else marker.position
+		var loc := locate(at.x, at.z)
+		match marker.kind:
+			0: jumps.append(loc[0])
+			1: pads.append({ "index": loc[0], "offset": clampf(loc[1], -width / 2.0 + C.PAD_WIDTH / 2.0, width / 2.0 - C.PAD_WIDTH / 2.0) })
+			2: tunnels.append({ "index": loc[0], "length": marker.length })
+	var gap_end := C.RAMP_SAMPLES + C.WATER_SAMPLES  # samples from the foot of the ramp to the far side of the gap
+	_hole.resize(n)
+	for i in n:
+		var rise := 0.0
+		_hole[i] = false
+		for j in jumps:
+			var d := posmod(i - j, n)  # samples past the ramp's foot
+			var before := n - d  # samples short of it
+			var u := 0.0
+			if before <= C.JUMP_APPROACH:
+				u = 1.0 - float(before) / C.JUMP_APPROACH
+			elif d <= gap_end:
+				u = 1.0
+			else:
+				u = maxf(0.0, 1.0 - float(d - gap_end) / C.JUMP_DESCENT)
+			rise = maxf(rise, C.JUMP_RISE * u * u * (3.0 - 2.0 * u))
+			if d >= C.RAMP_SAMPLES and d < gap_end:
+				_hole[i] = true
+		samples[i].y += rise
+
+
+## Whether sample i lies within `length` samples after sample `start`.
+func in_zone(i: int, start: int, length: int) -> bool:
+	return posmod(i - start, samples.size()) < length
 
 
 ## Works out the banking of every sample from how tight the turn is there, eased in and out.
@@ -124,6 +177,8 @@ func _ribbon(st: SurfaceTool, a: Array, b: Array, color: Color, start := 0, coun
 	for i in count:
 		if dash > 0 and (i / dash) % 2 == 1:
 			continue
+		if _cut and _hole[posmod(start + i, n)]:
+			continue
 		var s0 := samples[posmod(start + i, n)]
 		var s1 := samples[posmod(start + i + 1, n)]
 		var p := [_edge(s0, a), _edge(s0, b), _edge(s1, a), _edge(s1, b)]
@@ -144,6 +199,7 @@ func _mesh() -> void:
 	var wall := half + C.OFFROAD_MARGIN
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_cut = true
 	_ribbon(st, [-half, 0.02], [half, 0.02], road_color)
 	_ribbon(st, [-0.25, 0.04], [0.25, 0.04], Color.WHITE, 0, -1, 2)  # dashed centre line
 	for side in [-1.0, 1.0]:
@@ -154,6 +210,53 @@ func _mesh() -> void:
 		_ribbon(st, [side * (wall - 0.05), 0.35], [side * (wall - 0.05), 0.85], Color("ff9d3c"), 0, -1, 2)  # wall stripes
 		_ribbon(st, [side * wall, 1.2], [side * (wall + 0.5), 1.2], Color("3a2a1a"))  # wall top
 		_ribbon(st, [side * wall, 0.0], [side * (wall + C.BERM_WIDTH), -0.02, true], shoulder_color)  # slope down to the floor
+	_cut = false
+	var n := samples.size()
+	var extras: Array[Node3D] = []  # hoops, added beside the mesh below
+	for j in jumps:
+		# Ramp: one sloped panel from wall to wall. Then the gap: a pit with a coloured floor, and a hoop over it.
+		var foot := samples[j]
+		var lip := samples[(j + C.RAMP_SAMPLES) % n]
+		st.set_color(Color("ff9d3c"))
+		var quad := [point(foot, -wall, 0.06), point(foot, wall, 0.06), point(lip, -wall, C.RAMP_HEIGHT), point(lip, wall, C.RAMP_HEIGHT)]
+		for k in [0, 1, 2, 1, 3, 2]:
+			st.add_vertex(quad[k])
+		var gap := j + C.RAMP_SAMPLES
+		var dark := road_color.darkened(0.3)
+		_ribbon(st, [-wall, 0.3 - C.JUMP_RISE], [wall, 0.3 - C.JUMP_RISE], gap_color, gap, C.WATER_SAMPLES)
+		for side in [-1.0, 1.0]:
+			_ribbon(st, [side * wall, 0.0], [side * wall, -C.JUMP_RISE], dark, gap, C.WATER_SAMPLES)
+		for end in [gap, gap + C.WATER_SAMPLES]:  # the cut faces of the road at each end of the gap
+			var e := samples[end % n]
+			st.set_color(dark)
+			var face := [point(e, -wall, 0.0), point(e, wall, 0.0), point(e, -wall, -C.JUMP_RISE), point(e, wall, -C.JUMP_RISE)]
+			for k in [0, 1, 2, 1, 3, 2]:
+				st.add_vertex(face[k])
+		var mid := samples[(gap + C.WATER_SAMPLES / 2) % n]
+		var hoop := MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = C.HOOP_RADIUS - 1.3
+		ring.outer_radius = C.HOOP_RADIUS + 1.3
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color("ffd23f")
+		ring.material = gold
+		hoop.mesh = ring
+		hoop.position = Vector3(mid.x, mid.y + 4.0, mid.z)
+		hoop.rotation = Vector3(PI / 2.0, atan2(mid.tx, mid.tz), 0.0)  # stood up, facing along the road
+		extras.append(hoop)
+	for p in pads:
+		_ribbon(st, [p.offset - C.PAD_WIDTH / 2.0, 0.05], [p.offset + C.PAD_WIDTH / 2.0, 0.05], Color("ffd23f"), p.index, C.PAD_SAMPLES)
+		_ribbon(st, [p.offset - C.PAD_WIDTH / 4.0, 0.056], [p.offset + C.PAD_WIDTH / 4.0, 0.056], Color("ff9d3c"), p.index, C.PAD_SAMPLES, 1)
+	for t in tunnels:
+		# A round arch of flat panels from one wall over to the other, with darker ribs inside and a pale frame at each mouth.
+		var steps := 10
+		for k in steps:
+			var a := _arch(PI * k / steps, wall)
+			var b := _arch(PI * (k + 1) / steps, wall)
+			_ribbon(st, a, b, tunnel_color, t.index, t.length)
+			_ribbon(st, [a[0] * 0.995, a[1] - 0.05], [b[0] * 0.995, b[1] - 0.05], tunnel_color.darkened(0.3), t.index, t.length, 2)
+			for end in [t.index, t.index + t.length - 1]:
+				_ribbon(st, [a[0] * 1.07, a[1] * 1.07], [b[0] * 1.07, b[1] * 1.07], Color("fff4e0"), end, 1)
 	# Start / finish: a checkered line two squares deep.
 	var squares := int(round(width / (C.SAMPLE_SPACING / 2.0)))
 	for c in squares:
@@ -184,6 +287,13 @@ func _mesh() -> void:
 	built.mesh = st.commit()
 	built.material_override = look
 	add_child(built)  # no owner is set, so the editor does not save it into the scene file
+	for extra in extras:
+		built.add_child(extra)
+
+
+## A point on a tunnel's arch: [lateral, height above the road] at `turn` radians round from the right-hand wall.
+func _arch(turn: float, wall: float) -> Array:
+	return [-wall * cos(turn), 1.2 + (C.TUNNEL_HEIGHT - 1.2) * sin(turn)]
 
 
 ## Finds where a point is relative to the track: [index of the nearest sample, metres left of the centre line].

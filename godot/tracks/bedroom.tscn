@@ -1,6 +1,7 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
+[ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="PackedScene" path="res://models/prop-teddy.glb" id="m_teddy"]
 [ext_resource type="PackedScene" path="res://models/prop-pillow.glb" id="m_pillow"]
 [ext_resource type="PackedScene" path="res://models/prop-nightstand.glb" id="m_nightstand"]
@@ -77,7 +78,42 @@ road_color = Color(0.494, 0.341, 0.761, 1)
 shoulder_color = Color(0.702, 0.616, 0.859, 1)
 ground_color = Color(0.82, 0.769, 0.914, 1)
 sky_color = Color(0.102, 0.137, 0.494, 1)
+gap_color = Color(1, 0.835, 0.31, 1)
+tunnel_color = Color(0.941, 0.384, 0.573, 1)
 ground_margin = 52
+
+[node name="Features" type="Node3D" parent="."]
+
+[node name="Jump1" type="Marker3D" parent="Features"]
+position = Vector3(306.803, 0, 205.049)
+script = ExtResource("feature")
+kind = 0
+
+[node name="Jump2" type="Marker3D" parent="Features"]
+position = Vector3(-74.604, 0, 229.245)
+script = ExtResource("feature")
+kind = 0
+
+[node name="TreatStrip1" type="Marker3D" parent="Features"]
+position = Vector3(287.737, 0, 392.83)
+script = ExtResource("feature")
+kind = 1
+
+[node name="TreatStrip2" type="Marker3D" parent="Features"]
+position = Vector3(-259.872, 0, 212.022)
+script = ExtResource("feature")
+kind = 1
+
+[node name="TreatStrip3" type="Marker3D" parent="Features"]
+position = Vector3(140.32, 0, 499.218)
+script = ExtResource("feature")
+kind = 1
+
+[node name="Tunnel1" type="Marker3D" parent="Features"]
+position = Vector3(-282.184, 0, 170.736)
+script = ExtResource("feature")
+kind = 2
+length = 28
 
 [node name="Room" type="Node3D" parent="."]
 
