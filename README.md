@@ -4,6 +4,18 @@ Multiplayer cat kart racer for the phone browser. Design: [GDD.md](GDD.md).
 
 > A Godot 4 port, for editing tracks by hand, is in [`godot/`](godot/README.md). It covers nearly all of the web version below; its README lists what differs.
 
+## Play it online (GitHub Pages)
+
+`.github/workflows/pages.yml` builds and publishes both versions on every push:
+
+- `https://smoketsu.github.io/Racing-Game/` — the Godot version
+- `https://smoketsu.github.io/Racing-Game/classic/` — the original web version
+
+One-time setup: on GitHub, open the repository's Settings > Pages and set Source to
+"GitHub Actions". Pages only serves files, so solo races work there but friend rooms
+need a game server running somewhere else (see "Multiplayer" below and in
+`godot/README.md`); in the Godot version you type that server's address into the menu.
+
 ## Status
 
 Playable start to finish:

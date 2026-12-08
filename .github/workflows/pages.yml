@@ -1,0 +1,56 @@
+# Builds both versions of the game and publishes them with GitHub Pages:
+#   https://<owner>.github.io/<repository>/          the Godot version
+#   https://<owner>.github.io/<repository>/classic/  the original web (three.js) version
+# One-time setup: in the repository on GitHub, Settings > Pages > Source: "GitHub Actions".
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [claude/awesome-hypatia-qxanl7, main] # runs on every push to these branches
+  workflow_dispatch: # and from the Actions tab, with the "Run workflow" button
+
+permissions:
+  contents: read
+  pages: write # to publish the site
+  id-token: write # to prove to Pages that this run is the one publishing
+
+concurrency:
+  group: pages # one publish at a time; a newer push replaces a waiting one
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.4.1 # Godot 4.4.1 with its export templates already installed
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make Godot's export templates visible to this user
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          cp -r /root/.local/share/godot/export_templates/. ~/.local/share/godot/export_templates/ || true
+      - name: Build the Godot version
+        run: |
+          mkdir -p site
+          godot --headless --path godot --import || true   # first import of the models; exits non-zero on warnings
+          godot --headless --path godot --export-release "Web" "$PWD/site/index.html"
+          test -f site/index.wasm                           # fail the run if nothing was exported
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the original web version into /classic
+        run: |
+          npm ci
+          npx vite build --base ./ --outDir site/classic
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
