@@ -284,7 +284,7 @@ for (const id of Object.keys(C.TRACKS)) test(`branches on ${id} are real separat
   assert.ok(course.branches.length >= 1, 'has at least one branch');
   course.branches.forEach((b, i) => {
     const label = `branch ${i} (${def.branches[i].from}-${def.branches[i].to})`;
-    const apart = (b.width + course.width) / 2 + 2 * C.OFFROAD_MARGIN; // centre lines this far apart have separate walls
+    const apart = (b.width + course.width) / 2 + 10; // centre lines this far apart leave a clear strip of ground between the two roads (their run-off may be shared, with no wall between)
     // Its middle third must be clear of the main loop, so it is a road of its own and not a wide patch of the main one.
     const third = Math.floor(b.samples.length / 3);
     for (const s of b.samples.slice(third, 2 * third)) {

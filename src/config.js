@@ -17,7 +17,7 @@ export const TURN_FADE_FROM = 16; // above this speed normal steering starts to 
 export const TURN_AT_TOP_SPEED = 0.5; // share of TURN_RATE left at MAX_SPEED; it keeps shrinking during a boost. Drifts are not weakened, so at speed a drift out-turns normal steering (0-1)
 export const STEER_RESPONSE = 5; // how fast steering moves toward the pressed direction (full lock units per second)
 export const OFFROAD_SPEED_MULT = 0.55; // top-speed multiplier while off the road
-export const OFFROAD_MARGIN = 9; // how far past the road edge a kart can go before hitting the wall (m)
+export const OFFROAD_MARGIN = 16; // how far past the road edge a kart can go before hitting the wall (m)
 export const WALL_SPEED_CAP = 13; // speed is cut to this while scraping the wall (m/s)
 export const GRIP = 7; // how fast the direction of travel catches up with where the kart points (per second); lower = more slide
 export const DRIFT_GRIP = 2.2; // the same while drifting, so the tail swings out and the kart runs wide
@@ -168,7 +168,7 @@ export const TRACKS = {
       box([22, 481], [590, 330, 20], '#b3d4e0', { y: -90, turn: 180 }), // tiled backsplash behind the counter
       box([22, 448], [590, 90, 50], '#8d6e63', { y: 130, turn: 180 }), // wall cupboards above it
       model('fridge', [488, 188], 340, { y: -90 }),
-      model('faucet', { at: 0.49, out: 34 }, 40), // the tap over the sink jump
+      model('faucet', { at: 0.49, out: 39 }, 34), // the tap over the sink jump
       model('kettle', [38, 188], 70),
       model('toaster', [-88, 88], 55),
       model('mug', [88, 300], 40),
@@ -286,7 +286,7 @@ export const TRACKS = {
     room: {
       margin: 230, ground: { pattern: 'checker', tile: 24 }, // the tiled deck round the tub
       walls: { pattern: 'checker', a: '#e1f5fe', b: '#ffffff', tile: 40, height: 460 },
-      raised: { height: 70, edge: 60, side: '#ffffff', floor: { pattern: 'checker', a: '#81d4fa', b: '#ffffff', tile: 60 } },
+      raised: { height: 70, edge: 74, side: '#ffffff', floor: { pattern: 'checker', a: '#81d4fa', b: '#ffffff', tile: 60 } },
       pool: { color: '#4fc3f7', depth: 5 },
     },
     scenery: [
@@ -467,7 +467,7 @@ export const TRACKS = {
         box([x, 238], [34, 46, 3], i % 2 ? '#ffd54f' : '#37474f', { y: 80 }), box([x, 238], [34, 46, 3], i % 3 ? '#37474f' : '#ffd54f', { y: 190 }),
       ]),
       model('dumpster', [-200, 65], 64), model('dumpster', [170, 65], 64),
-      model('streetlamp', [-30, 62], 110), model('streetlamp', [-250, 65], 110), model('streetlamp', [250, 65], 110),
+      model('streetlamp', [-30, 62], 110), model('streetlamp', [-205, 65], 90), model('streetlamp', [205, 65], 90),
       model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26),
     ],
     branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]])],
@@ -493,8 +493,8 @@ export const TRACKS = {
       ...[-130, 10, 150].map((z) => model('vanity', [-286, z], 110)), // dressing tables along one wall
       model('salonchair', [-50, -10], 110),
       model('pettub', [75, 30], 120),
-      table({ at: 0.5, out: 0 }, [90, 50, 96], '#ce93d8'), // grooming tables over the road
-      table({ at: 0.03, out: 0 }, [90, 50, 96], '#ce93d8'),
+      table({ at: 0.5, out: 0 }, [112, 50, 96], '#ce93d8'), // grooming tables over the road
+      table({ at: 0.03, out: 0 }, [112, 50, 96], '#ce93d8'),
       model('shampoo', [300, 300], 80), model('hairbrush', [300, -300], 80),
     ],
     branches: [shortcut(0.13, 0.28), alternate(0.72, 0.83, [[0.753, -54], [0.797, -54]])],
