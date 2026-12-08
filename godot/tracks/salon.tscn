@@ -1,8 +1,9 @@
-[gd_scene load_steps=34 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-pettub.glb" id="m_pettub"]
 [ext_resource type="PackedScene" path="res://models/prop-vanity.glb" id="m_vanity"]
 [ext_resource type="PackedScene" path="res://models/prop-salonchair.glb" id="m_salonchair"]
@@ -112,6 +113,11 @@ sky_color = Color(0.953, 0.898, 0.961, 1)
 gap_color = Color(0.729, 0.408, 0.784, 1)
 tunnel_color = Color(0.808, 0.576, 0.847, 1)
 shelf_color = Color(0.808, 0.576, 0.847, 1)
+ground_pattern = 1
+ground_color_b = Color(0.973, 0.733, 0.816, 1)
+ground_tile = 46.8
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 169
 
 [node name="Features" type="Node3D" parent="."]
@@ -374,6 +380,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(-65, 0, -13)
 rotation = Vector3(0, 1.571, 0)
 scale = Vector3(143, 143, 143)
+script = ExtResource("sway")
+bob = 0
+spin = 0.3
+sway = 0
 
 [node name="Model" parent="Scenery/salonchair5" instance=ExtResource("m_salonchair")]
 position = Vector3(0, 0.5, 0)

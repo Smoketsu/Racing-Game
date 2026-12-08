@@ -15,6 +15,7 @@ extends Path3D
 
 const C = preload("res://scripts/config.gd")
 const Models = preload("res://scripts/models.gd")
+const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 
 ## Road width (m).
 @export var width := 28.0:
@@ -27,6 +28,18 @@ const Models = preload("res://scripts/models.gd")
 ## Colour of the floor.
 @export var ground_color := Color("bfe3d0"):
 	set(v): ground_color = v; _queue()
+## The floor's pattern, drawn in Ground Color and Ground Color B, repeating every Ground Tile metres.
+@export_enum("plain", "checker", "planks", "stripes", "bricks") var ground_pattern := 0:
+	set(v): ground_pattern = v; _queue()
+@export var ground_color_b := Color("a8d5be"):
+	set(v): ground_color_b = v; _queue()
+@export var ground_tile := 40.0:
+	set(v): ground_tile = v; _queue()
+## Fill the inside of the loop with water (a bathtub). Pool Color is the water.
+@export var pool := false:
+	set(v): pool = v; _queue()
+@export var pool_color := Color("4fc3f7"):
+	set(v): pool_color = v; _queue()
 ## Colour of the sky and distance haze; the game applies it when the track loads.
 @export var sky_color := Color("ffe9c9")
 ## How far the floor reaches beyond the track on every side (m).
@@ -392,10 +405,30 @@ func _mesh() -> void:
 		hi = hi.max(Vector2(s.x, s.z))
 	lo -= Vector2.ONE * ground_margin
 	hi += Vector2.ONE * ground_margin
-	st.set_color(ground_color)
-	var corners := [Vector3(lo.x, -0.05, lo.y), Vector3(hi.x, -0.05, lo.y), Vector3(lo.x, -0.05, hi.y), Vector3(hi.x, -0.05, hi.y)]
-	for k in [0, 1, 2, 1, 3, 2]:
-		st.add_vertex(corners[k])
+	var floor_mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = hi - lo
+	floor_mesh.mesh = plane
+	floor_mesh.position = Vector3((lo.x + hi.x) / 2.0, -0.05, (lo.y + hi.y) / 2.0)
+	var pattern := ShaderMaterial.new()
+	pattern.shader = FLOOR_SHADER
+	pattern.set_shader_parameter("a", ground_color)
+	pattern.set_shader_parameter("b", ground_color_b)
+	pattern.set_shader_parameter("tile", ground_tile)
+	pattern.set_shader_parameter("kind", ground_pattern)
+	floor_mesh.material_override = pattern
+	extras.append(floor_mesh)
+	if pool:
+		# Water filling the inside of the loop, edged by the inner wall.
+		var centre := (lo + hi) / 2.0
+		var inner := signf(_nearest_main(centre.x, centre.y, -1)[1]) * wall  # the inner wall, as a lateral offset
+		var rim := PackedVector2Array()
+		for s in samples:
+			rim.append(Vector2(s.x + s.nx * inner, s.z + s.nz * inner))
+		var tris := Geometry2D.triangulate_polygon(rim)
+		st.set_color(pool_color)
+		for k in tris:
+			st.add_vertex(Vector3(rim[k].x, -0.03, rim[k].y))
 
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -1,8 +1,9 @@
-[gd_scene load_steps=37 format=3]
+[gd_scene load_steps=38 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-carrier.glb" id="m_carrier"]
 [ext_resource type="PackedScene" path="res://models/prop-desk.glb" id="m_desk"]
 [ext_resource type="PackedScene" path="res://models/prop-cabinet.glb" id="m_cabinet"]
@@ -121,6 +122,11 @@ sky_color = Color(0.91, 0.961, 0.914, 1)
 gap_color = Color(0.937, 0.604, 0.604, 1)
 tunnel_color = Color(0.259, 0.647, 0.961, 1)
 shelf_color = Color(0.69, 0.745, 0.773, 1)
+ground_pattern = 1
+ground_color_b = Color(0.698, 0.922, 0.949, 1)
+ground_tile = 39
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 169
 
 [node name="Features" type="Node3D" parent="."]
@@ -440,6 +446,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(-240.5, 0, 123.5)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(104, 104, 104)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.05
 
 [node name="Model" parent="Scenery/carrier5" instance=ExtResource("m_carrier")]
 position = Vector3(0, 0.403, 0)

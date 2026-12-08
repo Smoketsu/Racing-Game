@@ -1,8 +1,9 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-shampoo.glb" id="m_shampoo"]
 [ext_resource type="PackedScene" path="res://models/prop-faucet.glb" id="m_faucet"]
 [ext_resource type="PackedScene" path="res://models/prop-rubberduck.glb" id="m_rubberduck"]
@@ -97,6 +98,11 @@ sky_color = Color(0.878, 0.949, 0.945, 1)
 gap_color = Color(1, 1, 1, 1)
 tunnel_color = Color(0.957, 0.561, 0.694, 1)
 shelf_color = Color(0.925, 0.937, 0.945, 1)
+ground_pattern = 1
+ground_color_b = Color(0.702, 0.898, 0.988, 1)
+ground_tile = 31.2
+pool = true
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 96.2
 
 [node name="Features" type="Node3D" parent="."]
@@ -329,6 +335,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(-117, -6.5, 13)
 rotation = Vector3(0, 1.047, 0)
 scale = Vector3(104, 104, 104)
+script = ExtResource("sway")
+bob = 1.95
+spin = 0.15
+sway = 0.06
 
 [node name="Model" parent="Scenery/rubberduck3" instance=ExtResource("m_rubberduck")]
 position = Vector3(0, 0.434, 0)
@@ -338,6 +348,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(143, -6.5, -39)
 rotation = Vector3(0, -2.094, 0)
 scale = Vector3(65, 65, 65)
+script = ExtResource("sway")
+bob = 1.56
+spin = -0.2
+sway = 0.08
 
 [node name="Model" parent="Scenery/rubberduck4" instance=ExtResource("m_rubberduck")]
 position = Vector3(0, 0.434, 0)

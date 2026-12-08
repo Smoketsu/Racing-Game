@@ -1,8 +1,9 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-flowerpot.glb" id="m_flowerpot"]
 [ext_resource type="PackedScene" path="res://models/prop-wateringcan.glb" id="m_wateringcan"]
 [ext_resource type="PackedScene" path="res://models/prop-doghouse.glb" id="m_doghouse"]
@@ -97,6 +98,11 @@ sky_color = Color(0.702, 0.898, 0.988, 1)
 gap_color = Color(0.31, 0.765, 0.969, 1)
 tunnel_color = Color(0.475, 0.333, 0.282, 1)
 shelf_color = Color(0.631, 0.533, 0.498, 1)
+ground_pattern = 3
+ground_color_b = Color(0.612, 0.8, 0.396, 1)
+ground_tile = 65
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 195
 
 [node name="Features" type="Node3D" parent="."]
@@ -384,6 +390,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(-455, 0, 325)
 rotation = Vector3(0, 1.571, 0)
 scale = Vector3(299, 299, 299)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.02
 
 [node name="Model" parent="Scenery/tree5" instance=ExtResource("m_tree")]
 position = Vector3(0, 0.5, 0)
@@ -393,6 +403,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(403, 0, -403)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(299, 299, 299)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.02
 
 [node name="Model" parent="Scenery/tree6" instance=ExtResource("m_tree")]
 position = Vector3(0, 0.5, 0)
@@ -402,6 +416,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(104, 0, 52)
 rotation = Vector3(0, 3.142, 0)
 scale = Vector3(195, 195, 195)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.03
 
 [node name="Model" parent="Scenery/tree7" instance=ExtResource("m_tree")]
 position = Vector3(0, 0.5, 0)

@@ -1,8 +1,9 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-boxstack.glb" id="m_boxstack"]
 [ext_resource type="PackedScene" path="res://models/prop-rockinghorse.glb" id="m_rockinghorse"]
 [ext_resource type="PackedScene" path="res://models/prop-oldtrunk.glb" id="m_oldtrunk"]
@@ -85,6 +86,11 @@ sky_color = Color(0.306, 0.204, 0.18, 1)
 gap_color = Color(1, 0.878, 0.51, 1)
 tunnel_color = Color(0.788, 0.6, 0.361, 1)
 shelf_color = Color(0.365, 0.251, 0.216, 1)
+ground_pattern = 2
+ground_color_b = Color(0.631, 0.533, 0.498, 1)
+ground_tile = 39
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 117
 
 [node name="Features" type="Node3D" parent="."]
@@ -353,6 +359,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(143, 0, 93.6)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(110.5, 110.5, 110.5)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.12
 
 [node name="Model" parent="Scenery/rockinghorse9" instance=ExtResource("m_rockinghorse")]
 position = Vector3(0, 0.474, 0)

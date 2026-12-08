@@ -1,8 +1,9 @@
-[gd_scene load_steps=49 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-chair.glb" id="m_chair"]
 [ext_resource type="PackedScene" path="res://models/prop-coffeecup.glb" id="m_coffeecup"]
 [ext_resource type="PackedScene" path="res://models/prop-cupcake.glb" id="m_cupcake"]
@@ -155,6 +156,11 @@ sky_color = Color(1, 0.953, 0.878, 1)
 gap_color = Color(0.631, 0.533, 0.498, 1)
 tunnel_color = Color(0.427, 0.298, 0.255, 1)
 shelf_color = Color(0.553, 0.431, 0.388, 1)
+ground_pattern = 1
+ground_color_b = Color(1, 0.8, 0.502, 1)
+ground_tile = 57.2
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 169
 
 [node name="Features" type="Node3D" parent="."]
@@ -735,6 +741,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(32.5, 71.5, 13)
 rotation = Vector3(0, 3.142, 0)
 scale = Vector3(52, 52, 52)
+script = ExtResource("sway")
+bob = 0
+spin = 0.5
+sway = 0
 
 [node name="Model" parent="Scenery/cupcake17" instance=ExtResource("m_cupcake")]
 position = Vector3(0, 0.5, 0)

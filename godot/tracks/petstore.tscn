@@ -1,8 +1,9 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=46 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-kibblebag.glb" id="m_kibblebag"]
 [ext_resource type="PackedScene" path="res://models/prop-fishbowl.glb" id="m_fishbowl"]
 [ext_resource type="PackedScene" path="res://models/prop-aquarium.glb" id="m_aquarium"]
@@ -141,6 +142,11 @@ sky_color = Color(0.988, 0.894, 0.925, 1)
 gap_color = Color(0.302, 0.816, 0.882, 1)
 tunnel_color = Color(1, 0.596, 0, 1)
 shelf_color = Color(1, 0.655, 0.149, 1)
+ground_pattern = 1
+ground_color_b = Color(1, 0.961, 0.616, 1)
+ground_tile = 39
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 156
 
 [node name="Features" type="Node3D" parent="."]
@@ -608,6 +614,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(390, 0, 429)
 rotation = Vector3(0, -1.571, 0)
 scale = Vector3(156, 156, 156)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.07
 
 [node name="Model" parent="Scenery/birdcage36" instance=ExtResource("m_birdcage")]
 position = Vector3(0, 0.5, 0)

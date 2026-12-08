@@ -1,8 +1,9 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-teddy.glb" id="m_teddy"]
 [ext_resource type="PackedScene" path="res://models/prop-pillow.glb" id="m_pillow"]
 [ext_resource type="PackedScene" path="res://models/prop-nightstand.glb" id="m_nightstand"]
@@ -96,6 +97,11 @@ sky_color = Color(0.102, 0.137, 0.494, 1)
 gap_color = Color(1, 0.835, 0.31, 1)
 tunnel_color = Color(0.941, 0.384, 0.573, 1)
 shelf_color = Color(0.427, 0.298, 0.255, 1)
+ground_pattern = 1
+ground_color_b = Color(0.702, 0.616, 0.859, 1)
+ground_tile = 117
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 52
 
 [node name="Features" type="Node3D" parent="."]
@@ -375,6 +381,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(-143, 0, 344.5)
 rotation = Vector3(0, 3.142, 0)
 scale = Vector3(156, 156, 156)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.04
 
 [node name="Model" parent="Scenery/teddy5" instance=ExtResource("m_teddy")]
 position = Vector3(0, 0.5, 0)

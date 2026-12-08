@@ -1,8 +1,9 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
+[ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
 [ext_resource type="PackedScene" path="res://models/prop-couch.glb" id="m_couch"]
 [ext_resource type="PackedScene" path="res://models/prop-tv.glb" id="m_tv"]
 [ext_resource type="PackedScene" path="res://models/prop-bookshelf.glb" id="m_bookshelf"]
@@ -102,6 +103,11 @@ sky_color = Color(0.851, 0.925, 1, 1)
 gap_color = Color(1, 0.541, 0.396, 1)
 tunnel_color = Color(0.788, 0.6, 0.361, 1)
 shelf_color = Color(0.553, 0.353, 0.227, 1)
+ground_pattern = 2
+ground_color_b = Color(0.725, 0.478, 0.271, 1)
+ground_tile = 46.8
+pool = false
+pool_color = Color(0.31, 0.765, 0.969, 1)
 ground_margin = 260
 
 [node name="Features" type="Node3D" parent="."]
@@ -395,6 +401,10 @@ rotation = Vector3(0, -1.571, 0)
 position = Vector3(-182, 0, 136.5)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(65, 65, 65)
+script = ExtResource("sway")
+bob = 0
+spin = 0
+sway = 0.05
 
 [node name="Model" parent="Scenery/yarnbasket9" instance=ExtResource("m_yarnbasket")]
 position = Vector3(0, 0.361, 0)
