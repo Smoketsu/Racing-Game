@@ -2,27 +2,28 @@
 // touching game code. Units: metres, seconds, radians unless stated.
 
 // ---- Kart physics (src/kart.js) ----
-// Tuned against this track's size: if the track is scaled up, scale MAX_SPEED by the same factor to keep the feel.
-export const MAX_SPEED = 44; // top speed on the road with no boost (m/s)
-export const ACCEL = 14; // forward acceleration from a standstill; it fades as the kart nears top speed (m/s^2)
+// Every speed and acceleration below is tuned against the size of the tracks: when MAP_SCALE (see Tracks) changes,
+// multiply these by the same factor to keep the feel. They were last set for MAP_SCALE 1.3.
+export const MAX_SPEED = 57; // top speed on the road with no boost (m/s)
+export const ACCEL = 18; // forward acceleration from a standstill; it fades as the kart nears top speed (m/s^2)
 export const ACCEL_MIN_SHARE = 0.2; // acceleration never fades below this share of ACCEL, so top speed is actually reached (0-1)
-export const BOOST_ACCEL = 40; // acceleration while a boost is active, so boosts kick in at once (m/s^2)
-export const BRAKE_DECEL = 30; // how fast holding Brake slows the kart (m/s^2)
-export const DRAG_DECEL = 12; // how fast the kart sheds speed when above its current top speed (m/s^2)
-export const REVERSE_SPEED = 8; // top speed when reversing with Brake held (m/s)
+export const BOOST_ACCEL = 52; // acceleration while a boost is active, so boosts kick in at once (m/s^2)
+export const BRAKE_DECEL = 39; // how fast holding Brake slows the kart (m/s^2)
+export const DRAG_DECEL = 16; // how fast the kart sheds speed when above its current top speed (m/s^2)
+export const REVERSE_SPEED = 10; // top speed when reversing with Brake held (m/s)
 export const TURN_RATE = 1.6; // heading change at full steering lock (rad/s)
-export const TURN_FULL_SPEED = 8; // below this speed steering is scaled down, so a parked kart cannot spin (m/s)
-export const TURN_FADE_FROM = 12; // above this speed normal steering starts to weaken (m/s)
+export const TURN_FULL_SPEED = 10; // below this speed steering is scaled down, so a parked kart cannot spin (m/s)
+export const TURN_FADE_FROM = 16; // above this speed normal steering starts to weaken (m/s)
 export const TURN_AT_TOP_SPEED = 0.5; // share of TURN_RATE left at MAX_SPEED; it keeps shrinking during a boost. Drifts are not weakened, so at speed a drift out-turns normal steering (0-1)
 export const STEER_RESPONSE = 5; // how fast steering moves toward the pressed direction (full lock units per second)
 export const OFFROAD_SPEED_MULT = 0.55; // top-speed multiplier while off the road
 export const OFFROAD_MARGIN = 9; // how far past the road edge a kart can go before hitting the wall (m)
-export const WALL_SPEED_CAP = 10; // speed is cut to this while scraping the wall (m/s)
+export const WALL_SPEED_CAP = 13; // speed is cut to this while scraping the wall (m/s)
 export const GRIP = 7; // how fast the direction of travel catches up with where the kart points (per second); lower = more slide
 export const DRIFT_GRIP = 2.2; // the same while drifting, so the tail swings out and the kart runs wide
 
 // ---- Drift and boosts ----
-export const DRIFT_MIN_SPEED = 12; // a drift cannot start, and ends, below this speed (m/s)
+export const DRIFT_MIN_SPEED = 16; // a drift cannot start, and ends, below this speed (m/s)
 export const DRIFT_TURN_MULT = 0.7; // turn rate at full lock into a drift, as a share of normal full lock; below 1 so drifts are long sweeping arcs that fit this track's corners
 export const DRIFT_BASE = 0.6; // share of the drift turn that happens with no steering held; the rest follows the steering (0-1)
 export const DRIFT_CHARGE_TIMES = [0.8, 1.8]; // drift time needed for Purr Boost level 1 and level 2 (s)
@@ -31,7 +32,8 @@ export const BOOST_SPEED_MULT = 1.35; // top-speed multiplier during any boost
 export const PAD_BOOST_TIME = 1.0; // boost duration from driving over a Treat Strip (s)
 
 // ---- Tracks (src/track.js) ----
-export const SAMPLE_SPACING = 2.92; // distance between the evenly spaced points a track is cut into for physics and meshes (m)
+export const MAP_SCALE = 1.3; // every track's layout, room and scenery below is written at its original size and enlarged by this
+export const SAMPLE_SPACING = 3.8; // distance between the evenly spaced points a track is cut into for physics and meshes (m)
 
 // Makes a closed loop of corner points from distances to the centre, one per equal slice of a circle.
 // Loops built this way can never cross themselves.
@@ -129,7 +131,7 @@ export const TRACKS = {
       [0, 0], [100, -16], [180, 32], [195, 130], [130, 195], [145, 275],
       [65, 325], [-32, 292], [-50, 195], [-130, 162], [-162, 65], [-97, 0],
     ],
-    width: 24,
+    width: 28,
     pads: [{ at: 0.2, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }],
     jumps: [0.275, 0.935],
     bags: [0.1, 0.45, 0.76],
@@ -162,7 +164,7 @@ export const TRACKS = {
       [0, 0], [130, 0], [230, 50], [250, 160], [170, 230], [60, 190],
       [-20, 250], [-120, 300], [-230, 240], [-250, 120], [-170, 30], [-80, 5],
     ],
-    width: 24,
+    width: 28,
     pads: [{ at: 0.1, offset: 7 }, { at: 0.3, offset: -7 }, { at: 0.7, offset: 0 }],
     jumps: [0.49, 0.91],
     bags: [0.2, 0.44, 0.8],
@@ -192,7 +194,7 @@ export const TRACKS = {
   cafe: {
     name: 'Cat Cafe',
     points: ring([210, 165, 215, 170, 220, 165, 210, 170, 215, 165], 1.25, 0.95),
-    width: 24,
+    width: 28,
     colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'] },
     props: ['coffeecup', 'cupcake'],
     room: {
@@ -219,7 +221,7 @@ export const TRACKS = {
   vet: {
     name: 'The Vet',
     points: rounded([[290, 0], [290, 200], [100, 200], [30, 140], [-60, 140], [-130, 200], [-290, 200], [-290, 0]], 40),
-    width: 24,
+    width: 28,
     colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'] },
     props: ['carrier', 'pillbottle'],
     room: {
@@ -244,7 +246,7 @@ export const TRACKS = {
   bath: {
     name: 'Bathtub Bend',
     points: ring([200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 1.5, 0.7),
-    width: 24,
+    width: 28,
     colors: { road: '#5c8fbf', groundA: '#ffffff', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'] },
     props: ['rubberduck', 'soap'],
     room: {
@@ -270,7 +272,7 @@ export const TRACKS = {
   bedroom: {
     name: 'Bedroom',
     points: rounded([[220, 0], [220, 380], [40, 380], [40, 180], [-220, 180], [-220, 0]]),
-    width: 24,
+    width: 28,
     colors: { road: '#7e57c2', groundA: '#d1c4e9', groundB: '#b39ddb', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'] },
     props: ['pillow', 'slipper'],
     room: {
@@ -296,7 +298,7 @@ export const TRACKS = {
   backyard: {
     name: 'Backyard',
     points: ring([260, 215, 240, 170, 250, 200, 165, 230, 190, 250, 175, 220], 1.2, 1),
-    width: 30,
+    width: 34,
     colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'] },
     props: ['flowerpot', 'wateringcan'],
     room: {
@@ -318,7 +320,7 @@ export const TRACKS = {
   laundry: {
     name: 'Laundry Room',
     points: ring([175, 175, 175, 175, 175, 175, 175, 175], 1.5, 0.85),
-    width: 24,
+    width: 28,
     colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'] },
     props: ['sock', 'detergent'],
     room: {
@@ -344,7 +346,7 @@ export const TRACKS = {
   attic: {
     name: 'Attic',
     points: rounded([[250, 0], [250, 150], [130, 300], [10, 150], [-110, 300], [-250, 150], [-250, 0]]),
-    width: 20,
+    width: 24,
     colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'] },
     props: ['oldtrunk', 'lamp'],
     room: {
@@ -369,8 +371,8 @@ export const TRACKS = {
   },
   petstore: {
     name: 'Pet Store',
-    points: rounded([[200, 0], [200, 280], [100, 280], [100, 110], [0, 110], [0, 280], [-100, 280], [-100, 110], [-200, 110], [-200, 0]], 45),
-    width: 24,
+    points: rounded([[220, 0], [220, 280], [110, 280], [110, 110], [0, 110], [0, 280], [-110, 280], [-110, 110], [-220, 110], [-220, 0]], 50),
+    width: 28,
     colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'] },
     props: ['fishbowl', 'kibblebag'],
     room: {
@@ -379,12 +381,12 @@ export const TRACKS = {
     },
     scenery: [
       // Shelf units between the aisles, stacked with stock.
-      ...[[150, 135, '#ef5350'], [50, 255, '#42a5f5'], [-50, 150, '#66bb6a'], [-150, 255, '#ffa726']].flatMap(([x, z, color]) => [
+      ...[[165, 135, '#ef5350'], [55, 255, '#42a5f5'], [-55, 150, '#66bb6a'], [-165, 255, '#ffa726']].flatMap(([x, z, color]) => [
         box([x, z], [32, 70, 130], color, { turn: 0 }),
         model('kibblebag', [x, z - 35], 36, { y: 70 }), model('fishbowl', [x, z + 30], 30, { y: 70 }),
       ]),
       ...[-200, -60, 80, 220].map((x) => model('aquarium', [x, 345], 110)), // fish tanks along the back wall
-      model('cattree', [-275, 50], 100), model('birdcage', [275, 330], 120),
+      model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120),
     ],
     seams: [3, 0],
     hazards: [
@@ -395,7 +397,7 @@ export const TRACKS = {
   alley: {
     name: 'Alley Cat Alley',
     points: rounded([[310, 0], [310, 130], [100, 130], [40, 180], [-40, 180], [-100, 130], [-310, 130], [-310, 0], [-80, 0], [-20, -50], [60, -50], [120, 0]], 40),
-    width: 20,
+    width: 24,
     colors: { road: '#455a64', groundA: '#607d8b', groundB: '#455a64', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'] },
     props: ['trashcan', 'fishbone'],
     room: {
@@ -421,7 +423,7 @@ export const TRACKS = {
   salon: {
     name: 'Grooming Salon',
     points: ring([220, 160, 235, 180, 150, 230, 165, 240, 185, 155, 225], 1.1, 1.05),
-    width: 24,
+    width: 28,
     colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'] },
     props: ['hairbrush', 'shampoo'],
     room: {
@@ -443,6 +445,24 @@ export const TRACKS = {
     ],
   },
 };
+// Enlarge every track by MAP_SCALE: its layout, room and scenery. Road width, hazards and
+// anything measured in laps or track samples keep their written values.
+for (const t of Object.values(TRACKS)) {
+  const by = (v) => v * MAP_SCALE;
+  t.points = t.points.map((p) => p.map(by));
+  const { room } = t;
+  room.margin = by(room.margin);
+  room.ground.tile = by(room.ground.tile);
+  if (room.walls) Object.assign(room.walls, { tile: by(room.walls.tile), height: by(room.walls.height) });
+  if (room.raised) {
+    Object.assign(room.raised, { height: by(room.raised.height), edge: by(room.raised.edge) });
+    room.raised.floor.tile = by(room.raised.floor.tile);
+  }
+  for (const p of t.scenery) {
+    for (const key of ['x', 'z', 'y', 'out']) if (p[key] != null) p[key] = by(p[key]);
+    p.size = p.kind === 'model' ? by(p.size) : p.size.map(by);
+  }
+}
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
 export const RAMP_SAMPLES = 2; // length of a jump ramp, in track samples
@@ -489,7 +509,7 @@ export const MAX_PLAYERS = 8; // karts per race, humans plus bots
 export const BOT_LOOK_AHEAD = 16; // how many track samples ahead a bot aims
 export const BOT_STEER_GAIN = 4; // how hard a bot steers per radian of heading error
 export const BOT_DRIFT_ANGLE = 0.15; // heading error above which a bot starts a drift (rad)
-export const BOT_LANE_SPREAD = 7; // bots' preferred lanes are spread this far either side of the centre line (m)
+export const BOT_LANE_SPREAD = 8; // bots' preferred lanes are spread this far either side of the centre line (m)
 
 // ---- Items (src/race.js) ----
 // Each item: icon shown on the Item button, and from/to = which part of the field can
@@ -517,8 +537,8 @@ export const SLOW_TIME = 1.5; // how long Spray Bottle and Cucumber slow a kart 
 export const SLOW_SPEED_MULT = 0.6; // top-speed multiplier while slowed
 export const LASER_TIME = 2; // how long the Laser Pointer drags a kart's steering (s)
 export const LASER_PULL = 0.8; // how much steering the Laser Pointer adds toward one side (0-1)
-export const SPRAY_RANGE = 80; // Spray Bottle reaches karts ahead within this distance (m)
-export const YARN_SPEED = 65; // Yarn Ball speed, faster than a boosting kart (m/s)
+export const SPRAY_RANGE = 104; // Spray Bottle reaches karts ahead within this distance (m)
+export const YARN_SPEED = 85; // Yarn Ball speed, faster than a boosting kart (m/s)
 export const YARN_LIFE = 6; // Yarn Ball disappears after this long (s)
 export const TRAP_LIFE = 30; // Hairballs and Cucumbers disappear after this long (s)
 export const SLIP_TIME = 1.5; // how long a kart has almost no grip after a 'slip' hazard (s)
