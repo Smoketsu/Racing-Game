@@ -1,6 +1,6 @@
 // Track maths. No rendering here, so it runs in the browser, in tests and on the server.
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES, OFFROAD_MARGIN, BANK_MAX, BANK_FROM, BANK_FULL, BANK_WINDOW } from './config.js';
+import { LOCATE_WINDOW, SAMPLE_SPACING, RAMP_SAMPLES, WATER_SAMPLES, OFFROAD_MARGIN, BANK_MAX, BANK_FROM, BANK_FULL, BANK_WINDOW, JUMP_RISE, JUMP_APPROACH, JUMP_DESCENT } from './config.js';
 
 // Finds the straightest stretches of a track, for placing jumps.
 // Returns two lap fractions at least a third of a lap apart, clear of the start line and grid.
@@ -38,11 +38,12 @@ function straightestSpots(samples) {
 //   bags    - sample index of each row of Treat Bags.
 //   hazards - the track's hazards (see the builders in config.js), each with index added:
 //             the sample it starts at.
+//   tunnels - each { index, length }: the sample a tunnel starts at and how many samples long it is.
 //   branches - shortcuts and alternate routes, each { from, to, width, samples, pad }:
 //             the main-loop samples where it leaves and rejoins, its road width (m), its own
 //             samples (like the main ones, plus main: the main-loop sample each counts as for
 //             progress), and the sample its Treat Strip starts at (null = none).
-export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [], hills = [] }) {
+export function buildTrack({ points, width, pads, jumps, bags, hazards = [], branches = [], hills = [], tunnels = [] }) {
   // Cuts a curve through the given [x, z] points into evenly spaced samples.
   const cut = (through, closed) => {
     const curve = new CatmullRomCurve3(through.map(([x, z]) => new Vector3(x, 0, z)), closed, 'centripetal');
@@ -94,7 +95,6 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
   };
   const { samples, length } = cut(points, true);
   const sampleCount = samples.length;
-  shape(samples, true, width, (i) => hillAt(i / sampleCount));
   if (!jumps) {
     // Not placed by hand: jumps go on the two straightest stretches, a row of Treat Bags
     // just before each jump and one between them, and Treat Strips after each jump and between.
@@ -105,11 +105,21 @@ export function buildTrack({ points, width, pads, jumps, bags, hazards = [], bra
     pads = [{ at: wrap(j1 + 0.1), offset: -7 }, { at: wrap(j2 + 0.1), offset: 7 }, { at: (j1 + j2) / 2, offset: 0 }];
   }
   const at = (fraction) => Math.floor(fraction * sampleCount); // lap fraction to sample index
+  // Each jump sits on a rise: the road climbs to the ramp, the gap after it drops away to the
+  // floor underneath, and the road comes back down after the landing.
+  const gapEnd = RAMP_SAMPLES + WATER_SAMPLES; // samples from the foot of the ramp to the far side of the gap
+  const riseAt = (i) => Math.max(0, ...jumps.map((f) => {
+    const d = ((i - at(f)) % sampleCount + sampleCount) % sampleCount, before = sampleCount - d; // samples past the ramp's foot, and samples short of it
+    const u = before <= JUMP_APPROACH ? 1 - before / JUMP_APPROACH : d <= gapEnd ? 1 : Math.max(0, 1 - (d - gapEnd) / JUMP_DESCENT);
+    return JUMP_RISE * u * u * (3 - 2 * u);
+  }));
+  shape(samples, true, width, (i) => hillAt(i / sampleCount) + riseAt(i));
   const beside = (index, out) => { const s = samples[index]; return [s.x + s.nx * out, s.z + s.nz * out]; }; // a point out metres left of sample index
   return {
     samples, width, length,
     pads: pads.map((p) => ({ index: at(p.at), offset: p.offset })), jumps: jumps.map(at), bags: bags.map(at),
     hazards: hazards.map((h) => ({ ...h, index: at(h.at) })),
+    tunnels: tunnels.map(([f, length]) => ({ index: at(f), length })),
     branches: branches.map((def) => {
       const from = at(def.from), to = at(def.to);
       const path = cut([beside(from, 0), ...def.via.map(([f, out]) => beside(at(f), out)), beside(to, 0)], false).samples;

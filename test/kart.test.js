@@ -351,3 +351,21 @@ test('elevation: tight turns are banked, hills slow the climb, and the surface h
   const topSpeedOn = (grade) => { const k = Object.assign(createKart(track), { speed: C.MAX_SPEED, grade }); stepKart(k, idle, track, DT); return k.speed; }; // one step from top speed: drags down on a climb, speeds up on a descent
   assert.ok(topSpeedOn(0.2) < topSpeedOn(0) && topSpeedOn(0) < topSpeedOn(-0.2));
 });
+
+test('set pieces: every jump sits on a rise over a gap, and every tunnel is clear of jumps and branches', () => {
+  for (const id of Object.keys(C.TRACKS)) {
+    const course = buildTrack(C.TRACKS[id]), n = course.samples.length;
+    for (const j of course.jumps) {
+      const lip = course.samples[(j + C.RAMP_SAMPLES) % n];
+      assert.ok(lip.y >= C.JUMP_RISE - 0.01, `${id}: the road is up on its rise at the jump at ${(j / n).toFixed(2)}`);
+      assert.ok(lip.bank < 0.3, `${id}: the jump at ${(j / n).toFixed(2)} is not in a banked turn`);
+    }
+    assert.ok(course.tunnels.length >= 1, `${id} has a tunnel`);
+    for (const t of course.tunnels) {
+      for (let i = t.index; i < t.index + t.length; i++) {
+        assert.ok(!course.jumps.some((j) => (i - j + n) % n < C.RAMP_SAMPLES + C.WATER_SAMPLES + 4 || (j - i + n) % n < 6), `${id}: a tunnel covers a jump`);
+        assert.ok(!course.branches.some((b) => i % n >= b.from - 4 && i % n <= b.to + 4), `${id}: a branch joins inside a tunnel`);
+      }
+    }
+  }
+});

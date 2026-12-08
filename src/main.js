@@ -179,6 +179,7 @@ let trackId = null; // its id in C.TRACKS
 let mapPath = null; // the track outline for the minimap, in minimap pixels
 let ribbonRoad = null; // the road ribbon() draws along: { samples, open } - the main loop, or a branch (open = does not join up with itself)
 let ribbonGap = null; // (sample, lateral of one edge, lateral of the other) => true where ribbon() should leave a gap: kerbs and walls that would block another road
+let ribbonHole = null; // per-sample flags for the road being drawn: true where ribbon() leaves it out altogether (the gap after a jump)
 let hazardLooks = []; // hazardLooks[i] draws track.hazards[i]: a mover's model, or a zone's patch on the road
 let toMap = null; // converts a world position to minimap pixels: (x, z) -> [px, py]
 
@@ -197,7 +198,7 @@ function ribbon(a, b, color, start = 0, count = undefined, dash = 0) {
     // Heights are measured up from the road surface, which rises with hills and tilts with banking; a[2] or b[2] true = from the floor instead.
     const ya = a[2] ? a[1] : a[1] + s.y - a[0] * s.slope, yb = b[2] ? b[1] : b[1] + s.y - b[0] * s.slope;
     pos.push(s.x + s.nx * a[0], ya, s.z + s.nz * a[0], s.x + s.nx * b[0], yb, s.z + s.nz * b[0]);
-    if (i < count && !(dash && Math.floor(i / dash) % 2) && !ribbonGap?.(s, a[0], b[0])) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    if (i < count && !(dash && Math.floor(i / dash) % 2) && !ribbonGap?.(s, a[0], b[0]) && !ribbonHole?.[(start + i) % n]) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -223,7 +224,10 @@ function showTrack(id) {
   const [band, lineCount] = C.TRACKS[id].seams;
   const seam = new THREE.Color(colors.road).multiplyScalar(0.72); // the darker shade of the surface pattern
   const roads = [{ samples: track.samples, width: track.width, open: false }, ...track.branches.map((b) => ({ ...b, open: true }))];
+  const n = track.samples.length;
+  const pit = track.samples.map((_, i) => track.jumps.some((j) => (i - j - C.RAMP_SAMPLES + n) % n < C.WATER_SAMPLES)); // true for samples in the gap after a jump
   for (const road of roads) {
+    ribbonHole = road.open ? null : pit; // the main loop has no road, kerbs or walls across its gaps
     const edge = road.width / 2, side0 = edge + C.OFFROAD_MARGIN; // this road: centre line to road edge, and to wall
     ribbonRoad = road;
     // Kerbs and walls stop where they would stand on another road, which opens the junctions.
@@ -258,6 +262,7 @@ function showTrack(id) {
   }
   ribbonRoad = roads[0]; // everything below is drawn along the main loop
   ribbonGap = null;
+  ribbonHole = null;
   ribbon([-half, 0.045], [half, 0.045], '#ffffff', 0, 1); // start / finish line
   for (const j of track.jumps) {
     // Ramp: one sloped panel across the road, from the ground up to rampTop.
@@ -270,15 +275,47 @@ function showTrack(id) {
     ], 3));
     geo.setIndex([0, 1, 2, 1, 3, 2]);
     trackGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ff9d3c', side: THREE.DoubleSide })));
-    ribbon([-half, 0.05], [half, 0.05], colors.water, j + C.RAMP_SAMPLES, C.WATER_SAMPLES); // the gap to jump over
+    // The gap: a pit as deep as the rise the jump sits on, with the track's "water" colour at the bottom.
+    const gap = j + C.RAMP_SAMPLES; // first sample of the gap
+    ribbon([-wall, 0.3 - C.JUMP_RISE], [wall, 0.3 - C.JUMP_RISE], colors.water, gap, C.WATER_SAMPLES);
+    for (const side of [-1, 1]) ribbon([side * wall, 0], [side * wall, -C.JUMP_RISE], seam, gap, C.WATER_SAMPLES); // the pit's sides
+    for (const end of [gap, gap + C.WATER_SAMPLES]) { // the cut faces of the road at each end of the gap
+      const e = track.samples[end % n];
+      const face = new THREE.BufferGeometry();
+      face.setAttribute('position', new THREE.Float32BufferAttribute([
+        e.x - e.nx * wall, e.y, e.z - e.nz * wall, e.x + e.nx * wall, e.y, e.z + e.nz * wall,
+        e.x - e.nx * wall, e.y - C.JUMP_RISE, e.z - e.nz * wall, e.x + e.nx * wall, e.y - C.JUMP_RISE, e.z + e.nz * wall,
+      ], 3));
+      face.setIndex([0, 1, 2, 1, 3, 2]);
+      trackGroup.add(new THREE.Mesh(face, new THREE.MeshBasicMaterial({ color: seam, side: THREE.DoubleSide })));
+    }
+    // A hoop over the middle of the gap, to fly through.
+    const mid = track.samples[(gap + C.WATER_SAMPLES / 2) % n];
+    const hoop = toon(new THREE.TorusGeometry(C.HOOP_RADIUS, 1.3, 8, 32), colors.props[1], 1.01);
+    hoop.position.set(mid.x, mid.y + 4, mid.z);
+    hoop.rotation.y = Math.atan2(mid.tx, mid.tz); // facing along the road
+    trackGroup.add(hoop);
   }
   for (const p of track.pads) {
     ribbon([p.offset - C.PAD_WIDTH / 2, 0.05], [p.offset + C.PAD_WIDTH / 2, 0.05], '#ffd23f', p.index, C.PAD_SAMPLES); // Treat Strip
   }
 
+  // Tunnels: side walls, a sloping shoulder each side and a flat roof, with darker ribs inside that flash past.
+  const [sideTop, roofTop] = C.TUNNEL_HEIGHT;
+  const tunnelColor = colors.tunnel ?? colors.props[2], rib = new THREE.Color(tunnelColor).multiplyScalar(0.7);
+  for (const t of track.tunnels) {
+    const inset = wall * 0.45; // half the width of the flat roof
+    const panels = [[[-wall, 1.2], [-wall, sideTop]], [[-wall, sideTop], [-inset, roofTop]], [[-inset, roofTop], [inset, roofTop]], [[inset, roofTop], [wall, sideTop]], [[wall, sideTop], [wall, 1.2]]];
+    for (const [a, b] of panels) {
+      const panel = ribbon(a, b, tunnelColor, t.index, t.length);
+      if (C.TRACKS[id].glassTunnel) Object.assign(panel.material, { transparent: true, opacity: 0.35, depthWrite: false });
+      const shrink = ([lateral, y]) => [lateral * 0.995, y - 0.05]; // just inside the panel
+      ribbon(shrink(a), shrink(b), rib, t.index, t.length, 2);
+    }
+  }
+
   // Hazards. Movers get a model that drawHazards moves each frame; zones get a patch on the
   // road that drawHazards brightens while the zone is on, and a model at the roadside.
-  const n = track.samples.length;
   const beside = (index, lateral) => { // world position of a point beside sample index, lateral metres left of the centre line
     const s = track.samples[index % n];
     return [s.x + s.nx * lateral, s.y - lateral * s.slope, s.z + s.nz * lateral];
@@ -472,7 +509,7 @@ function makeKart(driver) {
   const shield = part(new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 12), shieldMat), 0, 1.4, 0, group);
   const dot = part(new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), dotMat), 0, 0.3, 5, group);
   kartGroup.add(group);
-  return { group, body, sparks, flame, shadow, shield, dot, hop: 0, wasDrifting: false };
+  return { group, body, sparks, flame, shadow, shield, dot, hop: 0, wasDrifting: false, sink: 0 };
 }
 
 // ---- Treat Bags and loose items ----
@@ -673,7 +710,10 @@ function drawRace(dt) {
     const m = models[i];
     // Karts simulated elsewhere glide to their reported position, hiding network jitter.
     const ground = groundAt(track, k.x, k.z, k.trackIndex); // the road surface under this kart
-    m.group.position.lerp(modelTarget.set(k.x, k.y + ground.y, k.z), firstFrame || !k.remote ? 1 : ease(C.NET_SMOOTHING));
+    // A kart on the ground in the gap after a jump has fallen in: draw it down in the pit.
+    const fallen = k.y === 0 && k.branch < 0 && track.jumps.some((j) => (k.trackIndex - j - C.RAMP_SAMPLES + track.samples.length) % track.samples.length < C.WATER_SAMPLES);
+    m.sink += ((fallen ? C.JUMP_RISE - 0.5 : 0) - m.sink) * ease(10);
+    m.group.position.lerp(modelTarget.set(k.x, k.y + ground.y - m.sink, k.z), firstFrame || !k.remote ? 1 : ease(C.NET_SMOOTHING));
     m.group.rotation.y = k.heading;
     // Tilt with the road: nose up on a climb, leaning with the banking (assumes the kart points roughly along the road).
     m.group.rotation.x += (-Math.atan(ground.grade) - m.group.rotation.x) * ease(10);

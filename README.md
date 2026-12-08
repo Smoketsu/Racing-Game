@@ -78,7 +78,7 @@ Drift sparks turn blue, then orange, as the boost charges.
 | `tools/models.mjs` | Generates the 3D models with Tripo and shrinks them into `public/models/`. Not part of the game. |
 | `public/models/` | The game's 3D models, one small `.glb` file each. |
 | `server.js` | Game server: serves the built game and runs the rooms. |
-| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, branches, hills and banking, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
+| `test/kart.test.js` | Checks laps and a full bot race on every track, scenery placement, branches, hills and banking, set pieces, the hazard rules, drift boosts, walls, jumps, items, kart stats, a full 8-kart race, and that a phone following the server sees the same race. |
 
 ## Rooms
 
@@ -128,6 +128,19 @@ furniture, and that shortcuts really are shorter.
 `MAP_SCALE` (1.3) in `src/config.js`. Speeds, accelerations and road widths
 were raised by about the same factor so driving feels the same; change them
 together.
+
+## Set pieces
+
+- **Jumps over gaps.** The road climbs 6 m to each ramp and the road after it is
+  missing: a pit down to the floor, coloured per track (sink water, spilled
+  coffee, and so on), with a hoop over the middle to fly through. A kart that
+  falls short drops into the pit and is slowed until it drives out the far side.
+- **Tunnels.** Each track has one, themed by colour: a cereal box (Kitchen), a
+  cardboard box (Living Room, Attic), under the counter (Cat Cafe), a pet
+  carrier (The Vet), a rolled towel (Bathtub), under the blanket (Bedroom), a
+  hollow log (Backyard), an air duct (Laundry), a see-through hamster tube
+  round a hairpin (Pet Store), a drain pipe (Alley) and a hood dryer (Salon).
+  They are one line per track (`tunnels` in `TRACKS`, `src/config.js`).
 
 ## Hills and banking
 

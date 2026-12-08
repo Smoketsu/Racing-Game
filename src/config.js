@@ -125,7 +125,7 @@ export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
 //   jumps  - where each jump ramp starts, as a fraction of one lap; a strip of water follows each
 //   bags   - where each row of Treat Bags sits, as a fraction of one lap
 //            (pads, jumps and bags may be left out: buildTrack then places them on the straightest stretches)
-//   colors - road, the two ground checker colours, sky/fog, the strip after jumps, and the trackside props
+//   colors - road, the two ground colours, sky/fog, the bottom of the gap after each jump, the trackside props, and the tunnel
 //   props  - the two 3D models scattered beside this track and stood as giant gate posts along it (public/models/prop-<id>.glb)
 //   seams  - the road's surface pattern as [band, lines]: the road is shaded in alternating bands "band"
 //            samples long (0 = none: carpet, tarmac), with "lines" thin lines running along it (tiles need both, planks only bands)
@@ -140,6 +140,8 @@ export const SHORTCUT_WIDTH = 14; // road width of a shortcut (m)
 //              pool   - { color, depth }: the inside of the loop is sunk and filled with water
 //   scenery - furniture and fittings placed by hand (see the builders above)
 //   branches - shortcuts and alternate routes (see the builders above)
+//   tunnels - tunnels over the road as [at, length] pairs: lap fraction where each starts, and its length in track samples.
+//            colors.tunnel is their colour; glassTunnel: true makes them see-through (a hamster tube)
 //   hills  - the road's height round the lap as [at, height] pairs: lap fraction and metres above the floor;
 //            it rises and falls smoothly between them, and is flat at the last height round to the first.
 //            Banking on tight turns is added automatically on top (see BANK_MAX).
@@ -148,31 +150,32 @@ export const TRACKS = {
   kitchen: {
     name: 'Kitchen Counter',
     points: [
-      [0, 0], [100, -16], [180, 32], [195, 130], [130, 195], [145, 275],
-      [65, 325], [-32, 292], [-50, 195], [-130, 162], [-162, 65], [-97, 0],
+      [0, 0], [125, -20], [225, 40], [244, 163], [163, 244], [181, 344],
+      [81, 406], [-40, 365], [-63, 244], [-163, 203], [-203, 81], [-121, 0],
     ],
     width: 28,
-    pads: [{ at: 0.13, offset: -7 }, { at: 0.55, offset: 7 }, { at: 0.85, offset: 0 }], // the first is early, so its boost is over before the sink jump and the tight turn after it
-    jumps: [0.275, 0.935],
-    bags: [0.1, 0.45, 0.76],
-    colors: { road: '#6b5b95', groundA: '#e3bd8b', groundB: '#c99a63', sky: '#fff3df', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'] },
+    pads: [{ at: 0.13, offset: -7 }, { at: 0.57, offset: 7 }, { at: 0.8, offset: 0 }],
+    jumps: [0.47, 0.89], // on the only two straight stretches: a jump in a bend throws karts wide
+    bags: [0.1, 0.43, 0.76],
+    colors: { road: '#6b5b95', groundA: '#e3bd8b', groundB: '#c99a63', sky: '#fff3df', water: '#4fc3f7', props: ['#ff6f61', '#ffd23f', '#88b04b', '#92a8d1', '#f7cac9'], tunnel: '#ffca28' },
     props: ['mug', 'toaster'],
     room: {
-      margin: 330, ground: { pattern: 'planks', tile: 28 }, // a butcher-block counter top
+      margin: 370, ground: { pattern: 'planks', tile: 28 }, // a butcher-block counter top
       walls: { pattern: 'checker', a: '#fff8e7', b: '#ffe9c4', tile: 50, height: 560 },
-      raised: { height: 90, edge: 45, side: '#f4f1ea', floor: { pattern: 'checker', a: '#f5f5f5', b: '#4a4a4a', tile: 80 } },
+      raised: { height: 90, edge: 60, side: '#f4f1ea', floor: { pattern: 'checker', a: '#f5f5f5', b: '#4a4a4a', tile: 80 } },
     },
     scenery: [
-      box([18, 385], [470, 330, 20], '#b3d4e0', { y: -90, turn: 180 }), // tiled backsplash behind the counter
-      box([18, 352], [470, 90, 50], '#8d6e63', { y: 130, turn: 180 }), // wall cupboards above it
-      model('fridge', [390, 150], 340, { y: -90 }),
-      model('faucet', { at: 0.3, out: -50 }, 70), // the tap over the sink jump
-      model('kettle', [30, 150], 70),
-      model('toaster', [-70, 70], 55),
-      model('mug', [70, 240], 40),
+      box([22, 481], [590, 330, 20], '#b3d4e0', { y: -90, turn: 180 }), // tiled backsplash behind the counter
+      box([22, 448], [590, 90, 50], '#8d6e63', { y: 130, turn: 180 }), // wall cupboards above it
+      model('fridge', [488, 188], 340, { y: -90 }),
+      model('faucet', { at: 0.49, out: 34 }, 40), // the tap over the sink jump
+      model('kettle', [38, 188], 70),
+      model('toaster', [-88, 88], 55),
+      model('mug', [88, 300], 40),
     ],
     branches: [shortcut(0.36, 0.52), alternate(0.06, 0.17, [[0.093, -54], [0.137, -54]])],
-    hills: [[0.44, 0], [0.52, 6], [0.6, 6], [0.7, 0]],
+    tunnels: [[0.76, 22]], // a cereal box lying on its side
+    hills: [[0.56, 0], [0.62, 6], [0.68, 6], [0.74, 0]],
     seams: [3, 3],
     hazards: [
       // Stove burners: they glow on and off; a cat that drives over a hot one jumps and is slowed.
@@ -190,7 +193,7 @@ export const TRACKS = {
     pads: [{ at: 0.1, offset: 7 }, { at: 0.3, offset: -7 }, { at: 0.7, offset: 0 }],
     jumps: [0.49, 0.91],
     bags: [0.2, 0.44, 0.8],
-    colors: { road: '#7a4b3a', groundA: '#d9a066', groundB: '#b97a45', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'] },
+    colors: { road: '#7a4b3a', groundA: '#d9a066', groundB: '#b97a45', sky: '#d9ecff', water: '#ff8a65', props: ['#c0392b', '#e6b89c', '#5d737e', '#f4d35e', '#8e7dbe'], tunnel: '#c9995c' },
     props: ['couch', 'yarnbasket'],
     room: {
       margin: 200, ground: { pattern: 'planks', tile: 36 }, // wooden floorboards
@@ -207,6 +210,7 @@ export const TRACKS = {
       model('yarnbasket', [-140, 105], 50),
     ],
     branches: [shortcut(0.12, 0.28), alternate(0.3, 0.46, [[0.348, 54], [0.412, 54]])],
+    tunnels: [[0.62, 30]], // a cardboard box
     hills: [[0.36, 0], [0.44, 8], [0.52, 0]],
     seams: [2, 0],
     hazards: [
@@ -219,7 +223,7 @@ export const TRACKS = {
     name: 'Cat Cafe',
     points: ring([210, 165, 215, 170, 220, 165, 210, 170, 215, 165], 1.25, 0.95),
     width: 28,
-    colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'] },
+    colors: { road: '#8d6e63', groundA: '#ffe0b2', groundB: '#ffcc80', sky: '#fff3e0', water: '#a1887f', props: ['#f48fb1', '#fff59d', '#bcaaa4', '#80cbc4', '#ffab91'], tunnel: '#6d4c41' },
     props: ['coffeecup', 'cupcake'],
     room: {
       margin: 130, ground: { pattern: 'checker', tile: 44 }, // cafe floor tiles
@@ -237,6 +241,7 @@ export const TRACKS = {
       model('espresso', [-80, 270], 80, { y: 60 }), model('cupcake', [40, 270], 45, { y: 60 }), model('coffeecup', [110, 270], 40, { y: 60 }),
     ],
     branches: [shortcut(0.73, 0.88), alternate(0.37, 0.52, [[0.415, 54], [0.475, 54]])],
+    tunnels: [[0.186, 20]], // under the counter
     hills: [[0.18, 0], [0.26, 7], [0.34, 0], [0.58, 0], [0.66, 7], [0.74, 0]],
     seams: [4, 3],
     hazards: [
@@ -248,7 +253,7 @@ export const TRACKS = {
     name: 'The Vet',
     points: rounded([[290, 0], [290, 200], [100, 200], [30, 140], [-60, 140], [-130, 200], [-290, 200], [-290, 0]], 40),
     width: 28,
-    colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'] },
+    colors: { road: '#607d8b', groundA: '#e0f7fa', groundB: '#b2ebf2', sky: '#e8f5e9', water: '#ef9a9a', props: ['#4dd0e1', '#ffffff', '#ef5350', '#a5d6a7', '#90caf9'], tunnel: '#42a5f5' },
     props: ['carrier', 'pillbottle'],
     room: {
       margin: 130, ground: { pattern: 'checker', tile: 30 }, // clinic floor tiles
@@ -264,6 +269,7 @@ export const TRACKS = {
       box([0, 333], [50, 16, 5], '#ef5350', { y: 120 }), box([0, 333], [16, 50, 5], '#ef5350', { y: 103 }), // red cross
     ],
     branches: [shortcut(0.12, 0.26), alternate(0.3, 0.48, [[0.354, 54], [0.426, 54]])],
+    tunnels: [[0.7, 26]], // a pet carrier
     hills: [[0.42, 0], [0.5, 9], [0.58, 0]],
     seams: [0, 3],
     hazards: [
@@ -275,7 +281,7 @@ export const TRACKS = {
     name: 'Bathtub Bend',
     points: ring([200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 1.5, 0.7),
     width: 28,
-    colors: { road: '#5c8fbf', groundA: '#ffffff', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'] },
+    colors: { road: '#5c8fbf', groundA: '#ffffff', groundB: '#b3e5fc', sky: '#e0f2f1', water: '#ffffff', props: ['#ffee58', '#f8bbd0', '#81d4fa', '#ffffff', '#ce93d8'], tunnel: '#f48fb1' },
     props: ['rubberduck', 'soap'],
     room: {
       margin: 230, ground: { pattern: 'checker', tile: 24 }, // the tiled deck round the tub
@@ -291,6 +297,7 @@ export const TRACKS = {
       box([0, -290], [260, 1, 120], '#f8bbd0', { y: -70, turn: 0 }), // bath mat on the floor
     ],
     branches: [shortcut(0.11, 0.3), shortcut(0.7, 0.86), alternate(0.34, 0.52, [[0.394, 54], [0.466, 54]])],
+    tunnels: [[0.58, 26]], // a rolled-up towel
     hills: [[0.1, 0], [0.25, 8], [0.4, 0], [0.6, 0], [0.75, 8], [0.9, 0]],
     seams: [2, 5],
     hazards: [
@@ -303,7 +310,7 @@ export const TRACKS = {
     name: 'Bedroom',
     points: rounded([[220, 0], [220, 380], [40, 380], [40, 180], [-220, 180], [-220, 0]]),
     width: 28,
-    colors: { road: '#7e57c2', groundA: '#d1c4e9', groundB: '#b39ddb', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'] },
+    colors: { road: '#7e57c2', groundA: '#d1c4e9', groundB: '#b39ddb', sky: '#1a237e', water: '#ffd54f', props: ['#f06292', '#9575cd', '#fff176', '#4fc3f7', '#ffb74d'], tunnel: '#f06292' },
     props: ['pillow', 'slipper'],
     room: {
       margin: 300, ground: { pattern: 'checker', tile: 90 }, // patchwork quilt
@@ -320,6 +327,7 @@ export const TRACKS = {
       box([5, -150], [300, 1, 130], '#f06292', { y: -60, turn: 0 }), // bedside rug
     ],
     branches: [shortcut(0.28, 0.45), alternate(0.05, 0.15, [[0.08, -54], [0.12, -54]])],
+    tunnels: [[0.78, 28]], // under the blanket
     hills: [[0.08, 0], [0.16, 6], [0.24, 0], [0.46, 0], [0.54, 6], [0.62, 0], [0.74, 0], [0.82, 7], [0.9, 0]],
     seams: [0, 0],
     hazards: [
@@ -331,7 +339,7 @@ export const TRACKS = {
     name: 'Backyard',
     points: ring([260, 215, 240, 170, 250, 200, 165, 230, 190, 250, 175, 220], 1.2, 1),
     width: 34,
-    colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'] },
+    colors: { road: '#8d6e63', groundA: '#aed581', groundB: '#9ccc65', sky: '#b3e5fc', water: '#4fc3f7', props: ['#ef5350', '#ffee58', '#ab47bc', '#ff7043', '#66bb6a'], tunnel: '#795548' },
     props: ['flowerpot', 'wateringcan'],
     room: {
       margin: 150, ground: { pattern: 'stripes', tile: 50 }, // mown lawn
@@ -344,6 +352,7 @@ export const TRACKS = {
       model('wateringcan', [-120, 40], 60), model('flowerpot', [-350, -310], 80),
     ],
     branches: [shortcut(0.26, 0.41), alternate(0.04, 0.18, [[0.082, 54], [0.138, 54]])],
+    tunnels: [[0.87, 22]], // a hollow log
     hills: [[0.08, 0], [0.22, 10], [0.36, 2], [0.56, 12], [0.76, 0]],
     seams: [5, 0],
     hazards: [
@@ -355,7 +364,7 @@ export const TRACKS = {
     name: 'Laundry Room',
     points: ring([175, 175, 175, 175, 175, 175, 175, 175], 1.5, 0.85),
     width: 28,
-    colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'] },
+    colors: { road: '#546e7a', groundA: '#f5f5f5', groundB: '#e0e0e0', sky: '#e3f2fd', water: '#81d4fa', props: ['#42a5f5', '#ffffff', '#ffca28', '#ec407a', '#26a69a'], tunnel: '#b0bec5' },
     props: ['sock', 'detergent'],
     room: {
       margin: 125, ground: { pattern: 'checker', tile: 36 }, // utility-room floor tiles
@@ -370,6 +379,7 @@ export const TRACKS = {
       ...[-210, -120, -30, 60, 150].map((x) => model('sock', [x, -60], 50, { y: 46, turn: 0 })),
     ],
     branches: [shortcut(0.14, 0.33), shortcut(0.7, 0.86), alternate(0.43, 0.57, [[0.472, -54], [0.528, -54]])],
+    tunnels: [[0.6, 22]], // a steel air duct
     hills: [[0.22, 0], [0.38, 7], [0.54, 0]],
     seams: [4, 3],
     hazards: [
@@ -383,7 +393,7 @@ export const TRACKS = {
     name: 'Attic',
     points: rounded([[250, 0], [250, 150], [130, 300], [10, 150], [-110, 300], [-250, 150], [-250, 0]]),
     width: 24,
-    colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'] },
+    colors: { road: '#6d4c41', groundA: '#bcaaa4', groundB: '#a1887f', sky: '#4e342e', water: '#ffe082', props: ['#8d6e63', '#ffcc80', '#90a4ae', '#a1887f', '#d7ccc8'], tunnel: '#c9995c' },
     props: ['oldtrunk', 'lamp'],
     room: {
       margin: 90, ground: { pattern: 'planks', tile: 30 }, // bare floorboards
@@ -400,6 +410,7 @@ export const TRACKS = {
       model('oldtrunk', [-300, 300], 90),
     ],
     branches: [shortcut(0.1, 0.3), alternate(0.36, 0.52, [[0.408, -54], [0.472, -54]])],
+    tunnels: [[0.6, 30]], // a cardboard box
     hills: [[0.05, 0], [0.3, 14], [0.62, 14], [0.88, 0]],
     seams: [1, 0],
     hazards: [
@@ -414,7 +425,7 @@ export const TRACKS = {
     jumps: [0.21, 0.87],
     bags: [0.15, 0.81, 0.54],
     width: 28,
-    colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'] },
+    colors: { road: '#00897b', groundA: '#fff9c4', groundB: '#fff59d', sky: '#fce4ec', water: '#4dd0e1', props: ['#ff7043', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'], tunnel: '#ff9800' },
     props: ['fishbowl', 'kibblebag'],
     room: {
       margin: 120, ground: { pattern: 'checker', tile: 30 }, // shop floor tiles
@@ -430,6 +441,8 @@ export const TRACKS = {
       model('cattree', [-300, 50], 100), model('birdcage', [300, 330], 120),
     ],
     branches: [shortcut(0.79, 0.91), alternate(0.03, 0.13, [[0.06, -54], [0.1, -54]])],
+    tunnels: [[0.29, 22]], // a see-through hamster tube
+    glassTunnel: true,
     hills: [[0.28, 0], [0.35, 8], [0.42, 0], [0.57, 0], [0.64, 8], [0.71, 0]],
     seams: [3, 0],
     hazards: [
@@ -441,7 +454,7 @@ export const TRACKS = {
     name: 'Alley Cat Alley',
     points: rounded([[310, 0], [310, 130], [100, 130], [40, 180], [-40, 180], [-100, 130], [-310, 130], [-310, 0], [-80, 0], [-20, -50], [60, -50], [120, 0]], 40),
     width: 24,
-    colors: { road: '#455a64', groundA: '#607d8b', groundB: '#455a64', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'] },
+    colors: { road: '#455a64', groundA: '#607d8b', groundB: '#455a64', sky: '#263238', water: '#ffd54f', props: ['#546e7a', '#8d6e63', '#ffb300', '#90a4ae', '#6d4c41'], tunnel: '#37474f' },
     props: ['trashcan', 'fishbone'],
     room: {
       margin: 60, ground: { pattern: 'bricks', tile: 14 }, // cobbles
@@ -458,6 +471,7 @@ export const TRACKS = {
       model('trashcan', [60, 70], 34), model('fishbone', [-110, 60], 26),
     ],
     branches: [shortcut(0.24, 0.45), shortcut(0.54, 0.65), alternate(0.65, 0.78, [[0.689, 54], [0.741, 54]])],
+    tunnels: [[0.83, 28]], // a drain pipe
     hills: [[0.28, 0], [0.35, 9], [0.42, 0], [0.78, 0], [0.85, 9], [0.92, 0]],
     seams: [0, 0],
     hazards: [
@@ -469,7 +483,7 @@ export const TRACKS = {
     name: 'Grooming Salon',
     points: ring([220, 160, 235, 180, 150, 230, 165, 240, 185, 155, 225], 1.1, 1.05),
     width: 28,
-    colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'] },
+    colors: { road: '#ec407a', groundA: '#fce4ec', groundB: '#f8bbd0', sky: '#f3e5f5', water: '#ba68c8', props: ['#f06292', '#ba68c8', '#4dd0e1', '#fff176', '#ffffff'], tunnel: '#ce93d8' },
     props: ['hairbrush', 'shampoo'],
     room: {
       margin: 130, ground: { pattern: 'checker', tile: 36 }, // salon floor tiles
@@ -484,6 +498,7 @@ export const TRACKS = {
       model('shampoo', [300, 300], 80), model('hairbrush', [300, -300], 80),
     ],
     branches: [shortcut(0.13, 0.28), alternate(0.72, 0.83, [[0.753, -54], [0.797, -54]])],
+    tunnels: [[0.31, 22]], // a salon hood dryer
     hills: [[0.3, 0], [0.4, 8], [0.5, 0]],
     seams: [2, 2],
     hazards: [
@@ -513,8 +528,13 @@ for (const t of Object.values(TRACKS)) {
 export const PAD_WIDTH = 6; // width of a Treat Strip, a quarter of the road, so only one or two karts fit (m)
 export const PAD_SAMPLES = 5; // length of a Treat Strip, in track samples
 export const RAMP_SAMPLES = 2; // length of a jump ramp, in track samples
-export const WATER_SAMPLES = 6; // length of the water after a ramp, in track samples; karts that land in it are slowed like off-road
-export const JUMP_SPEED = 9; // upward speed a ramp gives a kart at top speed; slower karts get less, so they fall short (m/s)
+export const WATER_SAMPLES = 8; // length of the gap after a ramp, in track samples; karts that fall into it are slowed like off-road
+export const JUMP_SPEED = 11; // upward speed a ramp gives a kart at top speed; slower karts get less, so they fall short (m/s)
+export const JUMP_RISE = 6; // how far the road climbs to each jump, which is also how deep the gap after the ramp is (m)
+export const JUMP_APPROACH = 18; // the climb to a jump starts this many samples before the ramp
+export const JUMP_DESCENT = 24; // after the gap the road takes this many samples to come back down
+export const HOOP_RADIUS = 15; // radius of the hoop karts fly through over each gap (m)
+export const TUNNEL_HEIGHT = [9, 14]; // height of a tunnel's side walls, and of its flat roof (m)
 export const GRAVITY = 25; // how fast airborne karts are pulled back down (m/s^2)
 export const LOCATE_WINDOW = 12; // how many samples either side of the kart's last position are searched each frame
 
