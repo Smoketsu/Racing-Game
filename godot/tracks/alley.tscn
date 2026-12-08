@@ -167,6 +167,7 @@ sky_color = Color(0.149, 0.196, 0.22, 1)
 gap_color = Color(1, 0.835, 0.31, 1)
 tunnel_color = Color(0.216, 0.278, 0.31, 1)
 shelf_color = Color(0.216, 0.278, 0.31, 1)
+shelf_props = Array[String](["trashcan", "fishbone"])
 ground_pattern = 4
 ground_color_b = Color(0.271, 0.353, 0.392, 1)
 ground_tile = 18.2

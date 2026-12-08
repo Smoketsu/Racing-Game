@@ -74,6 +74,7 @@ sky_color = Color(0.89, 0.949, 0.992, 1)
 gap_color = Color(0.506, 0.831, 0.98, 1)
 tunnel_color = Color(0.69, 0.745, 0.773, 1)
 shelf_color = Color(0.69, 0.745, 0.773, 1)
+shelf_props = Array[String](["sock", "detergent"])
 ground_pattern = 1
 ground_color_b = Color(0.878, 0.878, 0.878, 1)
 ground_tile = 46.8

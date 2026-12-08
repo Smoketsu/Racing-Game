@@ -120,6 +120,12 @@ const SKY_LAUNCH_SPEED := 48.0  ## the spring pad also brings a slower kart up t
 const SKY_MARGIN := 3.0  ## run-off between the edge of an elevated road and its guard rail (m)
 const DROP_STEP := 1.5  ## a kart on the ground whose road drops away by more than this in one step is in the air (m)
 const BRANCH_BLEND := 12  ## a branch's surface eases into the main road's over this many samples at each end
+const BOT_DODGE_AHEAD := 40.0  ## a bot swerves for a moving hazard this close in front of it (m)
+const BOT_DODGE := 0.7  ## how hard it steers away (0-1 of full lock)
+const SHELF_EXTRA := 10.0  ## a skyway's shelf is this much wider than its road on one side, to hold the track's props (m)
+const SHELF_PROP_EVERY := 8  ## one prop stands on the shelf every this many samples
+const SHELF_PROP_SIZE := 7.0  ## how big those props are (m)
+const OUTLINE := 0.012  ## thickness of the dark outline round models, in the model's own units (most models are about 1 unit across)
 const BOT_PAD_AHEAD := 26  ## a bot heading for a skyway starts steering at its spring pad this many samples before it
 const LAPS := 3  ## laps per race
 

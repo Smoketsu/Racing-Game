@@ -22,6 +22,7 @@ static func fitted(id: String, target: float, axis := "max") -> Node3D:
 		holder.add_child(stand_in)
 		return holder
 	var inner: Node3D = load(path).instantiate()
+	_toon(inner)
 	inner.rotation.y = C.MODEL_YAW.get(id, C.MODEL_FACING)
 	var found := [null]  # the model's bounding box once turned, filled in by _bounds
 	_bounds(inner, Transform3D.IDENTITY, found)
@@ -43,3 +44,24 @@ static func _bounds(node: Node, xf: Transform3D, found: Array) -> void:
 		found[0] = b if found[0] == null else found[0].merge(b)
 	for child in node.get_children():
 		_bounds(child, xf, found)
+
+
+## Gives every mesh under a node the game's cartoon look: banded toon shading and a dark outline.
+static func _toon(node: Node) -> void:
+	if node is MeshInstance3D and node.mesh:
+		for i in node.mesh.get_surface_count():
+			var base = node.mesh.surface_get_material(i)
+			if base is BaseMaterial3D:
+				var look: BaseMaterial3D = base.duplicate()
+				look.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				look.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				var rim := StandardMaterial3D.new()  # a slightly swollen copy drawn inside-out: shows as a dark rim round the shape
+				rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				rim.albedo_color = Color("3a2a1a")
+				rim.cull_mode = BaseMaterial3D.CULL_FRONT
+				rim.grow = true
+				rim.grow_amount = C.OUTLINE
+				look.next_pass = rim
+				node.set_surface_override_material(i, look)
+	for child in node.get_children():
+		_toon(child)

@@ -16,6 +16,7 @@ const Race = preload("res://scripts/race.gd")
 const Kart = preload("res://scripts/kart.gd")
 const Sound = preload("res://scripts/sound.gd")
 const Net = preload("res://scripts/net.gd")
+const Minimap = preload("res://scripts/minimap.gd")
 const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
@@ -24,6 +25,7 @@ var race  ## the race being run (a race.gd node), or null in the menu
 var kart  ## the player's kart in the race
 var choice := { "cat": "nardy", "kart": "box", "track": "kitchen", "server": "ws://localhost:8090" }  ## what the player picked in the menu
 var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree where it is)
+var _map  ## the minimap (a minimap.gd control), top right during a race
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
 var _address: LineEdit  ## the game server's address
@@ -176,6 +178,13 @@ func _build_ui() -> void:
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(_big)
 
+	_map = Control.new()
+	_map.set_script(Minimap)
+	_map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_map.position = Vector2(-140, 10)
+	_map.size = Vector2(130, 130)
+	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_map)
 	# Touch controls: a steering slider bottom left, Brake and Item bottom right. Holding anywhere else on the right half drifts.
 	_touch_ui = Control.new()
 	_touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -417,6 +426,7 @@ func net_start(track_id: String, drivers: Array, seat: int) -> void:
 	race.setup_drivers(track, drivers, seat)
 	race.authority = false
 	kart = race.karts[seat]
+	_map.race = race
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 	_menu.visible = false
 	_results.visible = false
@@ -447,6 +457,7 @@ func _clear_race() -> void:
 	_sound.set_engine(-1.0)
 	_sound.set_screech(0.0)
 	_sound.music(0.0)
+	_map.race = null
 	_was.clear()
 	_shake = 0.0
 	_banner_time = 0.0
@@ -480,6 +491,7 @@ func start_race() -> void:
 	add_child(race)
 	race.setup(track, choice.cat, choice.kart, true, _start_at)
 	kart = race.karts[0]
+	_map.race = race
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 	_menu.visible = false
 	_results.visible = false

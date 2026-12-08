@@ -62,6 +62,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/net.gd` | Multiplayer: the server's rooms and the phone side. |
 | `scripts/sound.gd` | Synthesised effects, engine, screech and music. |
 | `scripts/sway.gd` | Motion for scenery. |
+| `scripts/minimap.gd` | The minimap. |
 | `scripts/floor.gdshader` | The floor's pattern. |
 | `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
 | `tracks/*.tscn` | The twelve tracks, converted from the web version by `tools/godot_export.mjs`. |
@@ -122,14 +123,12 @@ routes and skyways, Treat Bags and all eight items, every track's hazard, seven 
 use the branches, the starting grid, countdown, bumping, positions, lap and final-lap
 announcements, the finish celebration and results, the menu with a live preview of your
 cat, kart and track, kart stats, touch controls, synthesised sound and music, smoke, the
-animated cats, floor patterns, moving scenery, and multiplayer friend rooms.
+animated cats, floor patterns, moving scenery, the minimap, toon shading with outlines, and multiplayer friend rooms.
 
 ## Not ported, or different
 
-- Wall patterns (walls are plain colours), tyre marks, the slopes' floor pattern, the props
-  standing along skyway shelves, anime speed lines and toon shading with outlines (the port
-  uses Godot's standard lighting).
-- Bots do not dodge moving hazards. There is no minimap and no player-name entry (players
-  show as their cat's name).
+- Wall patterns (walls are plain colours), tyre marks, the slopes' floor pattern and the
+  anime speed lines.
+- There is no player-name entry (players show as their cat's name).
 - The music's final-lap speed-up also raises its pitch.
 - Rejoining a race after a disconnect.

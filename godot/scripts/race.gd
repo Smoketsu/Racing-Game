@@ -207,7 +207,7 @@ func step(mine: Dictionary, dt: float) -> void:
 			k.grip_mult *= h.grip
 			k.speed_mult *= h.speed
 			push += h.push
-		var control: Dictionary = k.bot_input() if driven else mine
+		var control: Dictionary = k.bot_input(time) if driven else mine
 		if k.stun_time > 0.0:
 			control = { "steer": 0.0, "brake": false, "drift": false }  # spun out: no control
 		elif k.laser_time > 0.0:

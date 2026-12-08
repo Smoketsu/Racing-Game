@@ -46,6 +46,8 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 @export var ground_margin := 300.0:
 	set(v): ground_margin = v; _queue()
 
+## The two models that stand along skyway shelves: file names in res://models without "prop-" and ".glb".
+@export var shelf_props: Array[String] = []
 ## Colour of the bottom of the gap after each jump.
 @export var gap_color := Color("4fc3f7"):
 	set(v): gap_color = v; _queue()
@@ -287,11 +289,12 @@ func _mesh() -> void:
 			_ribbon(st, [-edge, 0.06], [edge, 0.06], Color("ff4fa3"), 0, C.SKY_PAD_SAMPLES - 1)
 			_ribbon(st, [-edge + 2.0, 0.07], [edge - 2.0, 0.07], Color.WHITE, 0, C.SKY_PAD_SAMPLES - 1, 1)
 			_mask = roads[branches.find(b) + 1].hole
-			var out: float = edge + b.margin + 1.5
-			_ribbon(st, [-out, -0.06], [out, -0.06], shelf_color)
-			_ribbon(st, [-out, -2.0], [out, -2.0], shelf_color.darkened(0.25))
-			for side in [-1.0, 1.0]:
-				_ribbon(st, [side * out, -0.06], [side * out, -2.0], shelf_color.darkened(0.25))
+			var near: float = -b.side * (edge + b.margin + 1.5)  # the shelf's two edges: the wide side is the one away from the main road it left
+			var far: float = b.side * (edge + b.margin + C.SHELF_EXTRA)
+			_ribbon(st, [near, -0.06], [far, -0.06], shelf_color)
+			_ribbon(st, [near, -2.0], [far, -2.0], shelf_color.darkened(0.25))
+			for lateral in [near, far]:
+				_ribbon(st, [lateral, -0.06], [lateral, -2.0], shelf_color.darkened(0.25))
 	_rs = samples
 	_open = false
 	_mask = []
@@ -363,7 +366,14 @@ func _mesh() -> void:
 			continue
 		for i in b.samples.size():  # a leg under the shelf every few samples, unless it would stand on a road
 			var s: Dictionary = b.samples[i]
-			if i % 7 != 0 or not s.get("high", false) or s.get("air", false):
+			if not s.get("high", false) or s.get("air", false):
+				continue
+			if shelf_props.size() > 0 and i % C.SHELF_PROP_EVERY == 3:  # the track's props stand along the wide side of the shelf
+				var prop := Models.fitted("prop-" + shelf_props[(i / C.SHELF_PROP_EVERY) % shelf_props.size()], C.SHELF_PROP_SIZE)
+				prop.position = point(s, b.side * (b.width / 2.0 + b.margin + C.SHELF_EXTRA / 2.0 + 0.5))
+				prop.rotation.y = atan2(-b.side * s.nx, -b.side * s.nz)  # facing the road
+				extras.append(prop)
+			if i % 7 != 0:
 				continue
 			if roads.any(func(r): return r.foot.any(func(o): return Vector2(o.x - s.x, o.z - s.z).length() < r.width / 2.0 + 4.0)):
 				continue

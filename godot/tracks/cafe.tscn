@@ -156,6 +156,7 @@ sky_color = Color(1, 0.953, 0.878, 1)
 gap_color = Color(0.631, 0.533, 0.498, 1)
 tunnel_color = Color(0.427, 0.298, 0.255, 1)
 shelf_color = Color(0.553, 0.431, 0.388, 1)
+shelf_props = Array[String](["coffeecup", "cupcake"])
 ground_pattern = 1
 ground_color_b = Color(1, 0.8, 0.502, 1)
 ground_tile = 57.2

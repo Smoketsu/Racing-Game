@@ -2,7 +2,7 @@
 // Run with: node tools/godot_export.mjs
 // Each scene is a Path3D with godot/scripts/track.gd on it (the road follows its curve), the room's walls,
 // and the scenery as ordinary nodes. Running it again overwrites the scenes, including any edits made in Godot.
-// Not carried over: wall patterns, and the props that stand along skyway shelves.
+// Not carried over: wall patterns.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -60,7 +60,7 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
 
   const raised = def.room.raised, floorY = -(raised?.height ?? 0);
   const name = def.name.replace(/[^A-Za-z0-9]/g, '');
-  nodes.push(`[node name="${name}" type="Path3D"]\ncurve = SubResource("curve")\nscript = ExtResource("track")\nwidth = ${f(def.width)}\nroad_color = ${color(def.colors.road)}\nshoulder_color = ${color(def.colors.groundB)}\nground_color = ${color(def.colors.groundA)}\nsky_color = ${color(def.colors.sky)}\ngap_color = ${color(def.colors.water)}\ntunnel_color = ${color(def.colors.tunnel ?? def.colors.props[2])}\nshelf_color = ${color(def.colors.shelf ?? '#b98b5a')}\nground_pattern = ${['plain', 'checker', 'planks', 'stripes', 'bricks'].indexOf(def.room.ground.pattern)}\nground_color_b = ${color(def.colors.groundB)}\nground_tile = ${f(def.room.ground.tile)}\npool = ${!!def.room.pool}\npool_color = ${color(def.room.pool?.color ?? '#4fc3f7')}\nground_margin = ${f(raised?.edge ?? def.room.margin)}`);
+  nodes.push(`[node name="${name}" type="Path3D"]\ncurve = SubResource("curve")\nscript = ExtResource("track")\nwidth = ${f(def.width)}\nroad_color = ${color(def.colors.road)}\nshoulder_color = ${color(def.colors.groundB)}\nground_color = ${color(def.colors.groundA)}\nsky_color = ${color(def.colors.sky)}\ngap_color = ${color(def.colors.water)}\ntunnel_color = ${color(def.colors.tunnel ?? def.colors.props[2])}\nshelf_color = ${color(def.colors.shelf ?? '#b98b5a')}\nshelf_props = Array[String]([${def.props.map((x) => `"${x}"`).join(', ')}])\nground_pattern = ${['plain', 'checker', 'planks', 'stripes', 'bricks'].indexOf(def.room.ground.pattern)}\nground_color_b = ${color(def.colors.groundB)}\nground_tile = ${f(def.room.ground.tile)}\npool = ${!!def.room.pool}\npool_color = ${color(def.room.pool?.color ?? '#4fc3f7')}\nground_margin = ${f(raised?.edge ?? def.room.margin)}`);
 
   // Features: markers on the road for jumps, Treat Strips and tunnels (see godot/scripts/feature.gd).
   nodes.push(`[node name="Features" type="Node3D" parent="."]`);

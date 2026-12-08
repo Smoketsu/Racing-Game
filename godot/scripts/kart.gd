@@ -256,8 +256,8 @@ func step(input: Dictionary, dt: float) -> void:
 
 
 ## Steering for a computer-driven kart: aim at a point further along its lane, steer back from the road's
-## edges, and drift when the turn needed is sharp. Returns the same shape as player input.
-func bot_input() -> Dictionary:
+## edges, swerve round moving hazards, and drift when the turn needed is sharp. Returns the same shape as player input.
+func bot_input(time := -1.0) -> Dictionary:
 	var n: int = track.samples.size()
 	var ahead := C.BOT_LOOK_AHEAD
 	var lap := int(floor(progress / n))
@@ -282,7 +282,19 @@ func bot_input() -> Dictionary:
 	var diff := wrapf(atan2(aim.x + aim.nx * my_lane - x, aim.z + aim.nz * my_lane - z) - heading, -PI, PI)
 	var off: float = (lateral - my_lane) / (wide / 2.0)  # how far from its lane, as a share of half the road
 	var away := signf(off) * maxf(0.0, absf(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN
-	var wheel := clampf(-diff * C.BOT_STEER_GAIN + away, -1.0, 1.0)
+	# Swerve round a moving hazard that is close ahead and in the way (only when told the time, which says where they are).
+	var dodge := 0.0
+	if time >= 0.0 and branch < 0:
+		var forward := Vector2(sin(heading), cos(heading))
+		for h in track.hazards:
+			if h.is_zone:
+				continue
+			var to: Vector2 = track.mover_at(h, time) - Vector2(x, z)
+			var ahead_by := to.dot(forward)
+			var right_by := -to.x * forward.y + to.y * forward.x
+			if ahead_by > 0.0 and ahead_by < C.BOT_DODGE_AHEAD and absf(right_by) < h.size / 2.0 + C.KART_RADIUS + 1.0:
+				dodge = -C.BOT_DODGE if right_by >= 0.0 else C.BOT_DODGE  # steer to the side it is not on
+	var wheel := clampf(-diff * C.BOT_STEER_GAIN + away + dodge, -1.0, 1.0)
 	var drift: bool = signf(wheel) == drift_dir if drift_dir != 0 else absf(diff) > C.BOT_DRIFT_ANGLE
 	return { "steer": wheel, "brake": false, "drift": drift }
 
