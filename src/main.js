@@ -269,18 +269,23 @@ function showTrack(id) {
         // Wherever the road is above the floor, the ground slopes up to meet it, so it never looks like a floating slab.
         // The slope reaches out BERM_WIDTH, or less where another stretch of road is in the way.
         const reach = (s) => {
-          for (let share = 1; share > 0; share -= 0.25) {
+          // Walk outward from the wall and stop at the first point that would lie on another stretch of road, so the slope never crosses one.
+          let clear = side0 + 0.5;
+          for (let share = 0.125; share <= 1; share += 0.125) {
             const out = side0 + C.BERM_WIDTH * share, x = s.x + s.nx * side * out, z = s.z + s.nz * side * out;
             const blocked = roads.some((other) => other.samples.some((o) => o !== s && (o.x - x) ** 2 + (o.z - z) ** 2 < (other.width / 2 + C.OFFROAD_MARGIN + 1) ** 2
               && (other !== road || (o.x - s.x) ** 2 + (o.z - s.z) ** 2 > out * out * 1.5))); // on its own road, only stretches that are somewhere else
-            if (!blocked) return side * out;
+            if (blocked) break;
+            clear = out;
           }
-          return side * (side0 + 0.5);
+          return side * clear;
         };
         // Use the shortest reach among each sample's neighbours, so the slope narrows gradually and never swings across a road.
         const reaches = road.samples.map(reach), count = reaches.length;
         const eased = new Map(road.samples.map((s, i) => [s, side * Math.min(...[-2, -1, 0, 1, 2].map((d) => Math.abs(reaches[road.open ? Math.max(0, Math.min(count - 1, i + d)) : (i + d + count) % count])))]));
-        ribbon([side * side0, 0], [(s) => eased.get(s), -0.3, true], colors.groundA); // (cut at junctions like the walls)
+        ribbonGap = (s) => gap(s, side * side0, side * side0); // reach keeps its outer edge off other roads; this cuts it where the wall it starts from is cut, at junctions
+        ribbon([side * side0, 0], [(s) => eased.get(s), -0.3, true], colors.groundA);
+        ribbonGap = gap;
       }
       ribbon([side * side0, 1.2], [side * (side0 + 0.5), 1.2], '#3a2a1a'); // wall top, reads as an outline
       ribbonGap = null;
