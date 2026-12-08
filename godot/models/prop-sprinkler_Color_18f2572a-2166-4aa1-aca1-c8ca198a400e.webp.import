@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cw02ujtbp76xl"
+path="res://.godot/imported/prop-sprinkler_Color_18f2572a-2166-4aa1-aca1-c8ca198a400e.webp-28d4dd6c70d8f4601f7ddebee6e53ad6.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "a567efddc367e18d6f3cfc63372a6a81"
+}
+
+[deps]
+
+source_file="res://models/prop-sprinkler_Color_18f2572a-2166-4aa1-aca1-c8ca198a400e.webp"
+dest_files=["res://.godot/imported/prop-sprinkler_Color_18f2572a-2166-4aa1-aca1-c8ca198a400e.webp-28d4dd6c70d8f4601f7ddebee6e53ad6.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

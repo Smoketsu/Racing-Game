@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://csitfnc7ayinf"
+path="res://.godot/imported/prop-wardrobe_Color_c34d2663-6755-4062-bb30-36ec79fab94a.webp-b61a78cbcd55fb846918b905023bf4db.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "e571d76324070ad05840b454480a03c4"
+}
+
+[deps]
+
+source_file="res://models/prop-wardrobe_Color_c34d2663-6755-4062-bb30-36ec79fab94a.webp"
+dest_files=["res://.godot/imported/prop-wardrobe_Color_c34d2663-6755-4062-bb30-36ec79fab94a.webp-b61a78cbcd55fb846918b905023bf4db.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

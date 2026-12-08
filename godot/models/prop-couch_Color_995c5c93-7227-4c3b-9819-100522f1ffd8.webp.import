@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://chr7go3koqgo5"
+path="res://.godot/imported/prop-couch_Color_995c5c93-7227-4c3b-9819-100522f1ffd8.webp-7dd88c7d48724cce142d257a9dca0536.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "4af4fd54b141305ba5796e8fbd58d8c6"
+}
+
+[deps]
+
+source_file="res://models/prop-couch_Color_995c5c93-7227-4c3b-9819-100522f1ffd8.webp"
+dest_files=["res://.godot/imported/prop-couch_Color_995c5c93-7227-4c3b-9819-100522f1ffd8.webp-7dd88c7d48724cce142d257a9dca0536.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

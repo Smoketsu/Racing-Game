@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bks4jw4rprqfs"
+path="res://.godot/imported/prop-toilet_Color_1f22606b-54b3-4b12-9609-a5ab241a4938.webp-d30e5ba824bf4b7f8e67abb351dfe493.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "547a248a51f013d3bd8debb4cdbb02dd"
+}
+
+[deps]
+
+source_file="res://models/prop-toilet_Color_1f22606b-54b3-4b12-9609-a5ab241a4938.webp"
+dest_files=["res://.godot/imported/prop-toilet_Color_1f22606b-54b3-4b12-9609-a5ab241a4938.webp-d30e5ba824bf4b7f8e67abb351dfe493.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

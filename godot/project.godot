@@ -16,3 +16,17 @@ window/handheld/orientation=4
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[importer_defaults]
+
+; Model textures are kept as small lossy WebP files, which every phone and computer can read,
+; instead of GPU formats that differ between phones and computers.
+scene={
+"gltf/embedded_image_handling": 1
+}
+texture={
+"compress/mode": 1,
+"compress/lossy_quality": 0.8,
+"detect_3d/compress_to": 0,
+"mipmaps/generate": true
+}

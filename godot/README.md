@@ -1,19 +1,19 @@
 # Nardy Racing — Godot port
 
 A rebuild of the game in Godot 4, so tracks can be edited by hand in the Godot editor.
-The web version in the rest of this repository still works and is still the complete game;
-this port is being brought up to it in stages.
+The web version in the rest of this repository still works; this port now covers nearly
+all of it (see the end of this file for what differs).
 
 ## Open it
 
 1. Install Godot 4.4 or newer (the standard build, not .NET) from godotengine.org.
 2. In Godot's project list choose Import and pick `godot/project.godot`.
 3. The first open takes a minute while it imports the 82 models.
-4. Press F5 to play. Pick a track from the list at the top left.
+4. Press F5 to play.
 
 Controls: A/D or arrow keys steer, Space drifts (hold while steering, release for a boost),
-S or Down brakes. On a touch screen, slide a thumb on the left half to steer and hold the
-right half to drift.
+S or Down brakes, E or Shift uses your item. On a touch screen, slide a thumb on the left
+half to steer; on the right are Drift, Brake and Item buttons.
 
 ## Edit a track
 
@@ -57,23 +57,79 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/kart.gd` | Kart physics (a port of `src/kart.js`) and the kart's model. |
 | `scripts/models.gd` | Loads a model and fits it to a size. |
 | `scripts/feature.gd` | The marker for a jump, Treat Strip or tunnel. |
-| `scripts/main.gd` | The game: track loading, the race and its bots, controls, camera, HUD. |
+| `scripts/branch.gd` | A shortcut, alternate route or skyway path. |
+| `scripts/race.gd` | Race rules: grid, bots, items, Treat Bags, hazards, bumping, positions, multiplayer snapshots. |
+| `scripts/net.gd` | Multiplayer: the server's rooms and the phone side. |
+| `scripts/sound.gd` | Synthesised effects, engine, screech and music. |
+| `scripts/sway.gd` | Motion for scenery. |
+| `scripts/floor.gdshader` | The floor's pattern. |
+| `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
 | `tracks/*.tscn` | The twelve tracks, converted from the web version by `tools/godot_export.mjs`. |
-| `tests/lap_test.gd` | The lap check above. |
+| `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
 
 `node tools/godot_export.mjs` regenerates the track scenes from the web version's data.
 It overwrites `tracks/`, so do not run it after editing tracks in Godot.
 
-## What is ported so far
+## Hazards, Treat Bags, shortcuts and skyways
 
-Driving with the same feel (same numbers), drift boosts, hills, banking, off-road and
-walls, the chase camera, all twelve layouts with their room walls and furniture, kart
-and cat models with spinning wheels, jumps over gaps (with the put-back when you fall
-in), Treat Strips, tunnels, and a full race: seven bot cats, a starting grid, countdown,
-bumping, positions and a finish.
+- **Treat Bags and hazards** are more markers under `Features`. A Treat Bags marker is a row
+  of four item pick-ups. A Mover is a hazard object on the road (it can sit still, travel
+  round the lap, or swing from side to side); a Zone is a stretch of road that changes grip
+  or speed, pushes karts sideways, or blinks on and off. Their settings are under "Hazard"
+  in the Inspector, each with a description when you hover over it.
+- **Shortcuts, alternate routes and skyways** are the paths under `Branches`. Draw the curve
+  from a point on the main road to a later point on it. Width 14 makes a narrow shortcut;
+  tick Treat Strip for a boost pad half way; tick Skyway to make it a second level (start
+  its curve in the run-off beside the road, where the spring pad will be).
+- **Scenery that moves:** attach `scripts/sway.gd` to any node and set Bob, Spin or Sway.
+- **The floor:** Ground Pattern, Ground Color B and Ground Tile on the track node; Pool fills
+  the inside of the loop with water.
 
-## Not ported yet
+## Multiplayer
 
-Items and Treat Bags, shortcuts and skyways, hazards, the menu (cat and kart choice), sound and music, smoke and other effects, floor
-and wall patterns, the bathtub's water, moving scenery, touch buttons for brake and item,
-multiplayer, and web or phone export presets.
+Friend rooms, as in the web version. One machine runs the server:
+
+```
+godot --headless --path godot -- --server
+```
+
+It listens on port 8090. Each player types the server's address into the menu
+(`ws://<address>:8090`), one presses Create room and tells the others the four-letter code,
+the others Join, and the host presses Start race. Bots fill the empty seats.
+
+## Building it for the web and for phones
+
+- **Web:** `godot --headless --path godot --export-release "Web" export/web/index.html`
+  (the Web preset is included; Godot's export templates must be installed, which the editor
+  offers to do under Editor > Manage Export Templates). Put the `export/web` folder on any
+  web host. The download is about 15 MB of game plus Godot's 44 MB engine file, which web
+  hosts send compressed at about 10 MB.
+- **Android and iOS:** add the preset in Project > Export. Android needs the Android SDK and a
+  signing key; iOS needs a Mac with Xcode and an Apple developer account. Neither could be
+  built or tried from the environment this port was written in.
+
+## Models
+
+`models/` holds each model as a `.glb` plus its colour texture as a small `.webp`.
+`RAW_DIR=<folder of full-size downloads> node tools/godot_models.mjs` remakes them from the
+files `tools/models.mjs` downloads.
+
+## What is ported
+
+Everything in the web version except the items below: driving, drift boosts, hills and
+banking, jumps over gaps with the put-back, Treat Strips, tunnels, shortcuts, alternate
+routes and skyways, Treat Bags and all eight items, every track's hazard, seven bots that
+use the branches, the starting grid, countdown, bumping, positions, lap and final-lap
+announcements, the finish celebration and results, the menu with a live preview of your
+cat, kart and track, kart stats, touch controls, synthesised sound and music, smoke, the
+animated cats, floor patterns, moving scenery, and multiplayer friend rooms.
+
+## Not ported, or different
+
+- Wall patterns (walls are plain colours), tyre marks, the slopes' floor pattern, the props
+  standing along skyway shelves, anime speed lines and toon shading with outlines (the port
+  uses Godot's standard lighting).
+- Bots do not dodge moving hazards. There is no minimap and no player-name entry (players
+  show as their cat's name).
+- The music's final-lap speed-up also raises its pitch.
+- Rejoining a race after a disconnect.

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://c2velrqd7ufd7"
+path="res://.godot/imported/kart-basket_Color_a4d901c7-d7c0-41f4-abcb-fbb9f9fb8249.webp-68f70373acb007cffdce42920c872617.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "bb763138a7fe8bd840defc918da4c0c8"
+}
+
+[deps]
+
+source_file="res://models/kart-basket_Color_a4d901c7-d7c0-41f4-abcb-fbb9f9fb8249.webp"
+dest_files=["res://.godot/imported/kart-basket_Color_a4d901c7-d7c0-41f4-abcb-fbb9f9fb8249.webp-68f70373acb007cffdce42920c872617.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dr42kyoc54i7t"
+path="res://.godot/imported/prop-tv_Color_0efdf1d3-080a-467c-ba0d-9bc0ca28ffe7.webp-cda7a38dfc032ec87914d1edb7b834ac.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "7c70dbb22602356f8339a329333e739d"
+}
+
+[deps]
+
+source_file="res://models/prop-tv_Color_0efdf1d3-080a-467c-ba0d-9bc0ca28ffe7.webp"
+dest_files=["res://.godot/imported/prop-tv_Color_0efdf1d3-080a-467c-ba0d-9bc0ca28ffe7.webp-cda7a38dfc032ec87914d1edb7b834ac.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://hhc4gwf2eyk1"
+path="res://.godot/imported/prop-hairball_Color_9f9667cd-2f3c-474f-af87-511d9101365d.webp-8917e69a81bde25dca2723e8e973646e.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "82a1a464821b9fb87f7523f442af696c"
+}
+
+[deps]
+
+source_file="res://models/prop-hairball_Color_9f9667cd-2f3c-474f-af87-511d9101365d.webp"
+dest_files=["res://.godot/imported/prop-hairball_Color_9f9667cd-2f3c-474f-af87-511d9101365d.webp-8917e69a81bde25dca2723e8e973646e.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

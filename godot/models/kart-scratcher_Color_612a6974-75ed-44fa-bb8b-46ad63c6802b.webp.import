@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bd08h2lii8g5n"
+path="res://.godot/imported/kart-scratcher_Color_612a6974-75ed-44fa-bb8b-46ad63c6802b.webp-06a7b256c5948c8b7ab908ac6dd0d888.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "4a0db0df36336b52cda3b4ffabb40a0e"
+}
+
+[deps]
+
+source_file="res://models/kart-scratcher_Color_612a6974-75ed-44fa-bb8b-46ad63c6802b.webp"
+dest_files=["res://.godot/imported/kart-scratcher_Color_612a6974-75ed-44fa-bb8b-46ad63c6802b.webp-06a7b256c5948c8b7ab908ac6dd0d888.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
