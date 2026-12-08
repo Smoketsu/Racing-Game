@@ -32,6 +32,7 @@
   #big { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none;
     color: #fff; font-weight: 900; font-size: 120px; text-shadow: 0 6px 0 #3a2a1a, 0 0 8px #3a2a1a; }
   body.racing #big { display: flex; }
+  #fade { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   @media (pointer: fine) { .hint, #brake, #drift, #item { display: none !important; } }
 
   /* Menu, lobby and results panels */
@@ -70,6 +71,7 @@
 <button id="brake" class="race">BRAKE</button>
 <button id="drift" class="race">DRIFT</button>
 <div id="big"></div>
+<div id="fade"></div>
 <button id="mute" aria-label="Mute sound" aria-pressed="false">🔊</button>
 
 <div id="menu" class="panel">

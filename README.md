@@ -13,7 +13,11 @@ Playable start to finish:
   bots filling the empty seats.
 - 3-lap races with a starting grid, countdown, live position, minimap, jumps,
   Treat Bags, all eight items, results and Race again.
-- Synthesised sound: engine purr, countdown, boost, hits, items, finish.
+- Synthesised sound and music: a looping tune in a different key per track that
+  speeds up on the final lap, engine purr, drift screech, countdown, boost,
+  hits, items, jumps and landings, falls, spring pads, lap chimes and finish.
+- Lap and FINAL LAP! banners, a camera jolt on hits and landings, a white flash
+  when you are put back after a fall, and a gradient sky.
 
 - Every track is built as its room (see "Rooms" below): walls, floor, furniture,
   and where it fits a raised surface such as the kitchen counter, the bed or the
@@ -242,6 +246,6 @@ red cone at its front. If one faces the wrong way, give it a turn in
 
 ## What is left
 
-- From the design doc and not built: music, meows,
+- From the design doc and not built: meows,
   rejoining a race after a disconnect, skyways on the Cat Cafe, Laundry Room and Attic, bots that
   dodge hazards, hazards on the minimap, and jumps or hazards on the branches.

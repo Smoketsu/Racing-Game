@@ -9,7 +9,7 @@ import { chargeLevel } from './kart.js';
 import { createRace, stepRace, soloDrivers, applySnapshot, PHYSICS_FIELDS, moverAt, zoneOn } from './race.js';
 import { input } from './input.js';
 import { openSocket } from './net.js';
-import { startSound, setEngine, sfx, toggleMute } from './sound.js';
+import { startSound, setEngine, sfx, toggleMute, setScreech, playMusic } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +33,13 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
+
+// A dome round the camera that gives the sky a soft gradient; coloured per track in showTrack.
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(800, 24, 12),
+  new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+skyDome.renderOrder = -10; // behind everything
+skyDome.frustumCulled = false;
+scene.add(skyDome);
 
 // ---- Anime look: 3-band toon shading plus dark outlines ----
 const bands = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat); // dark, mid, light
@@ -220,6 +227,11 @@ function showTrack(id) {
   clear(trackGroup);
   moving = [];
   scene.background.set(colors.sky);
+  // The sky dome: the track's sky colour at the horizon, paling toward the top.
+  const low = new THREE.Color(colors.sky), high = low.clone().lerp(new THREE.Color('#ffffff'), 0.55), tint = [];
+  const heights = skyDome.geometry.getAttribute('position');
+  for (let v = 0; v < heights.count; v++) { const c = low.clone().lerp(high, Math.max(0, heights.getY(v) / 800) ** 0.6); tint.push(c.r, c.g, c.b); }
+  skyDome.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
   scene.fog.color.set(colors.sky);
 
   const half = track.width / 2; // main loop: centre line to road edge
@@ -735,6 +747,14 @@ let room = null; // latest room info from the server: { code, players, you, raci
 let sendTimer = 0; // seconds since this phone last sent its kart to the server
 let heard = {}; // what the sound code saw last frame, so each effect plays once when something changes
 let firstFrame = true; // snap the camera and models into place instead of gliding on a race's first frame
+let shake = 0; // how hard the camera is shaking right now (0-1); dies away
+let banner = ''; // announcement shown in big letters, such as FINAL LAP!
+let bannerTime = 0; // seconds it stays up
+let fadeTime = 0; // seconds left of the white flash shown when the player is put back on the road
+let musicKey = 0; // key note of the current race's music (Hz)
+let musicOff = false; // true once the music has been stopped for this race
+const playMusicOnce = (key) => { if (!musicOff) { musicOff = true; playMusic(key); } }; // stops the music, once
+const fade = $('fade'); // full-screen white overlay for that flash
 let shownItem; // item currently shown on the button, so it is only updated on change
 let shownFinishers = -1; // how many finishers the results list currently shows, so it is only rebuilt when that changes
 const ordinal = (place) => ['1st', '2nd', '3rd'][place - 1] ?? `${place}th`;
@@ -817,6 +837,9 @@ function startRace(id, drivers, me, authority) {
   heard = {};
   firstFrame = true;
   shownFinishers = -1;
+  shake = bannerTime = fadeTime = 0;
+  musicKey = C.MUSIC_KEYS[Object.keys(C.TRACKS).indexOf(id) % C.MUSIC_KEYS.length];
+  musicOff = false;
   show('race');
 }
 
@@ -826,6 +849,9 @@ function toMenu(message = '') {
   socket?.close();
   socket = room = race = null;
   setEngine(-1);
+  setScreech(0);
+  playMusic();
+  fade.style.opacity = 0;
   clear(kartGroup);
   clear(itemGroup);
   notice.textContent = message;
@@ -993,6 +1019,9 @@ function drawRace(dt) {
   const floor = groundAt(track, kart.x, kart.z, kart.trackIndex, kart.branch).y + Math.min(0, kart.y); // (below the road while rising from a skyway's spring pad) // height of the road under the player; the camera rides up and down with it
   camTarget.set(kart.x - fx * C.CAM_DISTANCE, C.CAM_HEIGHT + floor, kart.z - fz * C.CAM_DISTANCE);
   camera.position.lerp(camTarget, firstFrame ? 1 : ease(C.CAM_FOLLOW));
+  shake = Math.max(0, shake - dt * 3);
+  camera.position.x += (Math.random() - 0.5) * shake * C.SHAKE * 2; // a jolt on hits and landings
+  camera.position.y += (Math.random() - 0.5) * shake * C.SHAKE * 2;
   camera.lookAt(kart.x + fx * C.CAM_LOOK_AHEAD, 1.5 + floor, kart.z + fz * C.CAM_LOOK_AHEAD);
   const pace = Math.min(Math.abs(kart.speed) / C.MAX_SPEED, 1); // speed as a share of normal top speed (0-1)
   const boosting = kart.boostTime > 0;
@@ -1012,7 +1041,12 @@ function drawRace(dt) {
     itemButton.setAttribute('aria-label', kart.item ? `Use item: ${kart.item}` : 'Item (none held)');
   }
   const count = race.phase === 'countdown' ? Math.max(1, Math.ceil(race.countdown)) : 0; // countdown number showing, 0 once racing
-  big.textContent = count || (race.time < 1 ? 'GO!' : '');
+  bannerTime = Math.max(0, bannerTime - dt);
+  big.textContent = count || (race.time < 1 ? 'GO!' : bannerTime > 0 ? banner : '');
+  big.style.fontSize = count || race.time < 1 ? '' : '64px'; // announcements are smaller than the countdown
+  big.style.alignItems = count || race.time < 1 ? '' : 'flex-start'; // and sit near the top, clear of the kart
+  big.style.paddingTop = count || race.time < 1 ? '' : '48px';
+  fade.style.opacity = Math.max(0, fadeTime -= dt) * 3; // the white flash when the player is put back on the road
 
   // Minimap: track outline, then a dot per kart with the player's on top.
   mapCtx.clearRect(0, 0, map.width, map.height);
@@ -1046,12 +1080,25 @@ function drawRace(dt) {
   hear('item', kart.item, (before, now) => (now ? sfx.pickup() : sfx.use()));
   hear('air', kart.y > 0, (before, now) => now && sfx.jump());
   hear('finished', finished, (before, now) => now && sfx.finish());
+  hear('airborne', kart.y !== 0, (before, now) => { if (before && !now) { sfx.land(); shake = 0.6; } });
+  hear('stunShake', kart.stunTime > 0, (before, now) => { if (now) shake = 1; });
+  hear('rescued', kart.rescued, (before, now) => { if (now) { sfx.fall(); fadeTime = 0.33; firstFrame = true; } }); // fell in a gap: flash, and snap the camera to the new spot
+  hear('sky', kart.branch >= 0 && track.branches[kart.branch].lift > 0 && kart.vy > 0, (before, now) => now && sfx.launch());
+  hear('lap', lap, (before, now) => {
+    if (before == null || finished) return;
+    if (now === C.LAPS) { sfx.finalLap(); banner = 'FINAL LAP!'; playMusic(musicKey, C.MUSIC_TEMPO[1]); } else { sfx.lap(); banner = `LAP ${now}`; }
+    bannerTime = 1.6;
+  });
+  hear('music', race.phase, (before, now) => now === 'racing' && playMusic(musicKey, C.MUSIC_TEMPO[0]));
+  if (finished) playMusicOnce(null);
+  setScreech(kart.driftDir && kart.y === 0 && !finished ? 0.5 + 0.5 * Math.min(1, kart.driftTime) : 0);
 }
 
 function frame(now) {
   const dt = Math.min((now - last) / 1000, C.MAX_FRAME_TIME); // seconds since last frame, capped
   last = now;
   animateScenery(now / 1000);
+  skyDome.position.copy(camera.position);
   if (race) {
     stepRace(race, input, dt);
     if (socket && !race.authority) {
