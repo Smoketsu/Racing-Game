@@ -38,6 +38,7 @@ var accel_mult := 1.0  ## acceleration multiplier from the kart's Accel stat
 var turn_mult := 1.0  ## turn-rate multiplier from the kart's Handling stat
 var remote := false  ## another machine simulates this kart (multiplayer); here it only glides between updates
 var nudges: Array = []  ## physics changes ([field, value]) waiting to be sent to the machine that simulates this kart
+var skid_run := 0.0  ## metres driven since this kart last left tyre marks
 var squash := 0.0  ## 1 just after landing a jump, easing to 0
 var _was_air := false  ## airborne at the last draw
 var _shadow: MeshInstance3D  ## a soft dark blob on the road under the kart

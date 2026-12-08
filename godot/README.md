@@ -63,6 +63,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/sound.gd` | Synthesised effects, engine, screech and music. |
 | `scripts/sway.gd` | Motion for scenery. |
 | `scripts/minimap.gd` | The minimap. |
+| `scripts/item_icon.gd` | The drawn picture of each item. |
 | `scripts/floor.gdshader` | The floor's pattern. |
 | `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
 | `tracks/*.tscn` | The twelve tracks, converted from the web version by `tools/godot_export.mjs`. |
@@ -127,7 +128,7 @@ animated cats, floor patterns, moving scenery, the minimap, toon shading with ou
 
 ## Not ported, or different
 
-- Wall patterns (walls are plain colours), tyre marks and the slopes' floor pattern.
+- The slopes beside raised roads are a plain colour, not the floor's pattern.
 - There is no player-name entry (players show as their cat's name).
 - The music's final-lap speed-up also raises its pitch.
 - Rejoining a race after a disconnect.

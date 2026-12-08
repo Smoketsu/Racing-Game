@@ -134,6 +134,8 @@ const CAM_DISTANCE := 6.5  ## how far behind the kart the camera sits (m)
 const CAM_HEIGHT := 3.0  ## how high above the road the camera sits (m)
 const CAM_LOOK_AHEAD := 6.0  ## the camera aims at a point this far in front of the kart (m)
 const CAM_FOLLOW := 8.0  ## how quickly the camera catches up with the kart (higher = stiffer)
+const SKID_COUNT := 400  ## most tyre marks on the road at once; the oldest are reused
+const SKID_EVERY := 1.3  ## a drifting kart leaves a pair of tyre marks every this many metres
 const SPEED_LINES_FROM := 0.8  ## share of top speed at which the speed lines start to fade in (0-1)
 const CAM_HIDE_WITHIN := 4.0  ## other karts closer to the camera than this are not drawn (m)
 const CAM_FOV := 58.0  ## field of view when standing still (degrees)

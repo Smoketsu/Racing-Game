@@ -1,9 +1,10 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
 [ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
+[ext_resource type="Shader" path="res://scripts/floor.gdshader" id="pattern"]
 [ext_resource type="PackedScene" path="res://models/prop-sock.glb" id="m_sock"]
 [ext_resource type="PackedScene" path="res://models/prop-washer.glb" id="m_washer"]
 [ext_resource type="PackedScene" path="res://models/prop-tumbledryer.glb" id="m_tumbledryer"]
@@ -39,11 +40,16 @@ _data = {
 }
 point_count = 15
 
+[sub_resource type="ShaderMaterial" id="wall"]
+shader = ExtResource("pattern")
+shader_parameter/a = Color(0.89, 0.949, 0.992, 1)
+shader_parameter/b = Color(1, 1, 1, 1)
+shader_parameter/tile = 39
+shader_parameter/kind = 1
+shader_parameter/upright = true
+
 [sub_resource type="BoxMesh" id="box_0"]
 size = Vector3(1007.498, 338, 2)
-
-[sub_resource type="StandardMaterial3D" id="mat_0"]
-albedo_color = Color(0.89, 0.949, 0.992, 1)
 
 [sub_resource type="BoxMesh" id="box_1"]
 size = Vector3(1007.498, 338, 2)
@@ -57,7 +63,7 @@ size = Vector3(712.399, 338, 2)
 [sub_resource type="BoxMesh" id="box_4"]
 size = Vector3(832, 2.6, 2.6)
 
-[sub_resource type="StandardMaterial3D" id="mat_1"]
+[sub_resource type="StandardMaterial3D" id="mat_0"]
 albedo_color = Color(0.925, 0.937, 0.945, 1)
 
 [sub_resource type="BoxMesh" id="box_5"]
@@ -207,7 +213,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallNorth"]
 position = Vector3(0, 169, 0)
 mesh = SubResource("box_0")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="WallSouth" type="Node3D" parent="Room"]
 position = Vector3(0.65, 0, 356.199)
@@ -216,7 +222,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallSouth"]
 position = Vector3(0, 169, 0)
 mesh = SubResource("box_1")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="WallWest" type="Node3D" parent="Room"]
 position = Vector3(-503.099, 0, 0)
@@ -225,7 +231,7 @@ rotation = Vector3(0, 1.571, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallWest"]
 position = Vector3(0, 169, 0)
 mesh = SubResource("box_2")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="WallEast" type="Node3D" parent="Room"]
 position = Vector3(504.399, 0, 0)
@@ -234,7 +240,7 @@ rotation = Vector3(0, 1.571, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallEast"]
 position = Vector3(0, 169, 0)
 mesh = SubResource("box_3")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="Scenery" type="Node3D" parent="."]
 
@@ -245,7 +251,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box0"]
 position = Vector3(0, 1.3, 0)
 mesh = SubResource("box_4")
-surface_material_override/0 = SubResource("mat_1")
+surface_material_override/0 = SubResource("mat_0")
 
 [node name="sock1" type="Node3D" parent="Scenery"]
 position = Vector3(-325, 59.8, 78)
@@ -404,7 +410,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box15"]
 position = Vector3(0, 1.3, 0)
 mesh = SubResource("box_5")
-surface_material_override/0 = SubResource("mat_1")
+surface_material_override/0 = SubResource("mat_0")
 
 [node name="sock16" type="Node3D" parent="Scenery"]
 position = Vector3(-273, 59.8, -78)

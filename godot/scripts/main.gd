@@ -7,6 +7,7 @@ extends Node3D
 ##   --shot=<path>  save a screenshot to this file after a moment, then quit (the countdown is skipped)
 ##   --frames=<n>   take that screenshot on frame n instead of frame 60
 ##   --finish       end the race at once, to see the results
+##   --item=<name>  the player starts holding this item (to see its picture)
 ##   --auto         the computer drives the player's kart (for screenshots of a race under way)
 ##   --nettest=create|join --code=<file> --out=<file>   multiplayer self-test: create a room (writing its code to the
 ##                  file) or join the room in the file, race for a few seconds, write what this machine sees, and quit
@@ -18,6 +19,7 @@ const Kart = preload("res://scripts/kart.gd")
 const Sound = preload("res://scripts/sound.gd")
 const Net = preload("res://scripts/net.gd")
 const Minimap = preload("res://scripts/minimap.gd")
+const ItemIcon = preload("res://scripts/item_icon.gd")
 const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
@@ -26,6 +28,7 @@ var race  ## the race being run (a race.gd node), or null in the menu
 var kart  ## the player's kart in the race
 var choice := { "cat": "nardy", "kart": "box", "track": "kitchen", "server": "ws://localhost:8090" }  ## what the player picked in the menu
 var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree where it is)
+var _icons: Array = []  ## the held item's picture: one by the HUD text and one on the Item button
 var _lines: ColorRect  ## the anime speed-line overlay
 var _map  ## the minimap (a minimap.gd control), top right during a race
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
@@ -62,6 +65,7 @@ var _frames := 0  ## frames drawn so far
 var _start_at := 0.0  ## lap fraction the grid is placed at, from the command line
 var _finish_now := false  ## --finish was given
 var _auto := false  ## --auto was given
+var _start_item := ""  ## --item= was given
 var _nettest := ""  ## "create" or "join" during the multiplayer self-test
 var _nettest_files := ["", ""]  ## its code file and its output file
 var _nettest_step := 0  ## how far through it this machine is
@@ -123,6 +127,8 @@ func _ready() -> void:
 			_finish_now = true
 		if arg == "--auto":
 			_auto = true
+		if arg.begins_with("--item="):
+			_start_item = arg.trim_prefix("--item=")
 		if arg.begins_with("--nettest="):
 			_nettest = arg.trim_prefix("--nettest=")
 		if arg.begins_with("--code="):
@@ -166,7 +172,7 @@ func _box(color := Color("fff4e0"), radius := 18) -> StyleBoxFlat:
 	style.border_color = Color("3a2a1a")
 	style.set_border_width_all(4)
 	style.set_corner_radius_all(radius)
-	style.set_content_margin_all(12)
+	style.set_content_margin_all(8)
 	return style
 
 
@@ -185,6 +191,13 @@ func _build_ui() -> void:
 	_place = _label(64, 14)
 	_place.position = Vector2(16, 40)
 	layer.add_child(_place)
+	var held := Control.new()  # the held item's picture, beside the position readout
+	held.set_script(ItemIcon)
+	held.position = Vector2(150, 44)
+	held.size = Vector2(72, 72)
+	held.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(held)
+	_icons.append(held)
 	_big = _label(110, 24)
 	_big.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -231,6 +244,13 @@ func _build_ui() -> void:
 		b.add_child(word)
 		_touch_ui.add_child(b)
 		_buttons[spec[0]] = b
+		if spec[0] == "item":
+			var picture := Control.new()
+			picture.set_script(ItemIcon)
+			picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(picture)
+			_icons.append(picture)
 
 	# Menu: docked left, so the chosen cat, kart and track show beside it.
 	_menu = PanelContainer.new()
@@ -239,10 +259,10 @@ func _build_ui() -> void:
 	_menu.offset_left = 12
 	_menu.offset_top = 12
 	_menu.offset_bottom = -12
-	_menu.custom_minimum_size.x = 560
+	_menu.custom_minimum_size.x = 700  # wide enough for each row of choices to fit on one or two lines, so the whole menu fits a phone held sideways
 	layer.add_child(_menu)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 3)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(column)
@@ -250,22 +270,26 @@ func _build_ui() -> void:
 	_menu.add_child(scroll)
 	var title := Label.new()
 	title.text = "Nardy Racing"
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", Color("f08a24"))
 	title.add_theme_color_override("font_outline_color", Color("3a2a1a"))
 	title.add_theme_constant_override("outline_size", 8)
-	column.add_child(title)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	column.add_child(top)
+	top.add_child(title)
 	_go = _button("Race!", Color("ffb347"))
-	_go.add_theme_font_size_override("font_size", 28)
+	_go.add_theme_font_size_override("font_size", 24)
 	_go.pressed.connect(func() -> void:
 		if net.room.size() == 0:
 			start_race()
 		elif net.room.you == 0:
 			net.srv_start.rpc_id(1, choice.track))  # the host starts the room's race on the chosen track
-	column.add_child(_go)
+	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_go)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
 	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
-		func(id): return "%s\n%d / %d / %d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
+		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
 	_choice_row(column, "Track", "track", track_ids(), func(id): return id.capitalize())
 	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
 	var head := Label.new()
@@ -471,6 +495,8 @@ func _clear_race() -> void:
 	_sound.set_screech(0.0)
 	_sound.music(0.0)
 	_map.race = null
+	for icon in _icons:
+		icon.item = ""
 	_lines.material.set_shader_parameter("strength", 0.0)
 	_was.clear()
 	_shake = 0.0
@@ -511,6 +537,8 @@ func start_race() -> void:
 	_results.visible = false
 	_touch_ui.visible = DisplayServer.is_touchscreen_available()
 	kart.is_bot = _auto
+	kart.item = _start_item
+	kart.item_timer = 999.0
 	if _finish_now:
 		race.countdown = 0.0
 		for k in race.karts:
@@ -599,8 +627,10 @@ func _race_frame(dt: float) -> void:
 	_roulette = maxf(0.0, _roulette - dt)
 	var names: Array = C.ITEMS.keys()
 	var shown: String = "" if kart.item == "" else (names[int(race.time * 14.0) % names.size()] if _roulette > 0.0 else kart.item)
-	_hud.text = "Lap %d/%d · %.1fs%s" % [lap, C.LAPS, race.time, "" if shown == "" else " · " + shown.to_upper()]
-	_buttons.item.get_child(0).text = shown.to_upper() if shown != "" else "ITEM"
+	_hud.text = "Lap %d/%d · %.1fs" % [lap, C.LAPS, race.time]
+	_buttons.item.get_child(0).text = "" if shown != "" else "ITEM"
+	for icon in _icons:
+		icon.item = shown
 	_knob.position = Vector2(4.0 + C.STEER_REACH * (1.0 + _touch_steer), 4.0)
 	_banner_time = maxf(0.0, _banner_time - dt)
 	var counting: bool = race.countdown > 0.0

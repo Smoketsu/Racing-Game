@@ -2,7 +2,6 @@
 // Run with: node tools/godot_export.mjs
 // Each scene is a Path3D with godot/scripts/track.gd on it (the road follows its curve), the room's walls,
 // and the scenery as ordinary nodes. Running it again overwrites the scenes, including any edits made in Godot.
-// Not carried over: wall patterns.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -29,10 +28,11 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
   const useMat = (hex) => { if (!mats.has(hex)) { mats.set(hex, `mat_${mats.size}`); sub.push(`[sub_resource type="StandardMaterial3D" id="mat_${mats.size - 1}"]\nalbedo_color = ${color(hex)}`); } return mats.get(hex); };
   let boxes = 0;
   // A block: a holder node at its base (so it can be turned and tilted about the floor) with the box mesh inside.
+  // (hex may also be the id of a material defined in the scene, written as 'sub:<id>')
   const block = (name, parent, [w, h, l], hex, x, y, z, turn = 0, tilt = 0) => {
     sub.push(`[sub_resource type="BoxMesh" id="box_${boxes}"]\nsize = ${vec(w, h, l)}`);
     nodes.push(`[node name="${name}" type="Node3D" parent="${parent}"]\nposition = ${vec(x, y, z)}\nrotation = ${vec(0, turn, tilt)}`,
-      `[node name="Mesh" type="MeshInstance3D" parent="${parent}/${name}"]\nposition = ${vec(0, h / 2, 0)}\nmesh = SubResource("box_${boxes++}")\nsurface_material_override/0 = SubResource("${useMat(hex)}")`);
+      `[node name="Mesh" type="MeshInstance3D" parent="${parent}/${name}"]\nposition = ${vec(0, h / 2, 0)}\nmesh = SubResource("box_${boxes++}")\nsurface_material_override/0 = SubResource("${hex.startsWith('sub:') ? hex.slice(4) : useMat(hex)}")`);
   };
 
   // The curve: one point per corner point of the track, at the height its hills give it, with handles that make a smooth loop.
@@ -96,9 +96,12 @@ for (const [id, def] of Object.entries(C.TRACKS)) {
   nodes.push(`[node name="Room" type="Node3D" parent="."]`);
   const midX = room.x0 + room.w / 2, midZ = room.z0 + room.l / 2;
   if (def.room.walls) {
-    const { a, height } = def.room.walls;
+    const { a, b, height, tile, pattern } = def.room.walls;
+    // The walls' pattern: the same shader as the floor, told that it is on a wall.
+    ext.push(`[ext_resource type="Shader" path="res://scripts/floor.gdshader" id="pattern"]`);
+    sub.push(`[sub_resource type="ShaderMaterial" id="wall"]\nshader = ExtResource("pattern")\nshader_parameter/a = ${color(a)}\nshader_parameter/b = ${color(b)}\nshader_parameter/tile = ${f(tile)}\nshader_parameter/kind = ${['plain', 'checker', 'planks', 'stripes', 'bricks'].indexOf(pattern)}\nshader_parameter/upright = true`);
     [['North', midX, room.z0, room.w, 0], ['South', midX, room.z0 + room.l, room.w, 0], ['West', room.x0, midZ, room.l, Math.PI / 2], ['East', room.x0 + room.w, midZ, room.l, Math.PI / 2]]
-      .forEach(([side, x, z, length, turn]) => block(`Wall${side}`, 'Room', [length, height, 2], a, x, floorY, z, turn));
+      .forEach(([side, x, z, length, turn]) => block(`Wall${side}`, 'Room', [length, height, 2], 'sub:wall', x, floorY, z, turn));
   }
   if (raised) {
     const cx = (room.minX + room.maxX) / 2, cz = (room.minZ + room.maxZ) / 2;

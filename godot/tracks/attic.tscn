@@ -1,9 +1,10 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://scripts/track.gd" id="track"]
 [ext_resource type="Script" path="res://scripts/feature.gd" id="feature"]
 [ext_resource type="Script" path="res://scripts/branch.gd" id="branch"]
 [ext_resource type="Script" path="res://scripts/sway.gd" id="sway"]
+[ext_resource type="Shader" path="res://scripts/floor.gdshader" id="pattern"]
 [ext_resource type="PackedScene" path="res://models/prop-boxstack.glb" id="m_boxstack"]
 [ext_resource type="PackedScene" path="res://models/prop-rockinghorse.glb" id="m_rockinghorse"]
 [ext_resource type="PackedScene" path="res://models/prop-oldtrunk.glb" id="m_oldtrunk"]
@@ -30,11 +31,16 @@ _data = {
 }
 point_count = 14
 
+[sub_resource type="ShaderMaterial" id="wall"]
+shader = ExtResource("pattern")
+shader_parameter/a = Color(0.365, 0.251, 0.216, 1)
+shader_parameter/b = Color(0.243, 0.153, 0.137, 1)
+shader_parameter/tile = 52
+shader_parameter/kind = 2
+shader_parameter/upright = true
+
 [sub_resource type="BoxMesh" id="box_0"]
 size = Vector3(892.344, 344.5, 2)
-
-[sub_resource type="StandardMaterial3D" id="mat_0"]
-albedo_color = Color(0.365, 0.251, 0.216, 1)
 
 [sub_resource type="BoxMesh" id="box_1"]
 size = Vector3(892.344, 344.5, 2)
@@ -48,7 +54,7 @@ size = Vector3(589.775, 344.5, 2)
 [sub_resource type="BoxMesh" id="box_4"]
 size = Vector3(559, 10.4, 10.4)
 
-[sub_resource type="StandardMaterial3D" id="mat_1"]
+[sub_resource type="StandardMaterial3D" id="mat_0"]
 albedo_color = Color(0.306, 0.204, 0.18, 1)
 
 [sub_resource type="BoxMesh" id="box_5"]
@@ -60,7 +66,7 @@ size = Vector3(559, 10.4, 10.4)
 [sub_resource type="BoxMesh" id="box_7"]
 size = Vector3(552.5, 7.8, 598)
 
-[sub_resource type="StandardMaterial3D" id="mat_2"]
+[sub_resource type="StandardMaterial3D" id="mat_1"]
 albedo_color = Color(0.427, 0.298, 0.255, 1)
 
 [sub_resource type="BoxMesh" id="box_8"]
@@ -72,7 +78,7 @@ size = Vector3(13, 335.4, 13)
 [sub_resource type="BoxMesh" id="box_10"]
 size = Vector3(91, 91, 5.2)
 
-[sub_resource type="StandardMaterial3D" id="mat_3"]
+[sub_resource type="StandardMaterial3D" id="mat_2"]
 albedo_color = Color(1, 0.878, 0.51, 1)
 
 [node name="Attic" type="Path3D"]
@@ -244,7 +250,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallNorth"]
 position = Vector3(0, 172.25, 0)
 mesh = SubResource("box_0")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="WallSouth" type="Node3D" parent="Room"]
 position = Vector3(-0.072, 0, 462.496)
@@ -253,7 +259,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallSouth"]
 position = Vector3(0, 172.25, 0)
 mesh = SubResource("box_1")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="WallWest" type="Node3D" parent="Room"]
 position = Vector3(-446.243, 0, 167.608)
@@ -262,7 +268,7 @@ rotation = Vector3(0, 1.571, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallWest"]
 position = Vector3(0, 172.25, 0)
 mesh = SubResource("box_2")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="WallEast" type="Node3D" parent="Room"]
 position = Vector3(446.1, 0, 167.608)
@@ -271,7 +277,7 @@ rotation = Vector3(0, 1.571, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Room/WallEast"]
 position = Vector3(0, 172.25, 0)
 mesh = SubResource("box_3")
-surface_material_override/0 = SubResource("mat_0")
+surface_material_override/0 = SubResource("wall")
 
 [node name="Scenery" type="Node3D" parent="."]
 
@@ -282,7 +288,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box0"]
 position = Vector3(0, 5.2, 0)
 mesh = SubResource("box_4")
-surface_material_override/0 = SubResource("mat_1")
+surface_material_override/0 = SubResource("mat_0")
 
 [node name="box1" type="Node3D" parent="Scenery"]
 position = Vector3(0, 119.6, 156)
@@ -291,7 +297,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box1"]
 position = Vector3(0, 5.2, 0)
 mesh = SubResource("box_5")
-surface_material_override/0 = SubResource("mat_1")
+surface_material_override/0 = SubResource("mat_0")
 
 [node name="box2" type="Node3D" parent="Scenery"]
 position = Vector3(0, 119.6, 273)
@@ -300,7 +306,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box2"]
 position = Vector3(0, 5.2, 0)
 mesh = SubResource("box_6")
-surface_material_override/0 = SubResource("mat_1")
+surface_material_override/0 = SubResource("mat_0")
 
 [node name="box3" type="Node3D" parent="Scenery"]
 position = Vector3(-223.6, 182, 167.7)
@@ -309,7 +315,7 @@ rotation = Vector3(0, 0, 0.611)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box3"]
 position = Vector3(0, 3.9, 0)
 mesh = SubResource("box_7")
-surface_material_override/0 = SubResource("mat_2")
+surface_material_override/0 = SubResource("mat_1")
 
 [node name="box4" type="Node3D" parent="Scenery"]
 position = Vector3(223.6, 182, 167.7)
@@ -318,7 +324,7 @@ rotation = Vector3(0, 0, -0.611)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box4"]
 position = Vector3(0, 3.9, 0)
 mesh = SubResource("box_8")
-surface_material_override/0 = SubResource("mat_2")
+surface_material_override/0 = SubResource("mat_1")
 
 [node name="box5" type="Node3D" parent="Scenery"]
 position = Vector3(0, 0, 97.5)
@@ -327,7 +333,7 @@ rotation = Vector3(0, 0, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box5"]
 position = Vector3(0, 167.7, 0)
 mesh = SubResource("box_9")
-surface_material_override/0 = SubResource("mat_1")
+surface_material_override/0 = SubResource("mat_0")
 
 [node name="box6" type="Node3D" parent="Scenery"]
 position = Vector3(0, 156, 458.9)
@@ -336,7 +342,7 @@ rotation = Vector3(0, 3.142, 0)
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box6"]
 position = Vector3(0, 45.5, 0)
 mesh = SubResource("box_10")
-surface_material_override/0 = SubResource("mat_3")
+surface_material_override/0 = SubResource("mat_2")
 
 [node name="boxstack7" type="Node3D" parent="Scenery"]
 position = Vector3(-156, 0, 93.6)

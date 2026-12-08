@@ -23,6 +23,8 @@ var authority := true
 var item_requested := false  ## set when the player presses Item without authority; the network code asks the server and clears it
 var _next_id := 1  ## id the next loose item will get
 var _item_was_down := false  ## whether the player's Item button was held last step, to act once per press
+var _skids: MultiMesh  ## tyre marks: dark strips left on the road by drifting karts, drawn in one batch
+var _next_skid := 0  ## which mark is reused next
 var _models := true  ## false in tests: nothing is drawn
 
 
@@ -74,6 +76,24 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		k.turn_mult = 1.0 + (stats.handling - 3) * C.HANDLING_PER_STAT
 		karts.append(k)
 	order = karts.duplicate()
+	if models:
+		_skids = MultiMesh.new()
+		_skids.transform_format = MultiMesh.TRANSFORM_3D
+		var strip := QuadMesh.new()
+		strip.size = Vector2(0.5, 1.7)
+		strip.orientation = PlaneMesh.FACE_Y  # lying flat
+		var rubber := StandardMaterial3D.new()
+		rubber.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rubber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rubber.albedo_color = Color(0.11, 0.08, 0.06, 0.4)
+		strip.material = rubber
+		_skids.mesh = strip
+		_skids.instance_count = C.SKID_COUNT
+		for i in C.SKID_COUNT:
+			_skids.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))  # hidden until used
+		var marks := MultiMeshInstance3D.new()
+		marks.multimesh = _skids
+		add_child(marks)
 	for index in track.bags:
 		var s: Dictionary = track.samples[index]
 		for lateral in C.BAG_LATERALS:
@@ -367,6 +387,15 @@ func apply_snapshot(snap: Dictionary) -> void:
 func draw(dt: float) -> void:
 	for k in karts:
 		k.draw(dt)
+		# Tyre marks under the rear wheels of a drifting kart.
+		k.skid_run += absf(k.speed) * dt
+		if k.drift_dir != 0 and k.y == 0.0 and k.skid_run > C.SKID_EVERY:
+			k.skid_run = 0.0
+			var along := Basis(Vector3.UP, k.travel)
+			for side in [-1.4, 1.4]:
+				var at: Vector3 = k.position + Basis(Vector3.UP, k.heading) * Vector3(side, 0.09, -1.2)
+				_skids.set_instance_transform(_next_skid, Transform3D(along, at))
+				_next_skid = (_next_skid + 1) % C.SKID_COUNT
 	for bag in bags:
 		bag.look.visible = bag.respawn == 0.0
 		bag.look.rotation.y += dt * 2.0
