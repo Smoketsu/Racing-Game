@@ -163,10 +163,11 @@ together.
 - **Jumps over gaps.** The road climbs a steep 10 m to each ramp, and the road
   after it is missing for about 45 m: a pit down to the floor, coloured per
   track, with a hoop over the middle to fly through. Clear it and you get a
-  short landing boost. Fall short and you drop into the pit, where a pink
-  spring pad at the far end bounces you back up onto the road. The numbers are
-  `JUMP_*`, `RAMP_HEIGHT`, `WATER_SAMPLES`, `LAND_BOOST_TIME` and `SPRING_*` in
-  `src/config.js`.
+  short landing boost. Fall short and you are put back on the road before the
+  jump, dropping in already at speed; that second attempt is carried over the
+  gap, so nobody gets stuck. Ramps and gaps span the road from wall to wall.
+  The numbers are `JUMP_*`, `RAMP_HEIGHT`, `WATER_SAMPLES`, `LAND_BOOST_TIME`
+  and `RESPAWN_*` in `src/config.js`.
 - **Driving through the room.** Roads run under furniture: the sofa and coffee
   table (Living Room), cafe and grooming tables, exam tables and a pet carrier
   stand (Vet), a bread board with the toaster (Kitchen), a bath caddy, a

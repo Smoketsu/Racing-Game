@@ -404,3 +404,21 @@ test('skyway: the spring pad lifts a kart onto the elevated road, the road below
   const under = sky.samples.find((s, i) => s.high && i > 30 && Math.hypot(s.x - course.samples[s.main].x, s.z - course.samples[s.main].z) < 6);
   if (under) assert.equal(locate(course, under.x, under.z, under.main).branch, null);
 });
+
+test('falling into a gap puts the kart back before the jump, and from there it clears it', () => {
+  const course = buildTrack(C.TRACKS.laundry), n = course.samples.length, jump = course.jumps[0];
+  const gapStart = jump + C.RAMP_SAMPLES, spot = course.samples[(gapStart + 3) % n];
+  const k = Object.assign(createKart(course, (gapStart + 3) % n), { lane: 0, speed: 5 }); // on the ground in the gap: it fell short
+  stepKart(k, idle, course, DT);
+  const behind = (jump - k.trackIndex + n) % n;
+  assert.ok(behind > C.RESPAWN_BACK - 3 && behind < C.RESPAWN_BACK + 3, `put back before the ramp (${behind} samples)`);
+  assert.ok(k.y > 0 && k.speed > C.MAX_SPEED * 0.8, 'dropping in, already at speed');
+  let respawns = 0, past = false;
+  for (let t = 0; t < 12 && !past; t += DT) {
+    const before = k.trackIndex;
+    stepKart(k, botInput(k, course), course, DT);
+    if ((before - k.trackIndex + n) % n > 10 && (before - k.trackIndex + n) % n < n / 2) respawns++; // thrown backwards again
+    past = k.y === 0 && (k.trackIndex - gapStart - C.WATER_SAMPLES + n) % n < 20;
+  }
+  assert.ok(past && respawns === 0, 'the second attempt clears the gap');
+});

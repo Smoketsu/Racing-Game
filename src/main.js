@@ -381,8 +381,8 @@ function showTrack(id) {
     const rampTop = C.RAMP_HEIGHT; // height of the ramp lip (m)
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([
-      a.x - a.nx * half, a.y + 0.06, a.z - a.nz * half, a.x + a.nx * half, a.y + 0.06, a.z + a.nz * half,
-      b.x - b.nx * half, b.y + rampTop, b.z - b.nz * half, b.x + b.nx * half, b.y + rampTop, b.z + b.nz * half,
+      a.x - a.nx * wall, a.y + 0.06, a.z - a.nz * wall, a.x + a.nx * wall, a.y + 0.06, a.z + a.nz * wall,
+      b.x - b.nx * wall, b.y + rampTop, b.z - b.nz * wall, b.x + b.nx * wall, b.y + rampTop, b.z + b.nz * wall,
     ], 3));
     geo.setIndex([0, 1, 2, 1, 3, 2]);
     trackGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ff9d3c', side: THREE.DoubleSide })));
@@ -390,8 +390,6 @@ function showTrack(id) {
     const gap = j + C.RAMP_SAMPLES; // first sample of the gap
     ribbon([-wall, 0.3 - C.JUMP_RISE], [wall, 0.3 - C.JUMP_RISE], colors.water, gap, C.WATER_SAMPLES);
     for (const side of [-1, 1]) ribbon([side * wall, 0], [side * wall, -C.JUMP_RISE], seam, gap, C.WATER_SAMPLES); // the pit's sides
-    const spring = ribbon([-wall + 2, 0.5 - C.JUMP_RISE], [wall - 2, 0.5 - C.JUMP_RISE], '#ff4fa3', gap + C.WATER_SAMPLES - C.SPRING_SAMPLES, C.SPRING_SAMPLES - 1); // spring pad at the far end
-    ribbon([-wall + 5, 0.6 - C.JUMP_RISE], [wall - 5, 0.6 - C.JUMP_RISE], '#ffffff', gap + C.WATER_SAMPLES - C.SPRING_SAMPLES, C.SPRING_SAMPLES - 1, 1);
     for (const end of [gap, gap + C.WATER_SAMPLES]) { // the cut faces of the road at each end of the gap
       const e = track.samples[end % n];
       const face = new THREE.BufferGeometry();
@@ -665,7 +663,7 @@ function makeKart(driver) {
   kartGroup.add(group);
   // Also kept per kart for animation: yaw (extra body swing in a drift), squash (1 just after landing, easing to 0),
   // wasAir (was it airborne last frame), puffTimer (seconds until its next puff), skidRun (metres since its last tyre marks).
-  return { group, body, sparks, flame, shadow, shield, dot, wheels, half: [w / 2, l / 2], hop: 0, wasDrifting: false, sink: 0, yaw: 0, squash: 0, wasAir: false, puffTimer: 0, skidRun: 0 };
+  return { group, body, sparks, flame, shadow, shield, dot, wheels, half: [w / 2, l / 2], hop: 0, wasDrifting: false, yaw: 0, squash: 0, wasAir: false, puffTimer: 0, skidRun: 0 };
 }
 
 // ---- Smoke, dust and tyre marks ----
@@ -917,10 +915,7 @@ function drawRace(dt) {
     const m = models[i];
     // Karts simulated elsewhere glide to their reported position, hiding network jitter.
     const ground = groundAt(track, k.x, k.z, k.trackIndex, k.branch); // the road surface under this kart
-    // A kart on the ground in the gap after a jump has fallen in: draw it down in the pit.
-    const fallen = k.y === 0 && k.branch < 0 && track.jumps.some((j) => (k.trackIndex - j - C.RAMP_SAMPLES + track.samples.length) % track.samples.length < C.WATER_SAMPLES);
-    m.sink += ((fallen ? C.JUMP_RISE - 0.5 : 0) - m.sink) * ease(10);
-    m.group.position.lerp(modelTarget.set(k.x, k.y + ground.y - m.sink, k.z), firstFrame || !k.remote ? 1 : ease(C.NET_SMOOTHING));
+    m.group.position.lerp(modelTarget.set(k.x, k.y + ground.y, k.z), firstFrame || !k.remote ? 1 : ease(C.NET_SMOOTHING));
     m.group.rotation.y = k.heading;
     // Tilt with the road: nose up on a climb, leaning with the banking (assumes the kart points roughly along the road).
     m.group.rotation.x += (-Math.atan(ground.grade) - m.group.rotation.x) * ease(10);
@@ -942,7 +937,7 @@ function drawRace(dt) {
     // Smoke, dust and tyre marks from the rear wheels.
     const fx = Math.sin(k.heading), fz = Math.cos(k.heading); // the kart's forward direction
     const rear = [-1, 1].map((side) => [k.x - fx * m.half[1] + fz * side * m.half[0], k.z - fz * m.half[1] - fx * side * m.half[0]]); // rear wheel positions
-    const gy = ground.y - m.sink;
+    const gy = ground.y;
     if (m.wasAir && k.y === 0 && !firstFrame) for (let n = 0; n < 12; n++) puff(k.x + (Math.random() - 0.5) * 3, gy + 0.3, k.z + (Math.random() - 0.5) * 3, '#fff4e0', 1.3, 7); // landing burst
     m.wasAir = k.y > 0;
     m.puffTimer -= dt;
