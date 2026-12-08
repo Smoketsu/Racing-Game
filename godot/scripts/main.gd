@@ -7,6 +7,7 @@ extends Node3D
 ##   --shot=<path>  save a screenshot to this file after a moment, then quit (the countdown is skipped)
 ##   --frames=<n>   take that screenshot on frame n instead of frame 60
 ##   --finish       end the race at once, to see the results
+##   --auto         the computer drives the player's kart (for screenshots of a race under way)
 ##   --nettest=create|join --code=<file> --out=<file>   multiplayer self-test: create a room (writing its code to the
 ##                  file) or join the room in the file, race for a few seconds, write what this machine sees, and quit
 ##   --server       run as the multiplayer server (use with --headless): see net.gd
@@ -49,6 +50,7 @@ var _steer_anchor := 0.0  ## screen x where that finger went down (px)
 var _touch_steer := 0.0  ## steering from that finger, -1 to 1
 var _held := {}  ## finger index -> what it is holding: "drift", "brake" or "item"
 var _orbit := 0.0  ## angle of the menu camera as it circles the preview kart (rad)
+var _roulette := 0.0  ## seconds left of the item name spinning after a pickup
 var _shake := 0.0  ## how hard the camera is shaking (0-1); dies away
 var _banner := ""  ## announcement shown in big letters, such as FINAL LAP!
 var _banner_time := 0.0  ## seconds it stays up
@@ -58,6 +60,7 @@ var _shot_after := 60  ## which frame it is taken on
 var _frames := 0  ## frames drawn so far
 var _start_at := 0.0  ## lap fraction the grid is placed at, from the command line
 var _finish_now := false  ## --finish was given
+var _auto := false  ## --auto was given
 var _nettest := ""  ## "create" or "join" during the multiplayer self-test
 var _nettest_files := ["", ""]  ## its code file and its output file
 var _nettest_step := 0  ## how far through it this machine is
@@ -117,6 +120,8 @@ func _ready() -> void:
 			_shot = arg.trim_prefix("--shot=")
 		if arg == "--finish":
 			_finish_now = true
+		if arg == "--auto":
+			_auto = true
 		if arg.begins_with("--nettest="):
 			_nettest = arg.trim_prefix("--nettest=")
 		if arg.begins_with("--code="):
@@ -297,10 +302,11 @@ func _build_ui() -> void:
 	# Results: the standings, then Race again or Menu.
 	_results = PanelContainer.new()
 	_results.add_theme_stylebox_override("panel", _box())
-	layer.add_child(_results)
-	_results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_results.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_results.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var middle := CenterContainer.new()  # keeps the panel in the middle of the screen whatever size it grows to
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(middle)
+	middle.add_child(_results)
 	var list := VBoxContainer.new()
 	_results.add_child(list)
 	_standings = Label.new()
@@ -496,6 +502,7 @@ func start_race() -> void:
 	_menu.visible = false
 	_results.visible = false
 	_touch_ui.visible = DisplayServer.is_touchscreen_available()
+	kart.is_bot = _auto
 	if _finish_now:
 		race.countdown = 0.0
 		for k in race.karts:
@@ -563,17 +570,26 @@ func _race_frame(dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt * 3.0)
 	_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0.0) * _shake * C.SHAKE * 2.0
 	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else forward * C.CAM_LOOK_AHEAD))
+	for k in race.karts:  # a kart the camera is all but inside is hidden, so it never fills the screen
+		k.visible = k == kart or k.position.distance_to(_cam.position) > C.CAM_HIDE_WITHIN
 	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
 	var boosting: bool = kart.boost_time > 0.0
 	_cam.fov = lerpf(_cam.fov, C.CAM_BOOST_FOV if boosting else lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace), 1.0 - exp(-5.0 * dt))
 
 	# HUD.
 	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
-	_hud.text = "Lap %d/%d · %.1fs%s" % [lap, C.LAPS, race.time, "" if kart.item == "" else " · " + kart.item.to_upper()]
+	_when("place", kart.place, func(_b, _now) -> void:
+		_place.scale = Vector2.ONE * 1.6)  # pops when the position changes
+	_place.scale = _place.scale.lerp(Vector2.ONE, 1.0 - exp(-10.0 * dt))
 	_place.text = PLACES[kart.place - 1]
 	_place.add_theme_color_override("font_color", [Color("ffd23f"), Color("e0e0e0"), Color("ffab91")][kart.place - 1] if kart.place <= 3 else Color.WHITE)
 	_buttons.item.modulate.a = 0.9 if kart.item != "" else 0.35
-	_buttons.item.get_child(0).text = kart.item.to_upper() if kart.item != "" else "ITEM"
+	# A freshly collected item spins through the names for a moment before it settles (it can already be used).
+	_roulette = maxf(0.0, _roulette - dt)
+	var names: Array = C.ITEMS.keys()
+	var shown: String = "" if kart.item == "" else (names[int(race.time * 14.0) % names.size()] if _roulette > 0.0 else kart.item)
+	_hud.text = "Lap %d/%d · %.1fs%s" % [lap, C.LAPS, race.time, "" if shown == "" else " · " + shown.to_upper()]
+	_buttons.item.get_child(0).text = shown.to_upper() if shown != "" else "ITEM"
 	_knob.position = Vector2(4.0 + C.STEER_REACH * (1.0 + _touch_steer), 4.0)
 	_banner_time = maxf(0.0, _banner_time - dt)
 	var counting: bool = race.countdown > 0.0
@@ -604,7 +620,10 @@ func _race_frame(dt: float) -> void:
 		if now:
 			_sound.play("hit")
 			_shake = 1.0)
-	_when("item", kart.item, func(_b, now) -> void: _sound.play("pickup" if now != "" else "use"))
+	_when("item", kart.item, func(_b, now) -> void:
+		_sound.play("pickup" if now != "" else "use")
+		if now != "":
+			_roulette = C.ROULETTE_TIME)
 	_when("air", kart.y != 0.0, func(_b, now) -> void:
 		_sound.play("jump" if now else "land")
 		if not now: _shake = 0.6)

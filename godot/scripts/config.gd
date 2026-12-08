@@ -130,13 +130,14 @@ const BOT_PAD_AHEAD := 26  ## a bot heading for a skyway starts steering at its 
 const LAPS := 3  ## laps per race
 
 # ---- Camera and kart look (main.gd, kart.gd) ----
-const CAM_DISTANCE := 7.5  ## how far behind the kart the camera sits (m)
-const CAM_HEIGHT := 3.2  ## how high above the road the camera sits (m)
+const CAM_DISTANCE := 6.5  ## how far behind the kart the camera sits (m)
+const CAM_HEIGHT := 3.0  ## how high above the road the camera sits (m)
 const CAM_LOOK_AHEAD := 6.0  ## the camera aims at a point this far in front of the kart (m)
 const CAM_FOLLOW := 8.0  ## how quickly the camera catches up with the kart (higher = stiffer)
+const CAM_HIDE_WITHIN := 4.0  ## other karts closer to the camera than this are not drawn (m)
 const CAM_FOV := 58.0  ## field of view when standing still (degrees)
-const CAM_SPEED_FOV := 70.0  ## field of view at top speed (degrees)
-const CAM_BOOST_FOV := 80.0  ## field of view while boosting (degrees)
+const CAM_SPEED_FOV := 66.0  ## field of view at top speed (degrees)
+const CAM_BOOST_FOV := 76.0  ## field of view while boosting (degrees)
 const CAT_HEIGHT := 2.1  ## how tall a cat model stands in its kart (m)
 const KART_LENGTH := 3.5  ## how long a kart model is drawn (m)
 const KART_CLEARANCE := 0.3  ## how far the kart body rides above the ground (m)
@@ -165,6 +166,7 @@ const KART_INFO := {
 const SPEED_PER_STAT := 0.04  ## top speed gained or lost per Speed point above or below 3, as a share of MAX_SPEED
 const ACCEL_PER_STAT := 0.15  ## acceleration gained or lost per Accel point above or below 3, as a share of ACCEL
 const HANDLING_PER_STAT := 0.1  ## turn rate gained or lost per Handling point above or below 3, as a share of TURN_RATE
+const ROULETTE_TIME := 0.8  ## how long a collected item's name spins through the items before it settles (s)
 const RESULTS_DELAY := 2.5  ## after the player finishes, the standings wait this long while the camera circles the kart (s)
 const SHAKE := 0.5  ## how far the camera jolts when the player is hit or lands a jump (m)
 const LAND_SQUASH := 0.3  ## how much a kart squashes flat when it lands from a jump (0-1)

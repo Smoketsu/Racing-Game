@@ -40,6 +40,11 @@ var remote := false  ## another machine simulates this kart (multiplayer); here 
 var nudges: Array = []  ## physics changes ([field, value]) waiting to be sent to the machine that simulates this kart
 var squash := 0.0  ## 1 just after landing a jump, easing to 0
 var _was_air := false  ## airborne at the last draw
+var _shadow: MeshInstance3D  ## a soft dark blob on the road under the kart
+var _flame: MeshInstance3D  ## the boost flame behind the kart
+var _shield: MeshInstance3D  ## the Box Fort bubble
+var _dot: MeshInstance3D  ## the Laser Pointer dot the cat is chasing
+var _confetti: CPUParticles3D  ## thrown up when this kart finishes on the podium
 var _smoke: CPUParticles3D  ## puffs from the rear: drift smoke, off-road dust, boost exhaust
 var grip_mult := 1.0  ## grip multiplier set by the race each step (soap, puddles)
 var item := ""  ## name of the held item (a key of C.ITEMS), or "" for none
@@ -327,6 +332,13 @@ func draw(dt: float) -> void:
 		_smoke.color = Color("ffd23f")
 	else:
 		_smoke.color = track.shoulder_color
+	_shadow.position.y = 0.08 - maxf(y, 0.0)  # stays on the road while the kart is in the air
+	_shadow.scale = Vector3.ONE * (1.0 / (1.0 + maxf(y, 0.0) * 0.08))
+	_flame.visible = boost_time > 0.0
+	_flame.scale = Vector3.ONE * (0.8 + 0.4 * randf())  # flicker
+	_shield.visible = shield_time > 0.0
+	_dot.visible = laser_time > 0.0
+	_confetti.emitting = finish_time >= 0.0 and place <= 3
 	for w in _wheels:
 		w[1].rotation.x += speed / C.WHEEL_RADIUS * dt
 		if w[2]:
@@ -344,6 +356,46 @@ func _build(cat_id: String, kart_id: String) -> void:
 	_rider.position.y = C.CAT_SEAT
 	_body.add_child(_rider)
 	_rider.add_child(Models.fitted("cat-" + cat_id, C.CAT_HEIGHT, "y"))
+	# Extras that show the kart's state.
+	_shadow = _part(CylinderMesh.new(), Color(0, 0, 0, 0.28), self)
+	_shadow.mesh.top_radius = 1.9
+	_shadow.mesh.bottom_radius = 1.9
+	_shadow.mesh.height = 0.02
+	_flame = _part(CylinderMesh.new(), Color("ffd23f"), _body)
+	_flame.mesh.top_radius = 0.0
+	_flame.mesh.bottom_radius = 0.5
+	_flame.mesh.height = 1.8
+	_flame.position = Vector3(0.0, 1.0, -2.6)
+	_flame.rotation.x = -PI / 2.0  # points backwards
+	_shield = _part(SphereMesh.new(), Color(0.79, 0.6, 0.36, 0.35), self)
+	_shield.mesh.radius = 2.6
+	_shield.mesh.height = 5.2
+	_shield.position.y = 1.4
+	_dot = _part(SphereMesh.new(), Color("ff1744"), self)
+	_dot.mesh.radius = 0.35
+	_dot.mesh.height = 0.7
+	_dot.position = Vector3(0.0, 0.3, 5.0)
+	_confetti = CPUParticles3D.new()
+	_confetti.position.y = 2.0
+	_confetti.amount = 40
+	_confetti.lifetime = 1.2
+	_confetti.emitting = false
+	_confetti.direction = Vector3.UP
+	_confetti.spread = 50.0
+	_confetti.initial_velocity_min = 5.0
+	_confetti.initial_velocity_max = 9.0
+	_confetti.gravity = Vector3(0, -12.0, 0)
+	_confetti.hue_variation_min = -1.0
+	_confetti.hue_variation_max = 1.0
+	_confetti.color = Color("ff6f61")
+	var bit := BoxMesh.new()
+	bit.size = Vector3(0.25, 0.25, 0.05)
+	var paper := StandardMaterial3D.new()
+	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paper.vertex_color_use_as_albedo = true
+	bit.material = paper
+	_confetti.mesh = bit
+	add_child(_confetti)
 	_smoke = CPUParticles3D.new()
 	_smoke.position = Vector3(0.0, 0.4, -1.9)
 	_smoke.amount = 26
@@ -359,9 +411,14 @@ func _build(cat_id: String, kart_id: String) -> void:
 	_smoke.emission_box_extents = Vector3(1.3, 0.1, 0.2)
 	_smoke.scale_amount_min = 0.5
 	_smoke.scale_amount_max = 1.0
+	var fade := Curve.new()  # each puff swells a little, then shrinks away
+	fade.add_point(Vector2(0.0, 0.6))
+	fade.add_point(Vector2(0.3, 1.0))
+	fade.add_point(Vector2(1.0, 0.0))
+	_smoke.scale_amount_curve = fade
 	var ball := SphereMesh.new()
-	ball.radius = 0.45
-	ball.height = 0.9
+	ball.radius = 0.28
+	ball.height = 0.56
 	ball.radial_segments = 8
 	ball.rings = 4
 	var puff := StandardMaterial3D.new()
@@ -397,3 +454,18 @@ func _build(cat_id: String, kart_id: String) -> void:
 			bar.mesh = bar_mesh
 			spin.add_child(bar)
 			_wheels.append([steer_node, spin, end > 0.0])
+
+
+## Adds a plain unshaded shape (optionally see-through) to a parent and returns it.
+func _part(mesh: PrimitiveMesh, color: Color, parent: Node3D) -> MeshInstance3D:
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.albedo_color = color
+	if color.a < 1.0:
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material = look
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.visible = color.a < 0.3  # only the shadow shows from the start; the rest are switched on by draw()
+	parent.add_child(node)
+	return node
