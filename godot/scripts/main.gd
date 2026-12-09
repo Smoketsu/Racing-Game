@@ -8,6 +8,9 @@ extends Node3D
 ##   --frames=<n>   take that screenshot on frame n instead of frame 60
 ##   --finish       end the race at once, to see the results
 ##   --item=<name>  the player starts holding this item (to see its picture)
+##   --every=<n>    with --shot, also save a numbered screenshot every n frames on the way (a filmed lap)
+##   --top=<h,x,z>  look straight down from height h above the point x,z (to check a stage's layout)
+##   --cam=<x,y,z,tx,ty,tz>  fix the camera at x,y,z looking at tx,ty,tz
 ##   --auto         the computer drives the player's kart (for screenshots of a race under way)
 ##   --nettest=create|join --code=<file> --out=<file>   multiplayer self-test: create a room (writing its code to the
 ##                  file) or join the room in the file, race for a few seconds, write what this machine sees, and quit
@@ -62,6 +65,8 @@ var _was := {}  ## what was true last frame, so sounds and announcements fire on
 var _shot := ""  ## where to save a screenshot, if asked on the command line
 var _shot_after := 60  ## which frame it is taken on
 var _frames := 0  ## frames drawn so far
+var _top := PackedFloat64Array()  ## --top= was given (3 numbers: height, x, z, looking straight down) or --cam= (6 numbers: position, then target)
+var _shot_every := 0  ## --every= was given: frames between numbered screenshots (0 = only the last one)
 var _start_at := 0.0  ## lap fraction the grid is placed at, from the command line
 var _finish_now := false  ## --finish was given
 var _auto := false  ## --auto was given
@@ -121,6 +126,12 @@ func _ready() -> void:
 			_start_at = float(arg.trim_prefix("--at="))
 		if arg.begins_with("--frames="):
 			_shot_after = int(arg.trim_prefix("--frames="))
+		if arg.begins_with("--every="):
+			_shot_every = int(arg.trim_prefix("--every="))
+		if arg.begins_with("--cam="):
+			_top = arg.trim_prefix("--cam=").split_floats(",")
+		if arg.begins_with("--top="):
+			_top = arg.trim_prefix("--top=").split_floats(",")
 		if arg.begins_with("--shot="):
 			_shot = arg.trim_prefix("--shot=")
 		if arg == "--finish":
@@ -567,6 +578,8 @@ func _process(delta: float) -> void:
 		_net_selftest()
 	if _shot != "" and _frames == 2 and race:
 		race.countdown = 0.0  # screenshots skip the countdown
+	if _shot != "" and _shot_every > 0 and _frames % _shot_every == 0:
+		get_viewport().get_texture().get_image().save_png("%s-%03d.png" % [_shot.get_basename(), _frames / _shot_every])
 	if _shot != "" and _frames == _shot_after:
 		get_viewport().get_texture().get_image().save_png(_shot)
 		get_tree().quit()
@@ -596,7 +609,7 @@ func _race_frame(dt: float) -> void:
 	# After the finish it swings round to the front of the kart and circles it.
 	_cam.h_offset = 0.0
 	var forward := Vector3(sin(kart.travel), 0.0, cos(kart.travel))
-	var floor_y: float = kart.position.y - maxf(kart.y, 0.0)
+	var floor_y: float = kart.position.y - maxf(kart.y, 0.0) * (1.0 - C.CAM_AIR_FOLLOW)  # the road under the kart, plus part of its height in a jump
 	var base := Vector3(kart.x, floor_y, kart.z)
 	var want: Vector3 = base - forward * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT
 	if finished:
@@ -606,6 +619,12 @@ func _race_frame(dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt * 3.0)
 	_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0.0) * _shake * C.SHAKE * 2.0
 	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else forward * C.CAM_LOOK_AHEAD))
+	if _top.size() == 3:
+		_cam.position = Vector3(_top[1], _top[0], _top[2])
+		_cam.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
+	if _top.size() == 6:
+		_cam.position = Vector3(_top[0], _top[1], _top[2])
+		_cam.look_at(Vector3(_top[3], _top[4], _top[5]))
 	# Speed lines fade in near top speed and are strongest while boosting.
 	var speedy := 0.8 if kart.boost_time > 0.0 else clampf((absf(kart.speed) / C.MAX_SPEED - C.SPEED_LINES_FROM) / (1.0 - C.SPEED_LINES_FROM), 0.0, 1.0) * 0.25
 	_lines.material.set_shader_parameter("strength", 0.0 if kart.finish_time >= 0.0 else speedy)

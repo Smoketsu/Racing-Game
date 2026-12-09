@@ -80,12 +80,12 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		_skids = MultiMesh.new()
 		_skids.transform_format = MultiMesh.TRANSFORM_3D
 		var strip := QuadMesh.new()
-		strip.size = Vector2(0.5, 1.7)
+		strip.size = Vector2(0.24, 1.0)  # one metre long: each mark is stretched to the distance driven since the last
 		strip.orientation = PlaneMesh.FACE_Y  # lying flat
 		var rubber := StandardMaterial3D.new()
 		rubber.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		rubber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		rubber.albedo_color = Color(0.11, 0.08, 0.06, 0.4)
+		rubber.albedo_color = Color(0.11, 0.08, 0.06, 0.16)
 		strip.material = rubber
 		_skids.mesh = strip
 		_skids.instance_count = C.SKID_COUNT
@@ -389,12 +389,13 @@ func draw(dt: float) -> void:
 		k.draw(dt)
 		# Tyre marks under the rear wheels of a drifting kart.
 		k.skid_run += absf(k.speed) * dt
-		if k.drift_dir != 0 and k.y == 0.0 and k.skid_run > C.SKID_EVERY:
+		if k.drift_dir != 0 and k.y == 0.0 and k.skid_run > C.SKID_EVERY and absf(k.lateral) < (track.branches[k.branch].width if k.branch >= 0 else track.width) / 2.0:  # (only on the road itself, not the grass)
+			var along: Basis = k.global_basis  # lying on the road as the kart does, hills and banking included
+			var run: float = minf(k.skid_run, 4.0) + 0.1  # length of this mark (m): back to where the last one ended
 			k.skid_run = 0.0
-			var along := Basis(Vector3.UP, k.travel)
 			for side in [-1.4, 1.4]:
-				var at: Vector3 = k.position + Basis(Vector3.UP, k.heading) * Vector3(side, 0.09, -1.2)
-				_skids.set_instance_transform(_next_skid, Transform3D(along, at))
+				var at: Vector3 = k.position + along * Vector3(side, 0.09, -1.2 - run / 2.0)
+				_skids.set_instance_transform(_next_skid, Transform3D(along * Basis.from_scale(Vector3(1.0, 1.0, run)), at))
 				_next_skid = (_next_skid + 1) % C.SKID_COUNT
 	for bag in bags:
 		bag.look.visible = bag.respawn == 0.0
@@ -407,7 +408,7 @@ func draw(dt: float) -> void:
 		var h: Dictionary = track.hazards[i]
 		var look: Node3D = track.hazard_looks[i]
 		if h.is_zone:
-			look.material_override.albedo_color.a = 0.75 if track.zone_on(h, time) else 0.12  # a faint patch warns where a blinking zone is
+			look.material_override.albedo_color.a = 0.75 if track.zone_on(h, time) else 0.06  # a faint patch warns where a blinking zone is
 		else:
 			var at: Vector2 = track.mover_at(h, time)
 			var to := Vector3(at.x, track.ground_y(at.x, at.y), at.y)

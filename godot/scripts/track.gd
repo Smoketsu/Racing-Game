@@ -387,9 +387,11 @@ func _mesh() -> void:
 			leg.position = Vector3(s.x, (s.y - 2.0) / 2.0, s.z)
 			leg.rotation.y = atan2(s.tx, s.tz)
 			extras.append(leg)
+	_mask = _hole  # (no strip hangs over the gap after a jump)
 	for p in pads:
 		_ribbon(st, [p.offset - C.PAD_WIDTH / 2.0, 0.05], [p.offset + C.PAD_WIDTH / 2.0, 0.05], Color("ffd23f"), p.index, C.PAD_SAMPLES)
 		_ribbon(st, [p.offset - C.PAD_WIDTH / 4.0, 0.056], [p.offset + C.PAD_WIDTH / 4.0, 0.056], Color("ff9d3c"), p.index, C.PAD_SAMPLES, 1)
+	_mask = []
 	for t in tunnels:
 		# A round arch of flat panels from one wall over to the other, with darker ribs inside and a pale frame at each mouth.
 		var steps := 10
@@ -464,7 +466,7 @@ func _mesh() -> void:
 			continue
 		var paint := SurfaceTool.new()
 		paint.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_ribbon(paint, [-half, 0.055], [half, 0.055], Color.WHITE, h.index, h.length)
+		_ribbon(paint, [-half, 0.055], [half, 0.055], Color.WHITE, h.index, h.length, 1)  # in bands across the road, so it reads as a marking and the road shows between
 		var patch := MeshInstance3D.new()
 		patch.mesh = paint.commit()
 		var tint := StandardMaterial3D.new()
@@ -612,17 +614,42 @@ func _branches() -> void:
 			rows.append({ "x": pts[i].x, "z": pts[i].z, "tx": d.x, "tz": d.y, "nx": d.y, "nz": -d.x, "grade": 0.0, "slope": 0.0, "bank": 0.0,
 				"y": lerpf(samples[from].y, samples[to].y, float(i) / count),  # evenly from the main road's height where it leaves to where it rejoins
 				"main": from + (to - from) * i / count })
-		# Near each end, ease its surface into the main road's there, so the two meet without a step even on a banked turn.
+		# Wherever it runs beside the main road it takes the main road's height (hills, the climb to a jump), so the two
+		# never cut through each other; out on its own it eases back to the even slope. Always level with it at both ends.
+		var touch: float = width / 2.0 + node.width / 2.0 + 2.0 * C.OFFROAD_MARGIN  # centre lines closer than this: the two roads share ground
 		for i in count:
-			var from_end := mini(i, count - 1 - i)
-			if from_end >= C.BRANCH_BLEND:
-				continue
 			var s := rows[i]
-			var near := _nearest_main(s.x, s.z, from if i < C.BRANCH_BLEND else to)
-			var m := samples[near[0]]
-			var w := 1.0 - float(from_end) / C.BRANCH_BLEND
-			s.y += (m.y - near[1] * m.slope - s.y) * w
+			var m: Dictionary = samples[from]  # the nearest main sample on the stretch this branch bypasses
+			var best := INF  # its distance, squared
+			for j in range(from - 4, to + 5):
+				var c := samples[posmod(j, n)]
+				var d2: float = (c.x - s.x) * (c.x - s.x) + (c.z - s.z) * (c.z - s.z)
+				if d2 < best:
+					best = d2
+					m = c
+			var by_dist := clampf((touch + C.BRANCH_EASE - sqrt(best)) / C.BRANCH_EASE, 0.0, 1.0)
+			var by_end := clampf(1.0 - float(mini(i, count - 1 - i)) / C.BRANCH_BLEND, 0.0, 1.0)
+			var w := smoothstep(0.0, 1.0, maxf(by_dist, by_end))  # 1 = exactly the main road's surface, 0 = the even slope
+			var lateral: float = (s.x - m.x) * m.nx + (s.z - m.z) * m.nz
+			var reach: float = width / 2.0 + C.OFFROAD_MARGIN + node.width / 2.0  # the main road's banked surface is only followed a little past its walls
+			s.y += (m.y - clampf(lateral, -reach, reach) * m.slope - s.y) * w
 			s.slope += (m.slope - s.slope) * w
+		if lift > 0.0:
+			# A skyway also clears any side road it crosses: it is never lower than the side road under it.
+			for other in branches:
+				var reach: float = other.width / 2.0 + other.margin + node.width / 2.0 + C.SKY_MARGIN
+				for r in rows:
+					for o in other.samples:
+						if not o.get("high", false) and (o.x - r.x) * (o.x - r.x) + (o.z - r.z) * (o.z - r.z) < reach * reach:
+							r.y = maxf(r.y, o.y)
+		for _pass in 3:  # smooth what is left, keeping the ends fixed
+			var ys: Array = rows.map(func(r): return r.y)
+			for i in range(2, count - 2):
+				rows[i].y = (ys[i - 1] + ys[i] * 2.0 + ys[i + 1]) / 4.0
+		for r in rows:  # and never banked so steeply that its inside wall would sink into the floor
+			var edge: float = node.width / 2.0 + (C.SKY_MARGIN if lift > 0.0 else C.OFFROAD_MARGIN)
+			r.y = maxf(r.y, 0.0)  # (the floor is at height 0)
+			r.slope = clampf(r.slope, -r.y / edge, r.y / edge)
 		if lift > 0.0:
 			# A skyway: everything between the spring pad and the exit is lifted; just after the pad there is no road yet.
 			for i in range(C.SKY_PAD_SAMPLES, count - C.SKY_EXIT_SAMPLES):

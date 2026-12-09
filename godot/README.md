@@ -43,6 +43,7 @@ Run the lap check after editing, from the repository root:
 
 ```
 godot --headless --path godot -s res://tests/lap_test.gd
+godot --headless --path godot -s res://tests/overlap_check.gd
 ```
 
 It drives a computer kart round every track and fails any track where it cannot complete
@@ -68,6 +69,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
 | `tracks/*.tscn` | The twelve tracks, converted from the web version by `tools/godot_export.mjs`. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
+| `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |
 
 `node tools/godot_export.mjs` regenerates the track scenes from the web version's data.
 It overwrites `tracks/`, so do not run it after editing tracks in Godot.
@@ -132,3 +134,20 @@ animated cats, floor patterns, moving scenery, the minimap, toon shading with ou
 - There is no player-name entry (players show as their cat's name).
 - The music's final-lap speed-up also raises its pitch.
 - Rejoining a race after a disconnect.
+
+## Looking at a track without driving it
+
+`main.gd` reads a few arguments after `--` that are handy when checking a track by eye:
+
+| Argument | What it does |
+|---|---|
+| `--track=<id> --auto` | Start a race on that track with the computer driving your kart. |
+| `--shot=<file.png> --frames=<n>` | Save a screenshot on frame n and quit. |
+| `--every=<n>` | With `--shot`, also save a numbered screenshot every n frames: a filmed lap. |
+| `--top=<height,x,z>` | Look straight down from that height above x,z. |
+| `--cam=<x,y,z,tx,ty,tz>` | Fix the camera at x,y,z looking at tx,ty,tz. |
+| `--item=<name>` | Start holding that item. |
+
+A side road (shortcut, alternate or skyway) takes the main road's height wherever the two run side by side, so
+hills and the climb to a jump never make one cut through the other; it only follows its own even slope once it
+is well clear (`BRANCH_EASE` in `config.gd`).
