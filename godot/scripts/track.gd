@@ -18,6 +18,8 @@ const Art = preload("res://scripts/circuit_art.gd")
 const Models = preload("res://scripts/models.gd")
 const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 
+@export var room_id := ""
+
 ## Road width (m).
 @export var width := 28.0:
 	set(v): width = v; _queue()
@@ -165,6 +167,21 @@ func _features() -> void:
 				u = maxf(0.0, 1.0 - float(d - runway_end) / C.JUMP_DESCENT)
 			rise = maxf(rise, C.JUMP_RISE * u * u * (3.0 - 2.0 * u))
 		samples[i].y += rise
+		# Swept kicker and catch slope. The raised lip and the fallback lane
+		# are real track geometry shared by graphics, kart contact and shadows.
+		samples[i].bowl = 0.0
+		for j in jumps:
+			var d := posmod(i-j, n)
+			if d < C.RAMP_SAMPLES:
+				var u := float(d) / C.RAMP_SAMPLES
+				samples[i].y += 4.6 * u*u
+			elif d <= runway_end:
+				var u := float(d-C.RAMP_SAMPLES) / C.RUNWAY_SAMPLES
+				var dip: float = 6.0 * pow(sin(PI*u), 2.0)
+				samples[i].bowl = dip
+				samples[i].y += 4.6 - dip
+			elif d < runway_end + 12:
+				samples[i].y += 4.6 * (1.0 - smoothstep(0.0, 12.0, float(d-runway_end)))
 
 
 ## Race time, including on the host, controls both the painted target and the contact test.
@@ -331,7 +348,7 @@ func _mesh() -> void:
 	var n := samples.size()
 	var extras: Array[Node3D] = []  # hoops, added beside the mesh below
 	for j in jumps:
-		# The launch is flush with the hill, including at walking speed and in reverse.
+		# Launch at the top of the kicker. The lower lane remains driveable.
 		var runway := j + C.RAMP_SAMPLES
 		Art.runway(self, st, runway, half)
 		var mid := samples[(runway + C.RUNWAY_SAMPLES / 2) % n]
@@ -347,7 +364,7 @@ func _mesh() -> void:
 		gold.emission = Color("9a4b11")
 		ring.material = gold
 		hoop.mesh = ring
-		hoop.position = Vector3(mid.x, mid.y + 4.0, mid.z)
+		hoop.position = Vector3(mid.x, mid.y + 9.0, mid.z)
 		hoop.rotation = Vector3(PI / 2.0, atan2(mid.tx, mid.tz), 0.0)  # stood up, facing along the road
 		extras.append(hoop)
 		var target := MeshInstance3D.new()
@@ -423,18 +440,7 @@ func _mesh() -> void:
 			leg.rotation.y = atan2(s.tx, s.tz)
 			extras.append(leg)
 	_mask = []
-	for t in tunnels:
-		# A round arch of flat panels from one wall over to the other, with darker ribs inside and a pale frame at each mouth.
-		var steps := 10
-		for k in steps:
-			var a := _arch(PI * k / steps, wall)
-			var b := _arch(PI * (k + 1) / steps, wall)
-			_ribbon(st, a, b, tunnel_color, t.index, t.length)
-			_ribbon(st, [a[0] * 0.995, a[1] - 0.05], [b[0] * 0.995, b[1] - 0.05], tunnel_color.darkened(0.3), t.index, t.length, 2)
-			if k in [1, 4, 5, 8]:
-				_ribbon(st, [a[0]*.98, a[1]-.19], [b[0]*.98,b[1]-.19], lamp_color, t.index, t.length, 3)
-			for end in [t.index, t.index + t.length - 1]:
-				_ribbon(st, [a[0] * 1.07, a[1] * 1.07], [b[0] * 1.07, b[1] * 1.07], Color("fff4e0"), end, 1)
+	preload("res://scripts/room_art.gd").new().build(self,st,extras)
 	# Start / finish: a checkered line two squares deep.
 	var squares := int(round(width / (C.SAMPLE_SPACING / 2.0)))
 	for c in squares:
@@ -564,11 +570,6 @@ func zone_on(h: Dictionary, time: float) -> bool:
 	return h.period <= 0.0 or fposmod(time + h.index, h.period) < h.on
 
 
-## A point on a tunnel's arch: [lateral, height above the road] at `turn` radians round from the right-hand wall.
-func _arch(turn: float, wall: float) -> Array:
-	return [-wall * cos(turn), 1.2 + (C.TUNNEL_HEIGHT - 1.2) * sin(turn)]
-
-
 ## The main-loop sample nearest a point: [index, metres left of the centre line].
 ## hint is the sample found last time (only nearby samples are checked), or -1 to search the whole lap.
 func _nearest_main(x: float, z: float, hint: int) -> Array:
@@ -678,7 +679,7 @@ func _branches() -> void:
 				rows[i].high = true
 				rows[i].air = i < C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES
 		var first := _nearest_main(pts[0].x, pts[0].z, from)
-		branches.append({ "from": from, "to": to, "width": node.width, "margin": C.SKY_MARGIN if lift > 0.0 else C.OFFROAD_MARGIN, "samples": rows,
+		branches.append({ "label": str(node.name), "from": from, "to": to, "width": node.width, "margin": C.SKY_MARGIN if lift > 0.0 else C.CUT_MARGIN, "samples": rows,
 			"pad": count / 2 if node.treat_strip else -1, "lift": lift, "side": signf(first[1]) })
 
 

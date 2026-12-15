@@ -36,7 +36,8 @@ func _draw() -> void:
 				line.append(line[0])  # the main loop closes
 			var tint: Color = width_and_color[1]
 			if i > 0 and tint == Color.WHITE:
-				tint = Color("ff5fa5") if track.branches[i-1].lift > 0 else Color("54f3e8")
+				var b: Dictionary = track.branches[i-1]
+				tint = Color("ff5fa5") if b.lift > 0 else (Color("ffbd37") if b.pad >= 0 else Color("54f3e8"))
 			draw_polyline(line, tint, width_and_color[0], true)
 	if race == null:
 		for j in track.jumps:

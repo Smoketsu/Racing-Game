@@ -14,24 +14,31 @@
 [sub_resource type="Curve3D" id="curve"]
 closed = true
 _data = {
-"points": PackedVector3Array(-40.894, -0, -1.117, 59.269, 0, 1.619, -39, 3, 4, -53.017, -0, 6.625, 48.326, 0, -6.039, 119, 3, 18, -41.28, -3.416, -20.375, 34.1, 2.822, 16.831, 263, 10, 5, 8.252, -0, -41.783, -8.439, 0, 42.731, 314, 25, 113, 42.183, 2.898, -0.49, -47.353, -3.253, 0.55, 220, 11, 191, 41.799, -0, -18.106, -28.396, 0, 12.3, 85, 4, 167, -8.923, -1.553, -28.356, 11.043, 1.921, 35.092, 39, 8, 248, -6.622, -1.507, -28.176, 5.891, 1.341, 25.065, 122, 15, 328, 36.317, -0, -14.813, -67.576, 0, 27.562, 51, 18, 402, 66.59, 2.463, 26.271, -59.308, -2.193, -23.398, -136, 7, 364, 16.471, -0, 50.532, -10.759, 0, -33.008, -282, 2, 277, -31.584, -2.763, 23.999, 29.404, 2.572, -22.342, -249, 10, 171, -15.37, -0, 25.977, 12.279, 0, -20.752, -158, 18, 122, -11.134, 1.311, 23.353, 14.759, -1.738, -30.956, -142, 6, 41),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(-53.757, -0, -6.53, 53.408, 0, 6.488, 0, 3, -64, -53.806, -2.098, -4.607, 56.837, 2.217, 4.867, 160, 9, -69, -30.188, -2.818, -54.166, 20.43, 1.907, 36.657, 305, 16, 18, 18.133, -0, -28.686, -23.03, 0, 36.434, 315, 23, 132, 42.264, 3.048, -24.346, -35.969, -2.594, 20.719, 185, 15, 197, 22.316, 0.553, -39.985, -24.796, -0.615, 44.43, 107, 6, 293, 38.196, -0, -8.35, -41.263, 0, 9.021, 16, 5, 396, 51.585, -2.637, -3.821, -56.89, 2.908, 4.214, -130, 11, 369, 46.126, -1.259, 18.535, -41.101, 1.122, -16.516, -288, 24, 412, -15.168, -0, 39.741, 15.655, 0, -41.015, -348, 26, 279, -46.247, 3.255, 33.385, 25.599, -1.802, -18.48, -218, 9, 203, 2.503, 0.997, 25.302, -2.068, -0.824, -20.909, -176, 5, 131, 13.244, -0, 21.173, -17.021, 0, -27.21, -208, 3, 70, -7.356, -0, 27.855, 7.992, 0, -30.262, -229, 6, -16, -30.954, 0.321, 10.112, 51.858, -0.538, -16.94, -160, 4, -83),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
-point_count = 14
+point_count = 15
 
 [sub_resource type="Curve3D" id="branch_0"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, -15.517, 0, -3.451, 133.196, 0, 146.997, 15.732, -0, -4.186, -18.286, 0, 4.865, 86.431, 0, 144.281, 3.803, -0, -16.156, -4.646, 0, 19.736, 45.765, 0, 180.485, -10.287, -0, -21.469, 8.968, 0, 18.716, 68.806, 0, 242.879, -9.732, -0, -15.895, 7.814, 0, 12.761, 91.068, 0, 296.42, -11.791, -0, -10.806, 0, 0, 0, 122.463, 0, 330.793),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(0, 0, 0, -1.305, 0, 23.128, 279.598, 0, -15.777, 12.511, -0, -17.426, -13.222, 0, 18.416, 264.478, 0, 47.905, 8.005, -0, -20.32, -5.048, 0, 12.813, 217.512, 0, 98.689, 2.527, -0, -14.345, -4.31, 0, 24.469, 211.942, 0, 141.95, 17.494, -0, -19.355, 0, 0, 0, 172.644, 0, 205.129),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
 }
-point_count = 6
+point_count = 5
 
 [sub_resource type="Curve3D" id="branch_1"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 13.314, 0, -3.89, 84.985, 0, 19.116, -10.165, -0, 7.854, 11.747, 0, -9.077, 121.777, 0, 3.482, -10.709, -0, 11.687, 10.374, 0, -11.321, 151.774, 0, -31.653, -14.616, -0, 2.968, 17.786, 0, -3.612, 190.112, 0, -54.744, -15.859, -0, -9.731, 17.39, 0, 10.67, 243.421, 0, -43.598, -9.442, -0, -17.664, 7.089, 0, 13.262, 283.068, 0, 1.06, -5.188, -0, -14.017, 0, 0, 0, 300.533, 0, 42.356),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(0, 0, 0, -2.718, 0, -18.716, -293.642, 0, 409.338, -7.735, -0, 13.615, 7.901, 0, -13.907, -291.344, 0, 358.29, -11.333, -0, 13.246, 11.756, 0, -13.74, -253.302, 0, 322.553, -3.576, -0, 18.188, 4.483, 0, -22.798, -234.257, 0, 271.869, -4.27, -0, 21.905, 0, 0, 0, -221.236, 0, 205.261),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
 }
-point_count = 7
+point_count = 5
+
+[sub_resource type="Curve3D" id="branch_2"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, -4.251, 0, 8.875, 122.01, 0, 303.04, 5.153, -0, -8.308, -6.413, 0, 10.339, 108.356, 0, 329.097, 8.685, -0, -8.758, -10.261, 0, 10.347, 85.449, 0, 357.656, 13.371, -0, -5.544, -14.486, 0, 6.006, 50.333, 0, 382.913, 15.465, -0, 3.11, -11.119, 0, -2.236, 3.679, 0, 387.33, 10.944, -0, 1.866, -15.105, 0, -2.575, -28.864, 0, 378.598, 15.39, -0, 1.5, -10.908, 0, -1.063, -75.35, 0, 377.214, 10.607, -0, 3.169, 0, 0, 0, -107.472, 0, 369.814),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 8
 
 [sub_resource type="ShaderMaterial" id="wall"]
 shader = ExtResource("pattern")
@@ -140,6 +147,7 @@ size = Vector3(46.8, 3.25, 174.2)
 [node name="PetStore" type="Path3D"]
 curve = SubResource("curve")
 script = ExtResource("track")
+room_id = "petstore"
 width = 28
 accent_color = Color(0.286, 0.914, 0.71, 1)
 lamp_color = Color(1, 0.659, 0.384, 1)
@@ -161,49 +169,43 @@ ground_margin = 156
 [node name="Features" type="Node3D" parent="."]
 
 [node name="Jump1" type="Marker3D" parent="Features"]
-position = Vector3(315.521, 0, 99.677)
+position = Vector3(89.76, 0, -66.777)
 script = ExtResource("feature")
 kind = 0
 
 [node name="Jump2" type="Marker3D" parent="Features"]
-position = Vector3(-144.442, 0, 360.759)
+position = Vector3(-180.87, 0, 113.606)
 script = ExtResource("feature")
 kind = 0
 
 [node name="Tunnel1" type="Marker3D" parent="Features"]
-position = Vector3(42.425, 0, 405.17)
+position = Vector3(-227.35, 0, -21.342)
 script = ExtResource("feature")
 kind = 2
-length = 22
-
-[node name="Tunnel2" type="Marker3D" parent="Features"]
-position = Vector3(-285.127, 0, 239.113)
-script = ExtResource("feature")
-kind = 2
-length = 15
+length = 18
 
 [node name="TreatBags1" type="Marker3D" parent="Features"]
-position = Vector3(96.98, 0, 19.394)
+position = Vector3(216.032, 0, -56.362)
 script = ExtResource("feature")
 kind = 3
 
 [node name="TreatBags2" type="Marker3D" parent="Features"]
-position = Vector3(212.612, 0, 190.749)
+position = Vector3(168.695, 0, 208.195)
 script = ExtResource("feature")
 kind = 3
 
 [node name="TreatBags3" type="Marker3D" parent="Features"]
-position = Vector3(69.731, 0, 392.86)
+position = Vector3(-191.919, 0, 388.912)
 script = ExtResource("feature")
 kind = 3
 
 [node name="TreatBags4" type="Marker3D" parent="Features"]
-position = Vector3(-284.741, 0, 236.138)
+position = Vector3(-184.563, 0, 166.283)
 script = ExtResource("feature")
 kind = 3
 
 [node name="hamsterball1" type="Marker3D" parent="Features"]
-position = Vector3(214.834, 0, -1.738)
+position = Vector3(315.38, 0, 131.39)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -214,7 +216,7 @@ sweep = 6
 rate = 1.2
 
 [node name="hamsterball2" type="Marker3D" parent="Features"]
-position = Vector3(117.094, 0, 318.057)
+position = Vector3(-348.042, 0, 279.111)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -225,7 +227,7 @@ sweep = 6
 rate = 1.2
 
 [node name="hamsterball3" type="Marker3D" parent="Features"]
-position = Vector3(-206.865, 0, 150.933)
+position = Vector3(237.897, 0, -46.505)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -236,47 +238,54 @@ sweep = 6
 rate = 1.2
 
 [node name="TreatStrip1" type="Marker3D" parent="Features"]
-position = Vector3(163.196, 0, 13.938)
+position = Vector3(307.728, 0, 34.874)
 script = ExtResource("feature")
 kind = 1
 
 [node name="TreatStrip2" type="Marker3D" parent="Features"]
-position = Vector3(178.589, 0, 189.225)
+position = Vector3(146.693, 0, 240.025)
 script = ExtResource("feature")
 kind = 1
 sweep = 5
 rate = 1.2
 
 [node name="TreatStrip3" type="Marker3D" parent="Features"]
-position = Vector3(71, 0, 290.414)
+position = Vector3(-207.812, 0, 202.716)
 script = ExtResource("feature")
 kind = 1
 
 [node name="TreatStrip4" type="Marker3D" parent="Features"]
-position = Vector3(-89.542, 0, 389.773)
+position = Vector3(-249.575, 0, 215.113)
 script = ExtResource("feature")
 kind = 1
 sweep = 5
 rate = 0.92
 
 [node name="TreatStrip5" type="Marker3D" parent="Features"]
-position = Vector3(-158.502, 0, 122.822)
+position = Vector3(-148.668, 0, -85.983)
 script = ExtResource("feature")
 kind = 1
 
 [node name="Branches" type="Node3D" parent="."]
 
-[node name="Alternate2" type="Path3D" parent="Branches"]
+[node name="Reef Tunnel" type="Path3D" parent="Branches"]
+curve = SubResource("branch_0")
+script = ExtResource("branch")
+width = 22
+treat_strip = false
+skyway = false
+
+[node name="Kibble Cut" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 28
+width = 18
 treat_strip = true
 skyway = false
 
-[node name="Skyway1" type="Path3D" parent="Branches"]
-curve = SubResource("branch_0")
+[node name="Catwalk" type="Path3D" parent="Branches"]
+curve = SubResource("branch_2")
 script = ExtResource("branch")
-width = 14
+width = 20
 treat_strip = true
 skyway = true
 
@@ -348,7 +357,7 @@ mesh = SubResource("box_6")
 surface_material_override/0 = SubResource("mat_2")
 
 [node name="box3" type="Node3D" parent="Scenery"]
-position = Vector3(415.5, 0, 149.5)
+position = Vector3(445.5, 0, 149.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box3"]
@@ -357,7 +366,7 @@ mesh = SubResource("box_7")
 surface_material_override/0 = SubResource("mat_0")
 
 [node name="box4" type="Node3D" parent="Scenery"]
-position = Vector3(415.5, 23.4, 149.5)
+position = Vector3(445.5, 23.4, 149.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box4"]
@@ -366,7 +375,7 @@ mesh = SubResource("box_8")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box5" type="Node3D" parent="Scenery"]
-position = Vector3(415.5, 46.8, 149.5)
+position = Vector3(445.5, 46.8, 149.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box5"]
@@ -375,7 +384,7 @@ mesh = SubResource("box_9")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box6" type="Node3D" parent="Scenery"]
-position = Vector3(415.5, 70.2, 149.5)
+position = Vector3(445.5, 70.2, 149.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box6"]
@@ -384,7 +393,7 @@ mesh = SubResource("box_10")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box7" type="Node3D" parent="Scenery"]
-position = Vector3(415.5, 91, 149.5)
+position = Vector3(445.5, 91, 149.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box7"]
@@ -474,7 +483,7 @@ position = Vector3(0, 0.499, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="box17" type="Node3D" parent="Scenery"]
-position = Vector3(-159.5, 0, 470)
+position = Vector3(-131.397, 0, 501.212)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box17"]
@@ -483,7 +492,7 @@ mesh = SubResource("box_17")
 surface_material_override/0 = SubResource("mat_4")
 
 [node name="box18" type="Node3D" parent="Scenery"]
-position = Vector3(-159.5, 23.4, 470)
+position = Vector3(-131.397, 23.4, 501.212)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box18"]
@@ -492,7 +501,7 @@ mesh = SubResource("box_18")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box19" type="Node3D" parent="Scenery"]
-position = Vector3(-159.5, 46.8, 470)
+position = Vector3(-131.397, 46.8, 501.212)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box19"]
@@ -501,7 +510,7 @@ mesh = SubResource("box_19")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box20" type="Node3D" parent="Scenery"]
-position = Vector3(-159.5, 70.2, 470)
+position = Vector3(-131.397, 70.2, 501.212)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box20"]
@@ -510,7 +519,7 @@ mesh = SubResource("box_20")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box21" type="Node3D" parent="Scenery"]
-position = Vector3(-159.5, 91, 470)
+position = Vector3(-131.397, 91, 501.212)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box21"]
@@ -537,7 +546,7 @@ position = Vector3(0, 0.499, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="box24" type="Node3D" parent="Scenery"]
-position = Vector3(-409.5, 0, 269.5)
+position = Vector3(-475.5, 0, 269.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box24"]
@@ -546,7 +555,7 @@ mesh = SubResource("box_22")
 surface_material_override/0 = SubResource("mat_1")
 
 [node name="box25" type="Node3D" parent="Scenery"]
-position = Vector3(-409.5, 23.4, 269.5)
+position = Vector3(-475.5, 23.4, 269.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box25"]
@@ -555,7 +564,7 @@ mesh = SubResource("box_23")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box26" type="Node3D" parent="Scenery"]
-position = Vector3(-409.5, 46.8, 269.5)
+position = Vector3(-475.5, 46.8, 269.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box26"]
@@ -564,7 +573,7 @@ mesh = SubResource("box_24")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box27" type="Node3D" parent="Scenery"]
-position = Vector3(-409.5, 70.2, 269.5)
+position = Vector3(-475.5, 70.2, 269.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box27"]
@@ -573,7 +582,7 @@ mesh = SubResource("box_25")
 surface_material_override/0 = SubResource("mat_3")
 
 [node name="box28" type="Node3D" parent="Scenery"]
-position = Vector3(-409.5, 91, 269.5)
+position = Vector3(-475.5, 91, 269.5)
 rotation = Vector3(0, 0, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Scenery/box28"]
@@ -600,7 +609,7 @@ position = Vector3(0, 0.499, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="aquarium31" type="Node3D" parent="Scenery"]
-position = Vector3(-260, 0, 448.5)
+position = Vector3(-234.043, 0, 528.389)
 rotation = Vector3(0, 3.142, 0)
 scale = Vector3(143, 143, 143)
 

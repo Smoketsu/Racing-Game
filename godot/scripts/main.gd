@@ -38,18 +38,18 @@ var _route_map  ## course thumbnail in the track picker
 var _route_title: Label
 var _route_tip: Label
 const COURSES := {
-	"kitchen": ["Countertop Circuit", "Stay between the mint lines when the burners flare."],
-	"living": ["Sofa Slalom", "Watch the red dots. The vacuums run against traffic."],
-	"bath": ["Bubble Bend", "Follow the clear lane through the soap to keep your grip."],
-	"backyard": ["Sprinkler Sprint", "Cut through the dry lane when the sprinklers turn on."],
-	"bedroom": ["Pillow Peaks", "Bounce off a pillow or drift around it to stay grounded."],
-	"attic": ["Rafter Run", "Weave between the swinging webs to keep your speed."],
-	"cafe": ["Espresso Esses", "Pick your line early. Coffee spills send you sideways."],
-	"vet": ["Clinic Chicane", "Time the crossing to slip past the swaying syringes."],
-	"laundry": ["Spin Cycle", "Follow the mint lines to dodge the dryer gusts."],
-	"petstore": ["Aquarium Dash", "Watch for hamster balls rolling into your lane."],
-	"salon": ["Blowout Boulevard", "The arrows show which way the dryers will push you."],
-	"alley": ["Midnight Alley", "Weave past the rats and grab the inside shortcuts."],
+	"kitchen": ["Countertop Circuit", "Take Toast Express through the toaster to skip the burners."],
+	"living": ["Sofa Slalom", "Duck under the sofa cushions to dodge the vacuums."],
+	"bath": ["Bubble Bend", "Dive into the Drainpipe, then hop the Soap Slide."],
+	"backyard": ["Sprinkler Sprint", "Slip through the Dog Door before the garden trellis."],
+	"bedroom": ["Pillow Peaks", "Cut between the bears under Blanket Fort."],
+	"attic": ["Rafter Run", "Aim for the brass lock to take Trunk Run."],
+	"cafe": ["Espresso Esses", "Race under the espresso machine or drift past the spills."],
+	"vet": ["Clinic Chicane", "Take Carrier Dash, then jump onto the Exam Table."],
+	"laundry": ["Spin Cycle", "Thread the washer drum and spring onto the Clothesline."],
+	"petstore": ["Aquarium Dash", "Look for the goldfish above Reef Tunnel."],
+	"salon": ["Blowout Boulevard", "Take the pink ramp to Vanity Shelf before Roller Set."],
+	"alley": ["Midnight Alley", "Follow the EXIT sign under the fire escape."],
 }
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
@@ -339,7 +339,7 @@ func _build_ui() -> void:
 	info.add_child(_route_title)
 	info.add_child(_route_tip)
 	var key := _label(16, 0)
-	key.text = "Cyan boosts move   /   Pink pads launch   /   Mint rings boost landings"
+	key.text = "Mint shortcut    /    Gold hop    /    Pink skyway    /    Aim for the rings"
 	key.add_theme_color_override("font_color", Color("9ce6da"))
 	info.add_child(key)
 	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
@@ -674,8 +674,8 @@ func _race_frame(dt: float) -> void:
 	if not finished:
 		_cam.position = want + (_cam.position-want).limit_length(4.0)
 		_cam.position.y = maxf(_cam.position.y, want.y - .65)
-		# A tight bend can swing the chase camera outside the narrow upper guardrails.
-		if kart.branch >= 0 and track.branches[kart.branch].lift > 0.0:
+		# Keep the chase camera inside the walls of tight passages and high bridges.
+		if kart.branch >= 0:
 			var bridge: Dictionary = track.branches[kart.branch]
 			var row: Dictionary = bridge.samples[maxi(0, kart.branch_at - 2)]
 			var left := Vector3(row.nx, 0.0, row.nz)
@@ -715,7 +715,8 @@ func _race_frame(dt: float) -> void:
 	_roulette = maxf(0.0, _roulette - dt)
 	var names: Array = C.ITEMS.keys()
 	var shown: String = "" if kart.item == "" else (names[int(race.time * 14.0) % names.size()] if _roulette > 0.0 else kart.item)
-	_hud.text = "Lap %d/%d · %.1fs" % [lap, C.LAPS, race.time]
+	var sector: String = track.branches[kart.branch].label if kart.branch >= 0 else "%.1fs" % race.time
+	_hud.text = "Lap %d/%d · %s" % [lap, C.LAPS, sector]
 	_buttons.item.get_child(0).text = "" if shown != "" else "ITEM"
 	for icon in _icons:
 		icon.item = shown

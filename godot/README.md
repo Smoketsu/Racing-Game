@@ -1,34 +1,35 @@
-# Nardy Racing · Grand Tour
+# Nardy Racing · Room Rally
 
 Pick a cat, a household kart and a course. The route card shows lap distance, jump locations,
-the elevated route in pink and ground branches in cyan. All twelve courses keep their original
+the elevated route in pink, a mint landmark shortcut and a gold hop shortcut. All twelve courses keep their original
 room, hazards and save IDs. The curves, elevation, branches and feature placement are new.
 
 ## How to race
 
 - Take a gold strip for a fixed boost. Lead a moving cyan strip by steering towards its next position.
 - Pink pads spring you up to the shelf. The drop at the far end puts you back on the lower road.
-- The orange launch strip leads to a paved landing straight. Aim through the mint ring for a 1.28-second boost. An ordinary
+- At the gold fork, line up with the short pad to hop and boost. The narrower road rewards an early turn.
+- Drive up each orange ramp and aim through the mint ring for a 1.28-second boost. A lower paved lane catches a short jump. An ordinary
   landing gives 0.6 seconds. Steering in flight allows a small correction.
 - Follow the clear lane between the mint lines through a hazard zone. Blinking road paint
   warns you 0.8 seconds before a timed zone activates. Wind arrows point with the gust.
 - The standard three laps, kart stats, drift charges, items, input mapping and friend rooms still apply.
   Use the same revision on the host and all clients so route data and item locations agree.
 
-| Room | Course | What to watch for |
-|---|---|---|
-| Kitchen | Countertop Circuit | Timed burners, a climbing right turn and a late inside cut |
-| Living | Sofa Slalom | Oncoming robot vacuums and a drop after the second jump |
-| Bath | Bubble Bend | Soap slicks on the rim and a dry line through each patch |
-| Backyard | Sprinkler Sprint | The longest course, with climbing sweepers and timed sprinklers |
-| Bedroom | Pillow Peaks | A high crest and bouncing pillows that drift across the road |
-| Attic | Rafter Run | Two lit tunnels and swinging webs |
-| Cafe | Espresso Esses | A chain of tight corners and spilled coffee |
-| Vet | Clinic Chicane | A high shelf over the crossing and moving obstacles |
-| Laundry | Spin Cycle | Alternating blasts from the dryers and two late tunnels |
-| Pet store | Aquarium Dash | Rolling hamster balls and a tight turn after the jump |
-| Salon | Blowout Boulevard | Four timed crosswinds and a long climb through the middle |
-| Alley | Midnight Alley | Two shortcuts, a wide alternate, a skyway and darting rats |
+| Course | Mint shortcut | Gold hop | Pink skyway |
+|---|---|---|---|
+| Countertop Circuit | Toast Express | Cupboard Cut | Draining Board |
+| Sofa Slalom | Sofa Fort | Record Cut | Bookshelf |
+| Bubble Bend | Drainpipe | Soap Slide | Tub Rim |
+| Sprinkler Sprint | Dog Door | Potting Bench | Garden Fence |
+| Pillow Peaks | Blanket Fort | Slipper Skip | Headboard |
+| Rafter Run | Trunk Run | Toy Chest | Roof Beams |
+| Espresso Esses | Espresso Bar | Saucer Sprint | Pastry Shelf |
+| Clinic Chicane | Carrier Dash | Cabinet Cut | Exam Table |
+| Spin Cycle | Spin Dry | Sock Drawer | Clothesline |
+| Aquarium Dash | Reef Tunnel | Kibble Cut | Catwalk |
+| Blowout Boulevard | Roller Set | Mirror Cut | Vanity Shelf |
+| Midnight Alley | Fire Escape | Skip Street | Gutter Run |
 
 ## Open it
 
@@ -71,10 +72,12 @@ Run the lap check after editing, from the repository root:
 godot --headless --path godot -s res://tests/lap_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
+godot --headless --path godot -s res://tests/surface_test.gd
 ```
 
 It drives a computer kart round every track and fails any track where it cannot complete
-a lap or touches a wall, which usually means a bend is too tight for the speed.
+a lap or touches a wall. The other checks cover road overlap, ring and pad contact,
+triangle continuity and low-speed landings.
 
 ## Files
 
@@ -84,6 +87,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/track.gd` | Builds the road from the curve, works out banking, and tells the game where a kart is on the track. Runs in the editor too. |
 | `scripts/kart.gd` | Kart physics (a port of `src/kart.js`) and the kart's model. |
 | `scripts/models.gd` | Loads a model and fits it to a size. |
+| `scripts/room_art.gd` | The landmark, fork signs, main road gallery and jump edges for each room. |
 | `scripts/feature.gd` | The marker for a jump, Treat Strip or tunnel. |
 | `scripts/branch.gd` | A shortcut, alternate route or skyway path. |
 | `scripts/race.gd` | Race rules: grid, bots, items, Treat Bags, hazards, bumping, positions, multiplayer snapshots. |
@@ -103,7 +107,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |
 
 **Keep the track scenes under version control.** The legacy `tools/godot_export.mjs` writes
-classic layouts over this directory. Edit Grand Tour in Godot. On a Treat Strip marker,
+classic layouts over this directory. Edit Room Rally in Godot. On a Treat Strip marker,
 Sweep sets the sideways travel in metres and Rate sets the oscillation in radians per second.
 A zero sweep creates a stationary pad. Nudge a marker to rebuild after changing these fields.
 
@@ -115,9 +119,10 @@ A zero sweep creates a stationary pad. Nudge a marker to rebuild after changing 
   or speed, pushes karts sideways, or blinks on and off. Their settings are under "Hazard"
   in the Inspector, each with a description when you hover over it.
 - **Shortcuts, alternate routes and skyways** are the paths under `Branches`. Draw the curve
-  from a point on the main road to a later point on it. Width 14 makes a narrow shortcut;
-  tick Treat Strip for a boost pad half way; tick Skyway to make it a second level (start
-  its curve in the run-off beside the road, where the spring pad will be).
+  from the main road to a point later in the lap. Keep the landmark cut first, the hop cut
+  with Treat Strip enabled second, and the Skyway last. Start the skyway in the run-off.
+  The branch node name appears on the sign and HUD. Keep each shortcut midpoint clear of
+  the main road so the landmark and hop have space. The room_id selects the stage artwork.
 - **Scenery that moves:** attach `scripts/sway.gd` to any node and set Bob, Spin or Sway.
 - **The floor:** Ground Pattern, Ground Color B and Ground Tile on the track node; Pool fills
   the inside of the loop with water.

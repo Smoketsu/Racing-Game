@@ -33,6 +33,8 @@ static func pavement(track, roads: Array) -> ArrayMesh:
 static func deck(track, roads: Array, parent: Node3D) -> void:
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://scripts/tarmac.gdshader")
+	var rooms := ["kitchen","living","bath","bedroom","cafe","backyard","attic","laundry","petstore","vet","salon","alley"]
+	look.set_shader_parameter("room", rooms.find(track.room_id))
 	look.set_shader_parameter("paint", track.road_color)
 	look.set_shader_parameter("accent", track.accent_color)
 	look.set_shader_parameter("lamps", track.lamp_color)
@@ -154,6 +156,10 @@ static func dress(track, parent: Node3D, roads: Array) -> void:
 	var wall: float = track.width * .5 + C.OFFROAD_MARGIN
 	var slots: Array[Vector3] = []
 	for i in range(9,n,22):
+		if track.tunnels.any(func(g): return i >= g.index-12 and i <= g.index+g.length+9):
+			continue
+		if track.branches.any(func(b): return i >= b.from-12 and i <= b.from+8):
+			continue
 		var s: Dictionary = track.samples[i]
 		var side := 1.0 if i % 44 == 9 else -1.0
 		var p: Vector3 = track.point(s, side*(wall+18))
