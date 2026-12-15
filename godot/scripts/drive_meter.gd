@@ -29,14 +29,20 @@ func update_drive(k, dt: float, touch: bool) -> void:
 	amount = k.speed / C.MAX_SPEED
 	tint = SUN
 	message = ""
-	if k.trick != 0:
+	if k.trick != 0 and k.trick_time < C.TRICK_SECONDS:
 		amount = k.trick_time / C.TRICK_SECONDS
 		tint = ICE
-		message = "FLIP" if k.trick == 2 else "SPIN"
+		message = "BACKFLIP" if k.trick==3 else ("FLIP" if k.trick==2 else ("SPIN R" if k.trick>0 else "SPIN L"))
 	elif k.can_trick():
 		message = "TAP TRICK" if touch else "TAP SPACE"
 		tint = ICE
 		amount = 1.0
+	elif k.ramped and (k.vy < 0.0 or k.trick != 0):
+		var width: float = k.track.branches[k.branch].width if k.branch >= 0 else k.track.width
+		var outside := absf(k.lateral) > width*.5
+		message = ("RIGHT >" if k.lateral>0 else "< LEFT") if outside else "LANDING"
+		tint = SUN if outside else ICE
+		amount = 1.0-clampf(k.y/12.0,0.0,1.0)
 	elif k.drift_dir != 0:
 		var level: int = k.charge_level(k.drift_time)
 		message = ["DRIFT", "BOOST I", "BOOST II", "BOOST III"][level]

@@ -72,6 +72,18 @@ var _place: Label  ## the big position readout
 var _big: Label  ## countdown numbers, GO! and announcements
 var _touch_ui: Control  ## the on-screen slider and buttons, shown on touch screens during a race
 var _meter
+var _launch_meter
+var _trial_button: Button
+var _trial_actions: HBoxContainer
+var _kart_header: Label
+var _records := ConfigFile.new()
+var _best := 0.0
+var _new_best := false
+var _anchor_y := 0.0
+var _pull_down := false
+var _previous_speed := 0.0
+var _surge := 0.0
+var _start_key := false
 var _lean := 0.0
 var _pullback := 0.0
 var _groove: Panel
@@ -140,6 +152,7 @@ func _ready() -> void:
 	world.environment = _env
 	add_child(world)
 
+	_records.load("user://trial_records.cfg")
 	var saved := ConfigFile.new()
 	if saved.load(SAVE) == OK:
 		for key in choice:
@@ -251,6 +264,29 @@ func _build_ui() -> void:
 	_big.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(_big)
+	_launch_meter = preload("res://scripts/launch_meter.gd").new()
+	_launch_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_launch_meter.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_launch_meter.size = Vector2(388,68)
+	_launch_meter.position = Vector2(-194,106)
+	_launch_meter.hide()
+	layer.add_child(_launch_meter)
+	_trial_actions = HBoxContainer.new()
+	_trial_actions.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_trial_actions.position = Vector2(-112,14)
+	_trial_actions.add_theme_constant_override("separation",10)
+	_trial_actions.hide()
+	layer.add_child(_trial_actions)
+	for label in ["Retry","Menu"]:
+		var action := _button(label,Color("ffca62") if label=="Retry" else Color("fff4e0"))
+		action.custom_minimum_size = Vector2(107,54)
+		action.add_theme_font_size_override("font_size",22)
+		action.pressed.connect(func() -> void:
+			if label=="Retry":
+				start_race(true)
+			else:
+				show_menu())
+		_trial_actions.add_child(action)
 
 	_map = Control.new()
 	_map.set_script(Minimap)
@@ -337,6 +373,10 @@ func _build_ui() -> void:
 			net.srv_start.rpc_id(1, choice.track))  # the host starts the room's race on the chosen track
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_go)
+	_trial_button = _button("Time Trial", Color("9ce6da"))
+	_trial_button.add_theme_font_size_override("font_size",22)
+	_trial_button.pressed.connect(func() -> void: start_race(true))
+	top.add_child(_trial_button)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
 	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
 		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
@@ -455,7 +495,7 @@ func _build_ui() -> void:
 	var again := _button("Race again", Color("ffb347"))
 	again.pressed.connect(func() -> void:
 		if net.room.size() == 0:
-			start_race()
+			start_race(race.trial)
 		else:
 			show_menu())  # in a room, the host starts the next race from the menu
 	row.add_child(again)
@@ -505,6 +545,8 @@ func _save_choices() -> void:
 func _choice_row(parent: Control, heading: String, key: String, ids: Array, describe: Callable) -> void:
 	var head := Label.new()
 	head.text = heading
+	if key=="kart":
+		_kart_header = head
 	head.add_theme_color_override("font_color", Color("3a2a1a"))
 	parent.add_child(head)
 	var flow := HFlowContainer.new()
@@ -561,6 +603,7 @@ func _enter_room(code: String) -> void:
 
 ## The room changed (or was left): show who is in it and what the main button does.
 func net_room() -> void:
+	_trial_button.visible = net.room.is_empty()
 	if net.room.size() == 0:
 		_status.text = ""
 		_go.text = "Race!"
@@ -636,6 +679,13 @@ func _clear_race(keep_preview := false) -> void:
 	_banner_time = 0.0
 	_reset_touch()
 	_meter.reset()
+	_launch_meter.hide()
+	_trial_actions.hide()
+	_buttons.item.visible = true
+	_previous_speed = 0.0
+	_surge = 0.0
+	_start_key = false
+	_new_best = false
 	_pullback = 0.0
 	_lean = 0.0
 
@@ -646,6 +696,7 @@ func show_menu() -> void:
 	_update_music()
 	_show_track()
 	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
+	_kart_header.text = "Kart  (speed / acceleration / handling)    •    " + C.KART_INFO[choice.kart].style
 	_route_map.preview = track
 	_route_map.queue_redraw()
 	_route_title.text = "%s   •   %.2f km   •   %d laps" % [detail[0], track.samples.size() * C.SAMPLE_SPACING / 1000.0, C.LAPS]
@@ -663,14 +714,37 @@ func show_menu() -> void:
 	_big.text = ""
 
 
-## Starts a race on the chosen track: the player at the back of the grid and seven bot cats ahead.
-func start_race() -> void:
+static func lap_stamp(seconds: float) -> String:
+	var ms := roundi(seconds*1000)
+	return "%d:%02d.%03d" % [ms/60000,(ms/1000)%60,ms%1000]
+
+
+func _save_split() -> void:
+	var elapsed: float = race.splits[-1]
+	if _best <= 0 or elapsed < _best:
+		_best = elapsed
+		_new_best = true
+		_records.set_value(choice.track,choice.kart,_best)
+		_records.save("user://trial_records.cfg")
+		_meter.flash("NEW BEST")
+	else:
+		_meter.flash("+%.2f s" % (elapsed-_best))
+
+
+## Local race or three timed laps without traffic and items.
+func start_race(trial := false) -> void:
 	_clear_race()
 	_show_track()
 	race = Node3D.new()
 	race.set_script(Race)
 	add_child(race)
-	race.setup(track, choice.cat, choice.kart, true, _start_at)
+	if trial:
+		race.setup_trial(track,choice.cat,choice.kart)
+		_best = _records.get_value(choice.track,choice.kart,0.0)
+		_trial_actions.show()
+		_buttons.item.hide()
+	else:
+		race.setup(track, choice.cat, choice.kart, true, _start_at)
 	kart = race.karts[0]
 	_map.race = race
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
@@ -726,11 +800,20 @@ func _when(name: String, now, then: Callable) -> void:
 func _race_frame(dt: float) -> void:
 	var n: int = track.samples.size()
 	var keys := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
+	var space := Input.is_physical_key_pressed(KEY_SPACE)
+	var pressed := _tap_pending or (space and not _start_key)
+	_start_key = space
+	# Keep fine steering around centre at speed. Full thumb travel still
+	# reaches full lock, including when changing direction during a slide.
+	var precision := smoothstep(25.0,68.0,absf(kart.speed))
+	var thumb := _touch_steer * (1.0 - .18*precision*(1.0-absf(_touch_steer)))
 	race.step({
-		"steer": keys if keys != 0.0 else _touch_steer,
+		"launch": pressed,
+		"backflip": _pull_down or Input.is_physical_key_pressed(KEY_DOWN),
+		"steer": keys if keys != 0.0 else thumb,
 		"brake": Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN) or _held.values().has("brake"),
-		"drift": Input.is_physical_key_pressed(KEY_SPACE) or _held.values().has("drift"),
-		"trick": _tap_pending,
+		"drift": space or _held.values().has("drift"),
+		"trick": pressed,
 		"item": Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SHIFT) or _held.values().has("item"),
 	}, dt)
 	_tap_pending = false
@@ -745,7 +828,12 @@ func _race_frame(dt: float) -> void:
 	var floor_y: float = kart.position.y - maxf(kart.y, 0.0) * (1.0 - C.CAM_AIR_FOLLOW)  # the road under the kart, plus part of its height in a jump
 	var base := Vector3(kart.x, floor_y, kart.z)
 	var air := smoothstep(0.0, 9.0, kart.y)
-	var desired := (1.85 if kart.boost_time > 0.0 else 0.0) + 1.65*air
+	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
+	var boosting: bool = kart.boost_time > 0.0
+	var accel := (absf(kart.speed)-_previous_speed) / maxf(dt,.001)
+	_previous_speed = absf(kart.speed)
+	_surge = lerpf(_surge, smoothstep(12.0,49.0,accel), 1.0-exp(-9*dt))
+	var desired := (.56*pace + 1.18*float(boosting) + .66*_surge + 1.65*air) if not finished else 0.0
 	_pullback = lerpf(_pullback, desired, 1.0-exp(-5.5*dt))
 	var distance := C.CAM_DISTANCE + _pullback
 	var want: Vector3 = base - forward * distance + Vector3.UP * (C.CAM_HEIGHT + air*1.15)
@@ -785,16 +873,17 @@ func _race_frame(dt: float) -> void:
 		_cam.position = Vector3(_top[0], _top[1], _top[2])
 		_cam.look_at(Vector3(_top[3], _top[4], _top[5]))
 	# Speed lines fade in near top speed and are strongest while boosting.
-	var speedy := 0.8 if kart.boost_time > 0.0 else clampf((absf(kart.speed) / C.MAX_SPEED - C.SPEED_LINES_FROM) / (1.0 - C.SPEED_LINES_FROM), 0.0, 1.0) * 0.25
+	var speedy := .24*smoothstep(C.SPEED_LINES_FROM,1.22,absf(kart.speed)/C.MAX_SPEED) + .33*_surge + .25*float(boosting)
 	_lines.material.set_shader_parameter("strength", 0.0 if kart.finish_time >= 0.0 else speedy)
 	for k in race.karts:  # a kart the camera is all but inside is hidden, so it never fills the screen
 		var relative: Vector3 = k.position - kart.position
 		var behind := relative.dot(forward) < -1.0
 		var blocking := behind and absf(relative.dot(_cam.global_basis.x)) < 1.95 and relative.length() < 10.0
 		k.visible = k == kart or ((finished or not blocking) and k.position.distance_to(_cam.position) > C.CAM_HIDE_WITHIN)
-	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
-	var boosting: bool = kart.boost_time > 0.0
-	_cam.fov = lerpf(_cam.fov, C.CAM_BOOST_FOV if boosting else lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace), 1.0 - exp(-5.0 * dt))
+	var fov := lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace)
+	if boosting:
+		fov = lerpf(fov, C.CAM_BOOST_FOV, .37+.48*pace)
+	_cam.fov = lerpf(_cam.fov, fov + 2.0*_surge, 1.0 - exp(-5.5*dt))
 
 	# HUD.
 	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
@@ -810,21 +899,45 @@ func _race_frame(dt: float) -> void:
 	var shown: String = "" if kart.item == "" else (names[int(race.time * 14.0) % names.size()] if _roulette > 0.0 else kart.item)
 	var sector: String = track.branches[kart.branch].label if kart.branch >= 0 else "%.1fs" % race.time
 	_hud.text = "Lap %d/%d · %s" % [lap, C.LAPS, sector]
+	_launch_meter.update_start(race,_touch)
+	_place.add_theme_font_size_override("font_size", 36 if race.trial else 64)
+	if race.trial:
+		_when("split", race.splits.size(), func(_before, now) -> void:
+			if now > 0:
+				_save_split())
+		_hud.text = "Lap %d/%d  ·  %s" % [lap,C.LAPS,lap_stamp(race.splits[-1] if finished and not race.splits.is_empty() else race.lap_elapsed())]
+		_place.text = "Best  " + (lap_stamp(_best) if _best>0 else "–:––.–––")
+		_trial_actions.visible = not finished
+
 	_buttons.item.get_child(0).text = "" if shown != "" else "ITEM"
 	for icon in _icons:
 		icon.item = shown
 	_knob.position = Vector2(4.0 + C.STEER_REACH * (1.0 + _touch_steer), 4.0)
-	_buttons.drift.get_child(0).text = "TRICK" if kart.can_trick() else "DRIFT"
+	var drive_label := "DRIFT"
+	if race.countdown>0:
+		drive_label = "LAUNCH"
+	elif kart.can_trick():
+		drive_label = "BACKFLIP" if _pull_down else ("SPIN" if absf(thumb)>.33 else "TRICK")
+	_buttons.drift.get_child(0).text = drive_label
+	var lit: bool = kart.can_trick() or (race.countdown>0 and race.countdown<=C.START_WINDOW and race.start_grade<0)
+	_buttons.drift.modulate = Color(1.0,1.27,1.35) if lit else Color.WHITE
 	for action in ["brake", "drift"]:
 		_buttons[action].modulate.a = 1.0 if _held.values().has(action) else .77
 	if not finished and race.countdown <= 0.0:
 		_meter.update_drive(kart, dt, _touch)
 	else:
 		_meter.hide()
+	if race.trial and not finished and not _was.has("trial_tip") and race.time>1.45:
+		_was.trial_tip = true
+		_banner = "Pull down + Trick to backflip" if _touch else "Down + Space to backflip"
+		_banner_time = 1.7
 	_banner_time = maxf(0.0, _banner_time - dt)
 	var counting: bool = race.countdown > 0.0
-	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER if counting or race.time < 1.0 else VERTICAL_ALIGNMENT_TOP
-	_big.add_theme_font_size_override("font_size", 110 if counting or race.time < 1.0 else 60)
+	# Leave the driver's silhouette and trial controls unobstructed.
+	var start_prompt: bool = counting or race.time < 1.0
+	_big.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_big.offset_top = 179.0 if start_prompt else (76.0 if race.trial else 0.0)
+	_big.add_theme_font_size_override("font_size", 94 if start_prompt else (33 if _banner.length()>19 else 54))
 	_big.text = str(int(ceil(race.countdown))) if counting else ("GO!" if race.time < 1.0 else (_banner if _banner_time > 0.0 else ""))
 
 	# Results appear a moment after the finish, once the celebration has been seen.
@@ -834,10 +947,19 @@ func _race_frame(dt: float) -> void:
 		var lines := ["Finish!", ""]
 		for k in race.order:
 			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else "..."])
+		if race.trial:
+			lines = ["Time Trial   •   "+C.KART_INFO[choice.kart].name]
+			for i in race.splits.size():
+				lines.append("Lap %d    %s" % [i+1,lap_stamp(race.splits[i])])
+			lines.append(("New best    " if _new_best else "Best    ")+lap_stamp(_best))
 		_standings.text = "\n".join(lines)
 
 	# Sounds and announcements, each fired once when something changes.
-	_sound.set_engine(0.0 if counting else absf(kart.speed) / C.MAX_SPEED)
+	var rev: float = .12 if race.start_grade <= 0 else .31 * race.start_grade
+	_sound.set_engine(rev if counting else absf(kart.speed) / C.MAX_SPEED, _surge, air)
+	_when("timing",race.start_grade,func(_b, grade) -> void:
+		if grade>0:
+			_sound.play("ready" if grade==1 else "perfect"))
 	_sound.set_screech(0.5 + 0.5 * minf(1.0, kart.drift_time) if kart.drift_dir != 0 and kart.y == 0.0 and not finished else 0.0)
 	_when("count", int(ceil(race.countdown)) if counting else 0, func(_b, now) -> void:
 		_sound.play("count" if now > 0 else "go"))
@@ -869,17 +991,19 @@ func _race_frame(dt: float) -> void:
 		if now != 0:
 			_sound.play("trick"))
 	_when("tricks", kart.tricks_landed, func(_b, _now) -> void:
-		_meter.flash("TRICK BOOST"))
+		_meter.flash("TRICK BOOST")
+		_sound.play("touchdown"))
 	_when("air", kart.y != 0.0, func(_b, now) -> void:
 		var toast: bool = track.toaster >= 0 and kart.branch == 0 and kart.ramped
 		_sound.play(("pop" if toast else "jump") if now else "land")
-		if not now: _shake = 0.6)
+		if not now: _shake = .38)
 	_when("sky", kart.branch >= 0 and track.branches[kart.branch].lift > 0.0 and kart.vy > 0.0, func(_b, now) -> void:
 		if now: _sound.play("launch"))
 	_when("rings", kart.perfect_landings, func(_b, now) -> void:
 		if now > 0 and not finished:
-			_banner = "PERFECT LANDING!"
+			_banner = "PERFECT TRICK!" if _was.get("paid",0) < kart.tricks_landed else "PERFECT LANDING!"
 			_banner_time = .88)
+	_was.paid = kart.tricks_landed
 	_when("lap", lap, func(_b, now) -> void:
 		if finished:
 			return
@@ -895,6 +1019,7 @@ func _race_frame(dt: float) -> void:
 func _reset_touch() -> void:
 	_held.clear()
 	_steer_touch = -1
+	_pull_down = false
 	_touch_steer = 0.0
 	_tap_pending = false
 
@@ -928,21 +1053,27 @@ func _layout_touch() -> void:
 func _input(event: InputEvent) -> void:
 	if race == null or _results.visible:
 		return
+	if event is InputEventKey and event.physical_keycode == KEY_SPACE and event.pressed and not event.echo:
+		_tap_pending = true
 	if event is InputEventScreenTouch:
+		if _trial_actions.visible and _trial_actions.get_global_rect().grow(6).has_point(event.position) and event.pressed:
+			return
 		var size := get_viewport().get_visible_rect().size
 		if not event.pressed or event.canceled:
 			_held.erase(event.index)
 			if event.index == _steer_touch:
 				_steer_touch = -1
+				_pull_down = false
 				_touch_steer = 0.0
 		elif (event.position.x < size.x / 2.0) != _controls.left:
 			if _steer_touch < 0:
 				_steer_touch = event.index
 				_steer_anchor = event.position.x
+				_anchor_y = event.position.y
 		else:
 			var what := "drift"
 			for name in ["brake", "item"]:
-				if _buttons[name].get_global_rect().grow(8.0).has_point(event.position):
+				if _buttons[name].visible and _buttons[name].get_global_rect().grow(8.0).has_point(event.position):
 					what = name
 			_held[event.index] = what
 			if what == "drift":
@@ -950,5 +1081,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == _steer_touch:
 		var gain: float = [.75, 1.0, 1.38][_controls.sensitivity]
 		var delta_x: float = event.position.x - _steer_anchor
+		var reach := 4.0 + C.STEER_REACH/gain
+		# Follow excess travel so countersteering works immediately after
+		# a long drag. Use the vertical axis only for the backflip gesture.
+		_steer_anchor = clampf(_steer_anchor,event.position.x-reach,event.position.x+reach)
+		if not kart.ramped:
+			_anchor_y = event.position.y
+		_pull_down = event.position.y - _anchor_y > 46.0
 		var u := clampf((absf(delta_x)-4.0) * gain / C.STEER_REACH, 0.0, 1.0)
 		_touch_steer = signf(delta_x) * u * (.64 + .36*u)

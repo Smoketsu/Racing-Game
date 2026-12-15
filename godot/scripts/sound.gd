@@ -25,6 +25,7 @@ var _effects := {}  ## effect name -> its AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []  ## a few players shared by the effects, used in turn
 var _next := 0  ## which of them plays the next effect
 var _engine: AudioStreamPlayer
+var _wind: AudioStreamPlayer
 var _screech: AudioStreamPlayer
 var _music: AudioStreamPlayer
 
@@ -46,6 +47,9 @@ func _ready() -> void:
 		_players.append(p)
 	# Each effect: a list of notes [from Hz, to Hz, seconds, wave, delay].
 	var recipes := {
+		"ready": [[390,580,.11,"triangle",0]],
+		"perfect": [[540,830,.1,"triangle",0],[820,1210,.15,"sine",.06]],
+		"touchdown": [[96,45,.14,"sine",0],[830,830,.12,"sine",.02],[1244,1244,.18,"triangle",.09]],
 		"count": [[440, 440, 0.15, "square", 0]],
 		"go": [[880, 880, 0.45, "square", 0]],
 		"boost": [[250, 900, 0.35, "saw", 0]],
@@ -92,6 +96,15 @@ func _ready() -> void:
 		last = last * 0.6 + randf_range(-1.0, 1.0) * 0.4  # a little smoothing takes the harshest edge off
 		hiss[i] = last * 0.5
 	_screech = _loop(_wav(hiss, true), -80.0)
+	# Broad, soft rush with no extra sample downloads. Filter the tyre
+	# noise a second time and taper the ends to keep the loop seamless.
+	var air := PackedFloat32Array()
+	air.resize(RATE)
+	var soft := 0.0
+	for i in RATE:
+		soft = lerpf(soft,hiss[i],.14)
+		air[i] = soft * minf(1.0,mini(i,RATE-1-i)/120.0)
+	_wind = _loop(_wav(air,true),-80.0)
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = MUSIC_LEVELS[music_level]
 	add_child(_music)
@@ -149,9 +162,17 @@ func play(name: String) -> void:
 
 
 ## Sets the purr from the kart's pace: 0 = stopped, 1 = top speed, above 1 = boosting. Pass -1 for silence.
-func set_engine(pace: float) -> void:
-	_engine.pitch_scale = 0.8 + maxf(0.0, pace) * 1.6
-	_engine.volume_db = -80.0 if pace < 0.0 else -14.0 + pace * 4.0
+func set_engine(pace: float, surge := 0.0, airborne := 0.0) -> void:
+	if pace < 0:
+		_engine.volume_db = -80
+		_wind.volume_db = -80
+		return
+	var rpm := clampf(pace,0.0,1.45)
+	_engine.pitch_scale = .8 + rpm*1.52 + .24*surge + .09*airborne
+	_engine.volume_db = -14.0 + rpm*3.6 - airborne*3.0
+	var rush := clampf(smoothstep(.46,1.32,rpm)+.37*surge+.34*airborne,0.0,1.0)
+	_wind.volume_db = linear_to_db(maxf(.0001,rush*.32))
+	_wind.pitch_scale = .65+.58*rush
 
 
 ## Turns the drift screech up (0-1) or off (0).

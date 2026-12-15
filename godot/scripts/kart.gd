@@ -16,7 +16,10 @@ var draft := 0.0  ## seconds spent in another kart's wake
 var draft_lock := 0.0
 var draft_boosts := 0
 var impact := 0.0
-var trick := 0  ## -1 or 1 spins, 2 flips
+var profile: Dictionary
+var recoil := Vector2.ZERO  ## short-lived velocity from a bumper contact, in world XZ
+var _recovery := 0.0
+var trick := 0  ## -1 or 1 spins, 2 front flip, 3 backflip
 var trick_time := 0.0
 var tricks_landed := 0
 var _tap := 0.0
@@ -89,6 +92,7 @@ var _wheels: Array = []  ## one [steer node, spin node, is front] per wheel
 func setup(on_track, cat_id_in: String, kart_id: String, index := 0, side := 0.0, models := true) -> void:
 	track = on_track
 	cat_id = cat_id_in
+	profile = C.KART_INFO[kart_id]
 	var s: Dictionary = track.samples[index]
 	x = s.x + s.nx * side
 	z = s.z + s.nz * side
@@ -121,7 +125,11 @@ func can_trick() -> bool:
 
 ## Advances the kart by dt seconds. input: { steer: -1..1 (+ is right), brake: bool, drift: bool }.
 func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
-	steer += clampf(input.steer - steer, -C.STEER_RESPONSE * dt, C.STEER_RESPONSE * dt)
+	# Faster response when unwinding a turn, with progressive input near centre.
+	var reversing: bool = input.steer * steer < 0.0
+	var response := C.STEER_RESPONSE * (1.55 if reversing else (1.32 if absf(input.steer)<.05 else 1.0))
+	steer = move_toward(steer, input.steer, response * dt)
+	_recovery = maxf(0, _recovery - dt)
 
 	impact = maxf(0.0, impact - dt * 3.7)
 	# Buffer a fresh press just before the lip. A long hold through a drift
@@ -130,7 +138,10 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	_drift_down = input.drift
 	if ramped and stun_time <= 0.0:
 		if trick == 0 and _tap > 0.0 and can_trick():
-			trick = int(signf(input.steer)) if absf(input.steer) > .33 else 2
+			if input.brake or input.get("backflip",false):
+				trick = 3
+			else:
+				trick = int(signf(input.steer)) if absf(input.steer) > .33 else 2
 			_tap = 0.0
 		if trick != 0:
 			trick_time = minf(trick_time + dt, C.TRICK_SECONDS)
@@ -141,10 +152,13 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	var grounded := y == 0.0 and vy == 0.0
 	var can_slide := speed > C.DRIFT_MIN_SPEED and not offroad and stun_time <= 0.0
 	if drift_dir == 0 and grounded and input.drift and absf(input.steer) > .14 and can_slide:
+		_recovery = 0.0
 		drift_dir = int(signf(input.steer))
 		drift_time = 0.0
 	elif drift_dir != 0:
 		if not can_slide or not input.drift:
+			if grounded and can_slide:
+				_recovery = C.DRIFT_RECOVERY
 			var level := charge_level(drift_time) if can_slide else 0
 			if level > 0:
 				boost_time = maxf(boost_time, C.PURR_BOOST_TIME[level - 1])
@@ -152,28 +166,49 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			drift_time = 0.0
 		elif grounded:
 			# Tightening the slide builds charge faster than countersteering.
-			drift_time += dt * clampf(.89 + .27 * steer * drift_dir, .62, 1.16)
+			drift_time += dt * float(profile.charge) * clampf(.89 + .27 * steer * drift_dir, .62, 1.16)
 
 	# Turning. Harder the faster you go, except in a drift and on banking.
-	var turn := (drift_dir * C.DRIFT_BASE + steer * (1.0 - C.DRIFT_BASE)) * C.DRIFT_TURN_MULT if drift_dir != 0 and grounded else steer
+	var turn := steer
+	var counter := maxf(0.0, -steer * drift_dir)
+	if drift_dir != 0 and grounded:
+		# Full opposite lock straightens the slide while the button stays held.
+		turn = (drift_dir*C.DRIFT_BASE + steer*(1.0-C.DRIFT_BASE) - drift_dir*.052*counter) * C.DRIFT_TURN_MULT
 	var steer_scale := clampf(speed / C.TURN_FULL_SPEED, -1.0, 1.0)
 	var fade := 1.0
 	if drift_dir == 0:
-		fade = 1.0 - (1.0 - C.TURN_AT_TOP_SPEED) * maxf(0.0, (absf(speed) - C.TURN_FADE_FROM) / (C.MAX_SPEED - C.TURN_FADE_FROM)) * (1.0 - bank * C.BANK_GRIP)
+		# A landing boost can exceed top speed. It must still leave enough
+		# steering to set up the following turn.
+		var ratio := clampf((absf(speed)-C.TURN_FADE_FROM)/(C.MAX_SPEED-C.TURN_FADE_FROM),0.0,1.0)
+		fade = 1.0 - (1.0-C.TURN_AT_TOP_SPEED)*ratio*(1.0-bank*C.BANK_GRIP)
+	if not grounded and ramped:
+		# Smaller yaw at full lock but quicker changes in flight direction.
+		fade = .51 * float(profile.air)
 	heading -= turn * C.TURN_RATE * turn_mult * steer_scale * fade * dt
 
 	# Slide: the direction of travel chases the heading; slowly while drifting.
 	var slip := wrapf(heading - travel, -PI, PI)
 	if y == 0.0:
-		travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * grip_mult * dt))
+		var sliding := C.DRIFT_GRIP * float(profile.slide)
+		var grip := C.GRIP * float(profile.grip)
+		if drift_dir != 0:
+			grip = sliding * (1.0 + counter*.46)
+		elif _recovery > 0:
+			# Bleed off the remaining yaw without snapping onto the old nose angle.
+			var blend := _recovery / C.DRIFT_RECOVERY
+			grip = lerpf(grip, sliding, blend)
+			heading -= slip * (1.0-exp(-3.8*blend*dt))
+			slip = wrapf(heading - travel, -PI, PI)
+		travel += slip * (1.0 - exp(-grip * grip_mult * dt))
 	elif ramped or (branch >= 0 and track.branches[branch].lift == 0.0):
 		# In the air, steering can trim the flight path without the grip of the road.
-		travel += clampf(slip * 2.8, -0.77, 0.77) * dt
+		var rate := 4.7 * float(profile.air) if ramped else 2.8
+		travel += clampf(slip * (1.0-exp(-rate*dt)), -.94*dt, .94*dt)
 
 	# Speed.
 	var boosting := boost_time > 0.0
 	var top := C.MAX_SPEED * speed_mult * (C.BOOST_SPEED_MULT if boosting else 1.0) * (C.OFFROAD_SPEED_MULT if offroad else 1.0) * (1.0 - clampf(grade, -0.3, 0.3) * C.SLOPE_SPEED)
-	if input.brake:
+	if input.brake and not (ramped and trick == 3):
 		speed = maxf(speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED)
 	elif speed < top:
 		var accel := C.BOOST_ACCEL if boosting else C.ACCEL * accel_mult * maxf(C.ACCEL_MIN_SHARE, 1.0 - speed / top)
@@ -182,8 +217,11 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		speed = maxf(speed - C.DRAG_DECEL * dt, top)
 	boost_time = maxf(0.0, boost_time - dt)
 
-	x += sin(travel) * speed * dt
-	z += cos(travel) * speed * dt
+	var decay := exp(-5.2*dt)
+	var displacement := recoil * ((1.0-decay)/5.2)
+	x += sin(travel) * speed * dt + displacement.x
+	z += cos(travel) * speed * dt + displacement.y
+	recoil *= decay
 
 	# Where are we on the track?
 	var before := track_index
@@ -239,10 +277,14 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			var outward: float = signf(over) * (s.nx * sin(travel) + s.nz * cos(travel))
 			if speed > 0.0 and outward > 0.0:
 				impact = maxf(impact, clampf(speed * outward / 28.0, .18, 1.0))
-				speed = minf(speed, maxf(C.WALL_SPEED_CAP, speed * (.93 - .72*outward)))
+				# Project a brush down the rail. Direct hits still lose most of their speed.
+				var loss := .025 + .72*pow(outward,1.6)
+				speed = minf(speed, maxf(C.WALL_SPEED_CAP, speed*(1.0-loss)))
 				var forward := 1.0 if sin(travel)*s.tx + cos(travel)*s.tz >= 0 else -1.0
-				travel = atan2(s.tx*forward - signf(over)*s.nx*.12, s.tz*forward - signf(over)*s.nz*.12)
-				heading = lerp_angle(heading, travel, .72)
+				var deflect := signf(over)*(.038 + .15*outward)
+				travel = atan2(s.tx*forward - deflect*s.nx, s.tz*forward - deflect*s.nz)
+				heading = lerp_angle(heading, travel, .9)
+				recoil = recoil.slide(Vector2(s.nx,s.nz))
 				drift_dir = 0
 				drift_time = 0.0
 			elif speed < 0.0:
@@ -286,6 +328,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			y = 0.0
 			vy = 0.0
 			if ramped:
+				_recovery = .12
 				var payout: float = C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME
 				if trick != 0 and trick_time >= C.TRICK_SECONDS and absf(lateral) <= half and impact <= 0.0:
 					payout += C.TRICK_REWARD
@@ -419,7 +462,10 @@ func draw(dt: float) -> void:
 	# Rotate the whole vehicle around its centre of mass. The shadow stays
 	# on the pavement and suspension travel is independent of wheel contact.
 	var phase := smoothstep(0.0, 1.0, trick_time / C.TRICK_SECONDS)
-	_pivot.rotation = Vector3(TAU*phase, 0, 0) if trick == 2 else Vector3(0, -trick*TAU*phase, 0)
+	if trick >= 2:
+		_pivot.rotation = Vector3(TAU*phase*(1 if trick==2 else -1), 0, 0)
+	else:
+		_pivot.rotation = Vector3(0, -trick*TAU*phase, -.32*trick*sin(PI*phase))
 	var landed := _was_air and y == 0.0
 	if landed:
 		_spring_v = clampf(_last_vy * .38, -9.0, -2.0)
