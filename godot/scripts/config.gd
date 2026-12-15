@@ -26,7 +26,7 @@ const DRIFT_MIN_SPEED := 16.0  ## a drift cannot start, and ends, below this spe
 const DRIFT_TURN_MULT := 0.81  ## turn rate at full lock into a drift, as a share of normal full lock
 const DRIFT_BASE := 0.52  ## share of the drift turn that happens with no steering held (0-1)
 const DRIFT_RECOVERY := .24  ## time to blend back to road grip
-# Kitchen Drift Lab. The extra grip and reduced boost use the same fraction.
+# Precision exits. The extra grip and reduced boost use the same fraction.
 const EXIT_SECONDS := .20
 const EXIT_COST := .25
 const EXIT_GRIP := 3.4
@@ -35,6 +35,7 @@ const PURR_BOOST_TIME := [0.54, 0.98, 1.56]
 const SPARK_COLORS := [Color("fff3d7"), Color("4de5ff"), Color("ffab20"), Color("f58cff")]
 const TRICK_SECONDS := .74
 const TRICK_REWARD := .55
+const LANDING_WINDOW := .20
 const DRAFT_SECONDS := .86
 const DRAFT_BOOST := .89
 const TOAST_JUMP := 19.0

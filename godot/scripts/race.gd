@@ -4,6 +4,7 @@ extends Node3D
 
 const C = preload("res://scripts/config.gd")
 const Kart = preload("res://scripts/kart.gd")
+const Passing = preload("res://scripts/passing.gd")
 const Models = preload("res://scripts/models.gd")
 
 var track  ## the track.gd node being raced on
@@ -17,6 +18,7 @@ var bags: Array[Dictionary] = []
 ## type is "yarn", "hairball" or "cucumber"; v is velocity (m/s); owner is the kart that used it.
 var objects: Array[Dictionary] = []
 var trial := false
+var rolling := false
 var splits: Array[float] = []
 var _lap_start := -1.0
 var start_grade := -1  ## waiting, early, good, perfect
@@ -43,6 +45,35 @@ func setup(on_track, player_cat := "nardy", player_kart := "box", models := true
 func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void:
 	trial = true
 	setup_drivers(on_track, [{"cat": cat, "kart": kart_id, "bot": false, "remote": false, "skill": 1.0}], 0, models)
+
+
+## Kitchen practice uses a flying start. The first rival is three samples
+## ahead on the same line, with six other karts racing up from behind.
+func setup_passing(on_track, cat: String, kart_id: String, instant: bool, models := true) -> void:
+	rolling = true
+	setup(on_track,cat,kart_id,models)
+	for i in karts.size():
+		var k = karts[i]
+		k.passing = Passing.new()
+		k.passing.instant = instant
+		var back := 22 if i==0 else (19 if i==1 else 25+(i-2)/2*3)
+		var side := 0.0 if i<2 else (-5.0 if i%2 else 5.0)
+		k.track_index = track.samples.size()-back
+		var s: Dictionary = track.samples[k.track_index]
+		k.x = s.x+s.nx*side
+		k.z = s.z+s.nz*side
+		k.heading = atan2(s.tx,s.tz)
+		k.travel = k.heading
+		k.lateral = side
+		k.progress = -float(back)
+		k.speed = 48.0
+		k.place = 2 if i==0 else (1 if i==1 else i+1)
+		if i==1:
+			k.lane = 0.0
+			k.skill = karts[0].skill*.97
+		if models:
+			k.draw(0.0)
+	order.sort_custom(func(a,b): return a.place < b.place)
 
 
 ## Tops a driver list up to MAX_PLAYERS with bots in random karts, taking the cats nobody chose.
@@ -141,6 +172,8 @@ static func hit(k, effect: String) -> void:
 	if k.shield_time > 0.0:
 		k.shield_time = 0.0  # the shield absorbs one hit
 		return
+	if k.passing:
+		k.passing.clear(k)
 	match effect:
 		"stun": k.stun_time = C.HIT_STUN_TIME
 		"slow": k.slow_time = C.SLOW_TIME
@@ -236,7 +269,7 @@ func _draft(k, dt: float) -> void:
 ## { steer, brake, drift, item } (item: the Item button is held).
 func step(mine: Dictionary, dt: float) -> void:
 	if countdown > 0.0:
-		if not _launched and me >= 0 and start_grade < 0 and mine.get("launch",false):
+		if not rolling and not _launched and me >= 0 and start_grade < 0 and mine.get("launch",false):
 			start_grade = 2 if countdown <= C.PERFECT_WINDOW else (1 if countdown <= C.START_WINDOW else 0)
 		countdown = maxf(0.0, countdown - dt)
 		return
@@ -288,7 +321,8 @@ func step(mine: Dictionary, dt: float) -> void:
 			control = { "steer": 0.0, "brake": false, "drift": false }  # spun out: no control
 		elif k.laser_time > 0.0:
 			control = { "steer": clampf(control.steer + k.laser_dir * C.LASER_PULL, -1.0, 1.0), "brake": control.brake, "drift": control.drift }
-		_draft(k, dt)
+		if not rolling:
+			_draft(k, dt)
 		k.step(control, dt, time)
 		if trial and k.finish_time < 0.0 and k.progress >= 0:
 			if _lap_start < 0:
@@ -373,11 +407,18 @@ func step(mine: Dictionary, dt: float) -> void:
 			var dist := gap.length()
 			if dist >= 2.0*C.KART_RADIUS or absf(ka.y-kb.y)>1.5 or _on_shelf(ka)!=_on_shelf(kb):
 				continue
+			if rolling:
+				ka.passing.contact(ka,kb)
+				kb.passing.contact(kb,ka)
 			_bump(ka, kb, gap, dist)
 			if ka.zoomies_time > 0.0 and kb.stun_time == 0.0:
 				hit(kb, "stun")
 			if kb.zoomies_time > 0.0 and ka.stun_time == 0.0:
 				hit(ka, "stun")
+
+	if rolling:
+		for k in karts:
+			k.passing.step(k,karts,dt)
 
 	# Positions: finishers by time, then everyone else by distance covered.
 	order = karts.duplicate()
