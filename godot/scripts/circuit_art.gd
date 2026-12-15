@@ -7,29 +7,144 @@ const INK := Color("242139")
 const MILK := Color("fff1d8")
 
 
+# Distances along the main edge are in the same UV space as the main deck.
+# Only the contiguous interval around this shortcut can form its junctions.
+static func _footprint(track, b: Dictionary) -> PackedVector2Array:
+	var outline := PackedVector2Array()
+	var first := maxi(0, b.from - C.LOCATE_WINDOW)
+	var last := mini(track.samples.size()-1, b.to + C.LOCATE_WINDOW)
+	for side in [-1, 1]:
+		for j in range(first, last+1):
+			var i := j if side < 0 else first+last-j
+			var p: Vector3 = track.point(track.samples[i], side * track.width * .5)
+			outline.append(Vector2(p.x, p.z))
+	return outline
+
+
+static func _shade(track, road: Dictionary, j: int) -> float:
+	var n: int = road.samples.size()
+	var shade := 0.0
+	if not road.open:
+		for t in track.tunnels:
+			var distance := posmod(j - t.index + 4, n) - 4
+			shade = maxf(shade, clampf(minf(distance + 4, t.length + 4 - distance) * .25, 0.0, 1.0))
+	elif track.room_id == "kitchen" and road.lift == 0.0:
+		var span := 5 if is_same(road.samples,track.branches[0].samples) else 13
+		shade = clampf((span+3-absf(j-n/2))*.33,0.0,1.0)
+	return shade
+
+
+# Fade the two sides independently. The outside kerb stays legible at a fork.
+static func _trim(road: Dictionary, j: int) -> Color:
+	if road.lift > 0.0:
+		return Color.WHITE
+	var mask := Color.WHITE
+	for side in [-1.0, 1.0]:
+		var cuts: Array = road.cuts[side].kerb
+		var amount := 1.0
+		for offset in range(-3, 3):
+			var i := j + offset
+			if road.open and (i < 0 or i >= cuts.size()):
+				continue
+			if cuts[posmod(i, cuts.size())]:
+				amount = minf(amount, clampf((absf(offset+.5)-.5)*.5, 0.0, 1.0))
+		if side < 0:
+			mask.r = amount
+		else:
+			mask.g = amount
+	return mask
+
+
+# Project each new boundary vertex onto a main-road edge segment, not the
+# nearest centre sample. This preserves tile phase even at a diagonal cut.
+static func _project_join(track, main: Dictionary, vertex: Vector3, hint: int) -> Dictionary:
+	var p := Vector2(vertex.x, vertex.z)
+	var loc: Array = track._nearest_main(p.x, p.y, hint)
+	var side := signf(loc[1])
+	var half: float = main.width * .5
+	var best := INF
+	var station := 0.0
+	var edge := Vector3.ZERO
+	for i in range(maxi(0, loc[0]-4), mini(main.samples.size()-1, loc[0]+4)):
+		var a: Vector3 = track.point(main.samples[i], side*half)
+		var b: Vector3 = track.point(main.samples[i+1], side*half)
+		var start := Vector2(a.x, a.z)
+		var line := Vector2(b.x, b.z) - start
+		var f := clampf((p-start).dot(line)/maxf(.00001, line.length_squared()), 0.0, 1.0)
+		var distance := p.distance_to(start+line*f)
+		if distance < best:
+			best = distance
+			station = i + f
+			edge = a.lerp(b, f)
+	# Weld even when the last corner of the shortcut touches a changing bank.
+	if best < .001:
+		vertex = edge + Vector3.UP * .02
+		best = 0.0
+	var row := floori(station)
+	var shadow := lerpf(_shade(track, main, row), _shade(track, main, row+1), station-row)
+	return { "vertex": vertex, "uv": Color(side*(half+best), station*C.SAMPLE_SPACING, shadow, half) }
+
+
+# The main road owns the intersection. Cut only the ground shortcut's top
+# triangles, keeping all shoulders, collision and elevated decks independent.
+static func _cut_triangle(paint: SurfaceTool, track, main: Dictionary, road: Dictionary,
+		outline: PackedVector2Array, trims: Array[Color], i: int, corners: Array) -> void:
+	var triangle := PackedVector2Array()
+	var flat := PackedVector3Array()
+	var heights := Vector3.ZERO
+	var sides := Vector3.ZERO
+	var steps := Vector3.ZERO
+	var half: float = road.width * .5
+	for k in 3:
+		sides[k] = 1.0 if corners[k] % 2 else -1.0
+		var step: int = corners[k] >> 1
+		steps[k] = step
+		var p: Vector3 = track.point(road.samples[i+step], sides[k]*half, .02)
+		triangle.append(Vector2(p.x, p.z))
+		flat.append(Vector3(p.x, 0, p.z))
+		heights[k] = p.y
+	for polygon in Geometry2D.clip_polygons(triangle, outline):
+		for index in Geometry2D.triangulate_polygon(polygon):
+			var q := Vector3(polygon[index].x, 0, polygon[index].y)
+			var weights := Geometry3D.get_triangle_barycentric_coords(q, flat[0], flat[1], flat[2])
+			q.y = weights.dot(heights)
+			var join := _project_join(track, main, q, road.samples[i].main)
+			var f := weights.dot(steps)
+			var shade := lerpf(_shade(track,road,i), _shade(track,road,i+1), f)
+			paint.set_custom(0, join.uv)
+			paint.set_uv(Vector2(weights.dot(sides), (i+f)*C.SAMPLE_SPACING))
+			paint.set_uv2(Vector2(half, shade))
+			paint.set_color(trims[i].lerp(trims[i+1], f))
+			paint.add_vertex(join.vertex)
+
+
 static func pavement(track, roads: Array) -> ArrayMesh:
 	var paint := SurfaceTool.new()
 	paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+	paint.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	for road in roads:
 		var half: float = road.width * 0.5
 		var n: int = road.samples.size()
+		var ground: bool = road.open and road.lift == 0.0
+		var outline := _footprint(track, road.branch) if ground else PackedVector2Array()
+		var trims: Array[Color] = []
+		for j in n:
+			trims.append(_trim(road, j))
+		paint.set_custom(0, Color(0,0,0,0))
 		for i in range(n - 1 if road.open else n):
 			if not road.skip.is_empty() and road.skip[i]:
+				continue
+			if ground:
+				for corners in [[0,1,2],[1,3,2]]:
+					_cut_triangle(paint, track, roads[0], road, outline, trims, i, corners)
 				continue
 			for k in [0, 1, 2, 1, 3, 2]:
 				var j: int = i + (k >> 1)
 				var side := 1.0 if k % 2 else -1.0
-				var shade := 0.0
-				if not road.open:
-					for t in track.tunnels:
-						var distance := posmod(j - t.index + 4, n) - 4
-						shade = maxf(shade, clampf(minf(distance + 4, t.length + 4 - distance) * .25, 0.0, 1.0))
-				elif track.room_id == "kitchen" and road.lift == 0.0:
-					var span := 5 if is_same(road.samples,track.branches[0].samples) else 13
-					shade = clampf((span+3-absf(j-n/2))*.33,0.0,1.0)
 				paint.set_uv(Vector2(side, j * C.SAMPLE_SPACING))
-				paint.set_uv2(Vector2(half, shade))
-				paint.add_vertex(track.point(road.samples[j % n], side * half, 0.034 if road.open else 0.02))
+				paint.set_uv2(Vector2(half, _shade(track, road, j)))
+				paint.set_color(trims[j % n])
+				paint.add_vertex(track.point(road.samples[j % n], side * half, .034 if road.open else .02))
 	return paint.commit()
 
 

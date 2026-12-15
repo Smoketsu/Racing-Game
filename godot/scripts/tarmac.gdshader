@@ -64,22 +64,40 @@ vec3 floor_finish(vec3 base, float x, float y) {
 	return base;
 }
 
-void fragment() {
-	float x = abs(UV.x);
-	float m = x * UV2.x;
-	float y = UV.y;
-	float edge = UV2.x - m;
-	float fade = 1.0 - smoothstep(0.24, 1.5, fwidth(y));
-	vec3 asphalt = paint.rgb * (1.09 - 0.26 * x*x);
+// The auxiliary projection carries the main edge's signed metres across,
+// station, shadow and half-width. Elevated decks have no projection.
+varying vec4 junction;
+
+void vertex() {
+	junction = CUSTOM0;
+}
+
+vec3 finish(float lateral, float y, float half_width, float trim, float shade, float fade) {
+	float m = abs(lateral);
+	float x = m / half_width;
+	float edge = half_width - m;
+	float border = trim * smoothstep(.55, .98, x);
+	vec3 asphalt = paint.rgb * (1.09 - 0.26 * min(x*x, 1.0) * mix(1.0, trim, smoothstep(.45, 1.0, x)));
 	asphalt *= 1.0 - 0.075 * smoothstep(0.8, 1.0, cos(m * 2.31 + sin(y * .083)));
 	asphalt *= 1.0 + 0.042 * cos(y * 0.19) + .033 * cos(y * .081 + m * .39);
 	float tread = abs(fract((y - m * .45) / 7.6) - .5);
-	asphalt *= 1.0 - fade * 0.1 * smoothstep(.44,.49,tread) * smoothstep(.56,.98,x);
-	asphalt = mix(asphalt, floor_finish(asphalt, UV.x*UV2.x, y), fade);
-	// Paired lane stitches, with a contrasting border on the outside.
-	if (edge < 1.9) asphalt = mix(asphalt, accent.rgb, .32);
-	if (edge < 1.49 && edge > 1.23) asphalt = vec3(.97,.94,.87);
-	if (abs(x-.42)<.008 && fract(y / 11.4)<.36) asphalt = mix(asphalt, vec3(1.), .55*fade);
-	asphalt = mix(asphalt, asphalt * .61 + lamps.rgb * .07, UV2.y);
-	ALBEDO = asphalt;
+	asphalt *= 1.0 - fade * 0.1 * smoothstep(.44,.49,tread) * border;
+	asphalt = mix(asphalt, floor_finish(asphalt, lateral, y), fade);
+	if (edge < 1.9) asphalt = mix(asphalt, accent.rgb, .32 * trim);
+	if (edge < 1.49 && edge > 1.23) asphalt = mix(asphalt, vec3(.97,.94,.87), trim);
+	if (abs(x-.42)<.008 && fract(y / 11.4)<.36) asphalt = mix(asphalt, vec3(1.), .55*fade*trim);
+	return mix(asphalt, asphalt * .61 + lamps.rgb * .07, shade);
+}
+
+void fragment() {
+	float fade = 1.0 - smoothstep(.24, 1.5, fwidth(UV.y));
+	float main_fade = 1.0 - smoothstep(.24, 1.5, fwidth(junction.y));
+	float trim = UV.x < 0.0 ? COLOR.r : COLOR.g;
+	vec3 road = finish(UV.x * UV2.x, UV.y, UV2.x, trim, UV2.y, fade);
+	float distance_out = abs(junction.x) - junction.w;
+	if (junction.w > 0.0 && distance_out < 11.0) {
+		vec3 continuation = finish(junction.x, junction.y, junction.w, 0.0, junction.z, main_fade);
+		road = mix(continuation, road, smoothstep(1.0, 11.0, distance_out));
+	}
+	ALBEDO = road;
 }

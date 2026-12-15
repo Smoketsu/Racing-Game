@@ -290,8 +290,13 @@ func _roads() -> Array[Dictionary]:
 		if b.lift > 0.0:
 			for i in b.samples.size():
 				skip.append(i < C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES or i >= b.samples.size() - C.SKY_EXIT_SAMPLES - 1)
-		roads.append({ "samples": b.samples, "width": b.width, "margin": b.margin, "open": true,
+		roads.append({ "branch": b, "samples": b.samples, "width": b.width, "margin": b.margin, "open": true,
 			"skip": skip, "foot": b.samples if b.lift == 0.0 else [], "lift": b.lift })
+	# Kerbs and shader markings must open on the same side of each split.
+	for road in roads:
+		road.cuts = {}
+		for side in [-1.0, 1.0]:
+			road.cuts[side] = _junction_cuts(road, roads, side)
 	return roads
 
 
@@ -309,17 +314,18 @@ func _mesh() -> void:
 		var side0: float = edge + road.margin
 		_mask = road.skip
 		for side in [-1.0, 1.0]:
-			var cuts := _junction_cuts(road, roads, side)
+			var cuts: Dictionary = road.cuts[side]
 			if not _open:
 				Art.signs(self, st, cuts, side, side0)
 			# Keep the full load-bearing surface even when a junction interrupts the trim.
 			_mask = road.skip
 			var floor_h := -.025 if _open else 0.0
 			_ribbon(st, [side * edge, floor_h], [side * side0, floor_h], shoulder_color)
-			_ribbon(st, [side * edge, floor_h], [side * edge, .034 if _open else .02], shoulder_color)
+			_ribbon(st, [side * edge, floor_h], [side * edge, .034 if road.lift > 0.0 else .02], shoulder_color)
 			_ribbon(st, [side * side0, floor_h], [side * side0, -1.0], Art.INK)
 			_mask = cuts.shoulder
 			_ribbon(st, [side * edge, .017], [side * (edge+1.7), .017], shoulder_color.darkened(.28))
+			_mask = cuts.wall
 			_ribbon(st, [side * (side0-.8), .02], [side * side0, .02], Art.INK)
 			_mask = cuts.kerb
 			_ribbon(st, [side * edge, 0.04], [side * (edge - 1.0), 0.04], Color.WHITE)  # kerb
@@ -795,7 +801,7 @@ func _junction_cuts(road: Dictionary, roads: Array[Dictionary], side: float) -> 
 				var far := Vector2(s.x + s.nx * side * (side0 + C.BERM_WIDTH), s.z + s.nz * side * (side0 + C.BERM_WIDTH))
 				for o in other.foot:
 					var at := Vector2(o.x, o.z)
-					if at.distance_to(kerb) < other.width / 2.0 - 0.3:
+					if at.distance_to(kerb) < other.width / 2.0 + 2.0:
 						cut.kerb = true
 					if at.distance_to(wall) < reach - 0.3:
 						cut.wall = true
@@ -805,4 +811,12 @@ func _junction_cuts(road: Dictionary, roads: Array[Dictionary], side: float) -> 
 						cut.berm = true
 		for key in out:
 			out[key].append(cut[key])
+	if road.lift > 0.0:
+		return out
+	# A strip spans two rows. Clear the entire strip if either end is in the fork.
+	var inside: Array = out.kerb.duplicate()
+	for i in range(count - 1 if road.open else count):
+		if inside[(i + 1) % count]:
+			out.kerb[i] = true
+			out.shoulder[i] = true
 	return out
