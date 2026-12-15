@@ -28,6 +28,7 @@ var surface := INF  ## height of the road under the kart at the last step (m), t
 var vy := 0.0  ## upward speed (m/s)
 var perfect := false  ## crossed the centre ring on this flight
 var perfect_landings := 0
+var _dip := 0.0  ## interpolated depth of the catch lane under the flight path
 var ramped := false  ## in the air from a jump ramp, so a clean landing can be rewarded
 var speed_mult := 1.0  ## top-speed multiplier set by the race: bot skill and catch-up
 var lane := 0.0  ## bots only: where it likes to drive, metres left of the centre line
@@ -121,7 +122,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	var slip := wrapf(heading - travel, -PI, PI)
 	if y == 0.0:
 		travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * grip_mult * dt))
-	elif ramped:
+	elif ramped or (branch >= 0 and track.branches[branch].lift == 0.0):
 		# In the air, steering can trim the flight path without the grip of the road.
 		travel += clampf(slip * 2.8, -0.77, 0.77) * dt
 
@@ -197,7 +198,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	var launch := false
 	if on == null:
 		for j in track.jumps:
-			if track.in_zone(track_index, j, C.RAMP_SAMPLES) and not track.in_zone(before, j, C.RAMP_SAMPLES):
+			if before < j + C.RAMP_SAMPLES and track_index >= j + C.RAMP_SAMPLES:
 				launch = speed > 4.0 and sin(travel)*s.tx + cos(travel)*s.tz > .35
 			if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.RUNWAY_SAMPLES):
 				var target: int = j + C.RAMP_SAMPLES + C.RUNWAY_SAMPLES / 2
@@ -206,6 +207,14 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 					if Vector2(lateral, delta_y).length() <= C.TARGET_RADIUS:
 						perfect = true
 	if y != 0.0 or vy > 0.0:
+		if ramped and not on:
+			# Stay ballistic above the dip instead of following its contour.
+			var next: Dictionary = track.samples[(track_index + 1) % track.samples.size()]
+			var slope: float = (next.bowl - s.bowl) / C.SAMPLE_SPACING
+			var depth: float = s.bowl + slope * along
+			y += depth - _dip
+			_dip = depth
+			grade += slope
 		y += vy * dt
 		vy -= C.GRAVITY * dt
 		# Under an elevated road there is only something to land on where the road is actually drawn. Over the open
@@ -228,17 +237,20 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 					perfect_landings += 1
 			perfect = false
 			ramped = false
+			_dip = 0.0
 	elif spring:
 		vy = C.SKY_JUMP  # a skyway's spring pad
 		speed = maxf(speed, C.SKY_LAUNCH_SPEED)
 	elif launch:
-		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, 0.0, 1.0)
+		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, .35, 1.0)
 		ramped = true
 
 	# Treat Strips: the main road's, or the one half way along a branch.
 	if y == 0.0:
 		if on:
 			if on.pad >= 0 and branch_at >= on.pad and branch_at < on.pad + C.PAD_SAMPLES and absf(lateral) < C.PAD_WIDTH / 2.0:
+				if on.lift == 0.0 and branch_at <= on.pad+1 and speed > 10.0:
+					vy = 12.0
 				boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
 		else:
 			for p in track.pads:

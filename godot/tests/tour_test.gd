@@ -18,6 +18,7 @@ func _init() -> void:
 	for id in Main.track_ids():
 		var track = load("res://tracks/%s.tscn" % id).instantiate()
 		track.build()
+		_check_routes(id, track)
 		var n: int = track.samples.size()
 		check(track.pads.size() == 5 and track.bags.size() == 4, id + " pickup layout")
 		check(track.pads.filter(func(p): return p.sweep > 0).size() == 2, id + " moving strips")
@@ -100,3 +101,48 @@ func _check_contact(track) -> void:
 	check(client.objects[0].branch == k.branch and race._on_shelf(k), "Item lost its deck in transit")
 	client.free()
 	race.free()
+
+
+func _check_routes(id: String, track) -> void:
+	check(track.room_id == id, id + " wrong room theme")
+	check(track.branches.size() == 3, id + " missing alternate path")
+	check(track.jumps.size() == 2, id + " missing jump")
+	for j in track.jumps:
+		var lip: int = j + C.RAMP_SAMPLES
+		var mid: int = lip + C.RUNWAY_SAMPLES/2
+		check(track.samples[lip].y > track.samples[j].y, id + " launch ramp flattened")
+		check(track.samples[mid].bowl >= 5.9, id + " missing catch lane")
+		var driver := Kart.new()
+		driver.setup(track, "nardy", "box", j-1, 0.0, false)
+		driver.speed = C.MAX_SPEED
+		var peak := 0.0
+		for tick in 150:
+			driver.step(driver.bot_input(), 1.0/60.0)
+			peak = maxf(peak, driver.y)
+		check(peak > 10.0, id + " low jump at " + str(j))
+		check(driver.perfect_landings > 0, id + " missed ring at " + str(j))
+		driver.free()
+	for i in track.branches.size():
+		var b: Dictionary = track.branches[i]
+		check(not b.label.is_empty(), id + " unnamed route")
+		if b.lift > 0:
+			continue
+		var saved: int = b.to - b.from - b.samples.size()
+		check(saved >= 7, id + " no distance advantage on " + b.label)
+		check((b.pad >= 0) == (i == 1), id + " unexpected hop pad")
+		var center: Dictionary = b.samples[b.samples.size()/2]
+		var gap: float = sqrt(track._nearest_main(center.x,center.z,-1)[2])
+		check(gap > track.width*.5 + C.OFFROAD_MARGIN + b.width*.5 + b.margin, id + " shortcut obstructs main")
+		if b.pad >= 0:
+			var kart := Kart.new()
+			kart.setup(track, "nardy", "box", center.main, 0, false)
+			kart.x = center.x
+			kart.z = center.z
+			kart.branch = i
+			kart.branch_at = b.pad
+			kart.speed = 40.0
+			kart.heading = atan2(center.tx,center.tz)
+			kart.travel = kart.heading
+			kart.step(DRIVE, 1.0/60.0)
+			check(kart.vy > 0.0 and kart.boost_time > 0.0, id + " hop pad failed")
+			kart.free()
