@@ -1,12 +1,18 @@
 # Nardy Racing · Driving proposal
 
-**Prototype the drift exit in Kitchen first.** Give the driver a choice at the fork. Release early to hold a tight line into Toast Express, or stay in the slide, take the wide bend and carry a longer boost down the main road. Both lines should be satisfying enough to try again.
+**Now playable in Kitchen → Drift Lab.** Precision and Classic are separate practice settings.
+The first experiment changes how you can exit a drift. Drafting and landing drifts
+remain proposals. Regular races and Time Trial still use Phase 1.5 handling.
 
-This is a playtest plan. The published road repair keeps the Phase 1.5 controls and physics. All numbers below are starting values for experiments.
+In the automated fork test, a blue drift at full steering put the Cardboard Box
+1.33 m farther inside the bend than Classic after 0.4 seconds at 60 fps. At 20 fps
+the difference was 1.36 m. The same steering inputs were used in both modes.
+Use the sector times to judge whether the tighter line helps you go faster on each route.
+The decision to roll it out depends on how it feels on a phone.
 
 ## 1. Give the driver control over the drift exit
 
-The current drift has three charge levels. Countersteering opens the turn, but the kart uses the same recovery when you let go. Try two ways of spending the same charge.
+The standard drift has three charge levels. Countersteering opens the turn, but the kart uses the same recovery when you let go. Try two ways of spending the same charge.
 
 | What you do | What the kart does | What you feel |
 |---|---|---|

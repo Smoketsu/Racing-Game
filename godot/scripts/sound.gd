@@ -52,6 +52,7 @@ func _ready() -> void:
 		"touchdown": [[96,45,.14,"sine",0],[830,830,.12,"sine",.02],[1244,1244,.18,"triangle",.09]],
 		"count": [[440, 440, 0.15, "square", 0]],
 		"go": [[880, 880, 0.45, "square", 0]],
+		"grip": [[1380, 680, .09, "triangle", 0], [270, 840, .24, "saw", .045]],
 		"boost": [[250, 900, 0.35, "saw", 0]],
 		"hit": [[600, 70, 0.45, "square", 0], [650, 1050, 0.12, "triangle", 0.15], [1050, 520, 0.3, "triangle", 0.27]],  # spin-out, then an indignant mew
 		"pickup": [[660, 660, 0.08, "triangle", 0], [990, 990, 0.14, "triangle", 0.08]],

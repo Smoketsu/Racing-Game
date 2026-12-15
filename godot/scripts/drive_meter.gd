@@ -10,6 +10,7 @@ var tint := SUN
 var amount := 0.0
 var _notice := ""
 var _time := 0.0
+var _grip := 0.0
 
 
 func flash(words: String) -> void:
@@ -29,6 +30,7 @@ func update_drive(k, dt: float, touch: bool) -> void:
 	amount = k.speed / C.MAX_SPEED
 	tint = SUN
 	message = ""
+	_grip = 0.0
 	if k.trick != 0 and k.trick_time < C.TRICK_SECONDS:
 		amount = k.trick_time / C.TRICK_SECONDS
 		tint = ICE
@@ -48,6 +50,10 @@ func update_drive(k, dt: float, touch: bool) -> void:
 		message = ["DRIFT", "BOOST I", "BOOST II", "BOOST III"][level]
 		amount = k.drift_time / C.DRIFT_CHARGE_TIMES[-1]
 		tint = C.SPARK_COLORS[level]
+		if level > 0 and k.precision_exits:
+			_grip = k.exit_preview
+			if _grip > 0.0:
+				message = ["", "GRIP I", "GRIP II", "GRIP III"][level]
 	elif k.draft > .035:
 		message = "DRAFT"
 		tint = ICE
@@ -73,6 +79,11 @@ func _draw() -> void:
 	var span := w-28.0
 	draw_rect(Rect2(9,40,span,6), Color("544c69"))
 	draw_rect(Rect2(9,40,span*clampf(amount,0,1),6), tint)
-	if message == "DRIFT" or message.begins_with("BOOST "):
+	if message == "DRIFT" or message.begins_with("BOOST ") or message.begins_with("GRIP "):
 		for t in C.DRIFT_CHARGE_TIMES:
 			draw_rect(Rect2(7+span*t/C.DRIFT_CHARGE_TIMES[-1],38,3,10), Color.WHITE)
+		if _grip > 0.0:
+			# The mint tick moves inwards by the fraction of boost being traded.
+			var end := span * clampf(amount, 0, 1)
+			var cost := end * _grip * C.EXIT_COST
+			draw_rect(Rect2(9+end-cost,40,cost,6), ICE)

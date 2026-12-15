@@ -19,6 +19,14 @@ var impact := 0.0
 var profile: Dictionary
 var recoil := Vector2.ZERO  ## short-lived velocity from a bumper contact, in world XZ
 var _recovery := 0.0
+var precision_exits := false  ## enabled by the Kitchen practice session only
+var _exit_pressure := 0.0
+var exit_preview := 0.0
+var exit_strength := 0.0
+var exit_time := 0.0
+var exit_level := 0
+var tight_exits := 0
+var long_exits := 0
 var trick := 0  ## -1 or 1 spins, 2 front flip, 3 backflip
 var trick_time := 0.0
 var tricks_landed := 0
@@ -123,6 +131,28 @@ func can_trick() -> bool:
 	return remaining >= C.TRICK_SECONDS + .12
 
 
+## Filter steering while charging, but let a thumb lifted or centred at
+## release cancel the trade immediately. Never steer towards a track marker.
+func exit_intent(wheel: float) -> float:
+	if not precision_exits or finish_time >= 0.0 or drift_dir == 0 or y != 0.0 or vy != 0.0:
+		return 0.0
+	return smoothstep(.50, .85, minf(wheel * drift_dir, _exit_pressure))
+
+
+func _release(level: int, wheel: float) -> void:
+	var strength := exit_intent(wheel)
+	var duration: float = C.PURR_BOOST_TIME[level-1] * (1.0 - strength * C.EXIT_COST)
+	boost_time = maxf(boost_time, duration)
+	if precision_exits and finish_time < 0.0 and y == 0.0 and vy == 0.0:
+		exit_strength = strength
+		exit_level = level
+		if strength > 0.0:
+			tight_exits += 1
+			exit_time = C.EXIT_SECONDS
+		else:
+			long_exits += 1
+
+
 ## Advances the kart by dt seconds. input: { steer: -1..1 (+ is right), brake: bool, drift: bool }.
 func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	# Faster response when unwinding a turn, with progressive input near centre.
@@ -150,9 +180,14 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		trick_time = 0.0
 
 	var grounded := y == 0.0 and vy == 0.0
+	exit_time = maxf(0.0, exit_time-dt)
 	var can_slide := speed > C.DRIFT_MIN_SPEED and not offroad and stun_time <= 0.0
+	if not grounded or not can_slide:
+		exit_time = 0.0
 	if drift_dir == 0 and grounded and input.drift and absf(input.steer) > .14 and can_slide:
 		_recovery = 0.0
+		exit_time = 0.0
+		_exit_pressure = 0.0
 		drift_dir = int(signf(input.steer))
 		drift_time = 0.0
 	elif drift_dir != 0:
@@ -161,12 +196,18 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 				_recovery = C.DRIFT_RECOVERY
 			var level := charge_level(drift_time) if can_slide else 0
 			if level > 0:
-				boost_time = maxf(boost_time, C.PURR_BOOST_TIME[level - 1])
+				_release(level, input.steer)
 			drift_dir = 0
 			drift_time = 0.0
 		elif grounded:
 			# Tightening the slide builds charge faster than countersteering.
 			drift_time += dt * float(profile.charge) * clampf(.89 + .27 * steer * drift_dir, .62, 1.16)
+
+	exit_preview = 0.0
+	if precision_exits and drift_dir != 0 and grounded:
+		# 95% response in 100 ms, independent of frame rate.
+		_exit_pressure = lerpf(_exit_pressure, input.steer*drift_dir, 1.0-exp(-30.0*dt))
+		exit_preview = exit_intent(input.steer)
 
 	# Turning. Harder the faster you go, except in a drift and on banking.
 	var turn := steer
@@ -199,6 +240,9 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			grip = lerpf(grip, sliding, blend)
 			heading -= slip * (1.0-exp(-3.8*blend*dt))
 			slip = wrapf(heading - travel, -PI, PI)
+		if exit_time > 0.0:
+			# Ease off over the second half. Preserve surface grip and kart stats.
+			grip += C.EXIT_GRIP * exit_strength * smoothstep(0.0, C.EXIT_SECONDS*.5, exit_time)
 		travel += slip * (1.0 - exp(-grip * grip_mult * dt))
 	elif ramped or (branch >= 0 and track.branches[branch].lift == 0.0):
 		# In the air, steering can trim the flight path without the grip of the road.
@@ -285,6 +329,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 				travel = atan2(s.tx*forward - deflect*s.nx, s.tz*forward - deflect*s.nz)
 				heading = lerp_angle(heading, travel, .9)
 				recoil = recoil.slide(Vector2(s.nx,s.nz))
+				exit_time = 0.0
 				drift_dir = 0
 				drift_time = 0.0
 			elif speed < 0.0:
@@ -483,17 +528,22 @@ func draw(dt: float) -> void:
 		_spring_v -= (360.0*_spring_y + 17.0*_spring_v) * h
 		_spring_y += _spring_v*h
 		remaining -= h
-	_chassis.position.y = _spring_y
+	var catch_phase := 1.0 - exit_time / C.EXIT_SECONDS
+	_chassis.position.y = _spring_y - .105 * exit_strength * sin(PI * catch_phase)
 	var accel := (speed - _last_speed)/maxf(.001, dt)
 	_last_speed = speed
 	var pitch := clampf(-accel * .0016, -.068, .085) if y == 0.0 else clampf(-vy*.006, -.12, .13)
 	_chassis.rotation.x = lerpf(_chassis.rotation.x, pitch, ease)
 	var level := charge_level(drift_time)
+	var catching := exit_time > 0.0 and y == 0.0
 	for spray in _sprays:
-		spray.emitting = drift_dir != 0 and level > 0 and y == 0.0
+		spray.emitting = catching or (drift_dir != 0 and level > 0 and y == 0.0)
 		if spray.emitting:
-			spray.color = C.SPARK_COLORS[level]
-			spray.initial_velocity_max = 6.0 + 2.0*level
+			var side := signf(spray.position.x)
+			spray.direction = Vector3(-side, .42, -.66) if catching else Vector3(side*.7,.64,-1)
+			var colour_level := exit_level if catching else level
+			spray.color = C.SPARK_COLORS[colour_level]
+			spray.initial_velocity_max = 6.0 + 2.0*colour_level
 
 	# Smoke: white while drifting, then blue and orange as the boost charges; dust off-road; exhaust when boosting.
 	_smoke.emitting = y == 0.0 and absf(speed) > 6.0 and (drift_dir != 0 or offroad or boost_time > 0.0)
