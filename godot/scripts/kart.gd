@@ -20,8 +20,9 @@ var profile: Dictionary
 var recoil := Vector2.ZERO  ## short-lived velocity from a bumper contact, in world XZ
 var _recovery := 0.0
 var precision_exits := true  ## Classic comparison is the only opt-out
-var passing  ## Optional local Kitchen experiment, never sent over the network.
-var landing_drifts := false
+var chain  ## Kitchen boost-chain practice only
+var passing  ## Each driver tracks the rival in front locally.
+var landing_drifts := true
 var landing_side := 0
 var landing_count := 0
 var _wait_release := false
@@ -118,6 +119,14 @@ func setup(on_track, cat_id_in: String, kart_id: String, index := 0, side := 0.0
 		draw(1.0)
 
 
+## Recover the lane for remote rivals from their existing physics snapshot.
+func sync_lane() -> void:
+	var path = track if branch < 0 else track.branches[branch]
+	var row: Dictionary = path.samples[track_index if branch < 0 else branch_at]
+	lateral = (x-row.x)*row.nx + (z-row.z)*row.nz
+	offroad = y == 0.0 and absf(lateral) > path.width*.5
+
+
 ## Purr Boost level earned by a drift held this long: 0 through 3.
 static func charge_level(time: float) -> int:
 	var level := 0
@@ -162,10 +171,24 @@ func exit_intent(wheel: float) -> float:
 	return smoothstep(.50, .85, minf(wheel * drift_dir, _exit_pressure))
 
 
+func earn_boost(duration: float) -> void:
+	if chain:
+		chain.award(self,duration)
+	else:
+		boost_time = maxf(boost_time,duration)
+
+
+func _strip_boost(id: int) -> void:
+	if chain:
+		chain.strip(self,id,C.PAD_BOOST_TIME)
+	else:
+		boost_time = maxf(boost_time,C.PAD_BOOST_TIME)
+
+
 func _release(level: int, wheel: float) -> void:
 	var strength := exit_intent(wheel)
 	var duration: float = C.PURR_BOOST_TIME[level-1] * (1.0 - strength * C.EXIT_COST)
-	boost_time = maxf(boost_time, duration)
+	earn_boost(duration)
 	if precision_exits and finish_time < 0.0 and y == 0.0 and vy == 0.0:
 		exit_strength = strength
 		exit_level = level
@@ -278,16 +301,21 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		var rate := 4.7 * float(profile.air) if ramped else 2.8
 		travel += clampf(slip * (1.0-exp(-rate*dt)), -.94*dt, .94*dt)
 
+	# A backflip also uses Brake on a keyboard.
+	var braking: bool = input.brake and not (ramped and trick == 3)
 	# Speed.
 	var boosting := boost_time > 0.0
 	var top := C.MAX_SPEED * speed_mult * (C.BOOST_SPEED_MULT if boosting else 1.0) * (C.OFFROAD_SPEED_MULT if offroad else 1.0) * (1.0 - clampf(grade, -0.3, 0.3) * C.SLOPE_SPEED)
-	if input.brake and not (ramped and trick == 3):
+	if chain:
+		chain.advance(self,braking,top,dt)
+	if braking:
 		speed = maxf(speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED)
 	elif speed < top:
 		var accel := C.BOOST_ACCEL if boosting else C.ACCEL * accel_mult * maxf(C.ACCEL_MIN_SHARE, 1.0 - speed / top)
 		speed = minf(speed + accel * dt, top)
 	else:
-		speed = maxf(speed - C.DRAG_DECEL * dt, top)
+		var drag: float = chain.drag() if chain else 1.0
+		speed = maxf(speed - C.DRAG_DECEL * drag * dt, top)
 	boost_time = maxf(0.0, boost_time - dt)
 
 	var decay := exp(-5.2*dt)
@@ -414,7 +442,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 						_begin_drift(landing_side)
 						_wait_release = false
 						landing_count += 1
-				boost_time = maxf(boost_time, payout)
+				earn_boost(payout)
 				if perfect:
 					perfect_landings += 1
 			landing_side = 0
@@ -447,11 +475,14 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			if on.pad >= 0 and branch_at >= on.pad and branch_at < on.pad + C.PAD_SAMPLES and absf(lateral) < C.PAD_WIDTH / 2.0:
 				if on.lift == 0.0 and branch_at <= on.pad+1 and speed > 10.0:
 					vy = 12.0
-				boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
+				_strip_boost(track.samples.size()+branch)
 		else:
 			for p in track.pads:
 				if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - track.pad_offset(p, race_time)) < C.PAD_WIDTH / 2.0:
-					boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
+					_strip_boost(p.index)
+
+	if chain and (offroad or impact > 0 or (y == 0 and absf(lateral)>half)):
+		chain.clear()
 
 	# Progress round the lap, allowing for crossing the start line either way.
 	var n: int = track.samples.size()

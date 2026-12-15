@@ -133,12 +133,15 @@ func draft() -> void:
 	leader.speed = 45
 	leader.branch = 0
 	for i in 70:
-		race._draft(k,DT)
+		k.passing.step(k,race.karts,DT)
 	check(k.draft==0 and k.draft_boosts==0,"parallel branch excluded")
 	leader.branch = -1
 	for i in 60:
-		race._draft(k,DT)
-	check(k.draft_boosts==1 and k.boost_time==C.DRAFT_BOOST,"same-lane slipstream")
+		k.passing.step(k,race.karts,DT)
+	check(k.passing.window>0 and k.boost_time==0,"same-lane draft waits for a pass")
+	for i in 36:
+		k.passing.step(k,race.karts,DT)
+	check(k.draft_boosts==1 and k.passing.assists==1,"holding the line earns the soft boost")
 	leader.trick = -1
 	leader.trick_time = .41
 	var state := race.snapshot()

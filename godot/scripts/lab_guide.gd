@@ -1,5 +1,5 @@
 extends Control
-## Local practice cues. Never intercept steering or the action button.
+## Driving cues. Never intercept steering or the action button.
 const C = preload("res://scripts/config.gd")
 const Passing = preload("res://scripts/passing.gd")
 const MINT := Color("68ffe1")
@@ -17,8 +17,8 @@ func update_guide(k, race, button: Control, touch: bool) -> void:
 	wind = false
 	cue_active = false
 	tyre = Vector2.ZERO
-	if k.finish_time < 0 and k.passing:
-		if race.countdown > 0.0:
+	if k.finish_time < 0 and k.passing and not k.ramped:
+		if race.rolling and race.countdown > 0.0:
 			caption = "Rolling start   /   Stay behind the leader"
 			fill = 0.0
 		elif k.passing.window > 0:
@@ -26,7 +26,7 @@ func update_guide(k, race, button: Control, touch: bool) -> void:
 			wind = true
 			cue_active = true
 			fill = k.passing.window / Passing.WINDOW
-		elif k.draft > 0:
+		elif k.draft > 0 and (race.rolling or k.draft > .38):
 			caption = "Hold the line" if k.passing.instant else "Get ready to pass"
 			fill = k.draft / C.DRAFT_SECONDS
 	elif k.landing_drifts and k.finish_time < 0 and k.ramped and k.trick != 0:

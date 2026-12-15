@@ -47,6 +47,8 @@ func _ready() -> void:
 		_players.append(p)
 	# Each effect: a list of notes [from Hz, to Hz, seconds, wave, delay].
 	var recipes := {
+		"double": [[659,659,.11,"triangle",0],[988,988,.18,"sine",.09]],
+		"triple": [[659,659,.10,"triangle",0],[988,988,.12,"triangle",.08],[1318,1318,.25,"sine",.16]],
 		"ready": [[390,580,.11,"triangle",0]],
 		"perfect": [[540,830,.1,"triangle",0],[820,1210,.15,"sine",.06]],
 		"touchdown": [[96,45,.14,"sine",0],[830,830,.12,"sine",.02],[1244,1244,.18,"triangle",.09]],

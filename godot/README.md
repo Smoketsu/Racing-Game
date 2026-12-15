@@ -18,7 +18,9 @@ stripes, doubled patterns, cracks and visible shoulder strips through the racing
 
 ## Precision drifting and Kitchen Drive Lab
 
-Precision is standard in Race, Time Trial and multiplayer across all twelve courses.
+Precision and landing drifts are standard on all twelve courses in Race, Time Trial
+and multiplayer. Slingshot is standard wherever there are rivals to follow.
+The standing start stays the same. The rolling start is for Kitchen practice only.
 The tuning matches the original Kitchen Precision test. On a charged drift, keep
 steering into the bend as you release Drift for a tighter line. Ease the steering
 towards centre first for the full boost. The mint section of the bar shows how much
@@ -28,6 +30,13 @@ Choose **Kitchen → Drive Lab** to try one change at a time. **Retry** repeats
 the same mode. **Try** switches to its comparison. Lab runs leave Time Trial
 records unchanged. Reloading clears the practice comparisons.
 
+- **Boost chains** is a solo Kitchen experiment. At the first doughnut, tap
+  Trick and release it. Turn right and hold Drift on mint. Landing lights the
+  first segment. Release Drift on blue sparks to light the second. Start another
+  drift through the bend and release on blue to reach three. The bar below
+  the segments shows how long you have to link the next boost. Ease off
+  steering as the bend opens to carry speed. **Try Baseline** uses normal
+  boosts and coasting with Precision and landing drifts still enabled.
 - **Slingshot** starts eight karts at speed on the finish straight. Stay behind
   the leader for 0.86 seconds. When the mint trails appear, steer to either side
   to earn the full boost. Staying in line gives a short push after 0.65 seconds.
@@ -36,11 +45,11 @@ records unchanged. Reloading clears the practice comparisons.
 - **Landing drifts** starts a solo practice run. Tap Trick in the air and let go.
   When the tyre marks light up, steer and hold Drift again (Space on a keyboard).
   The drift starts as the wheels meet the road. Try turning right off the toaster
-  spring. **Try Standard** keeps the usual trick and landing rewards.
+  spring. **Try Basic** disables the landing drift for comparison.
 - **Drift exits** compares Precision with Classic on the right bend by the mint
   arrows. Wait for blue sparks, then try both a tight exit and a long boost.
 
-Both solo tests time the first fork from approach through rejoin. Splits compare
+All solo tests time the first fork from approach through rejoin. Splits compare
 the same kart and route with the best time in the paired mode this session.
 A negative difference means you were quicker. See the [driving proposal](DRIVING_PROPOSAL.md)
 for test conditions and results.
@@ -59,6 +68,8 @@ browser or device, including after a retry.
 | Front flip | Tap Trick with steering centred | Tap Space in the air |
 | Spin | Steer left or right and tap Spin | Steer and tap Space |
 | Backflip | Pull the steering thumb down in the air and tap Backflip | Hold Down and tap Space |
+| Landing drift | After a trick, turn and hold Drift again on mint | After a trick, turn and hold Space again on mint |
+| Slingshot | Follow a rival and steer out on mint | Follow a rival and steer out on mint |
 | Drift | Hold Drift while steering, release to boost | Hold Space while steering, release to boost |
 
 The first countdown tap locks in the result. The last 0.42 seconds of the countdown
@@ -181,6 +192,7 @@ godot --headless --path godot -s res://tests/drive_test.gd
 godot --headless --path godot -s res://tests/refinement_test.gd
 godot --headless --path godot -s res://tests/drift_lab_test.gd
 godot --headless --path godot -s res://tests/kitchen_moves_test.gd
+godot --headless --path godot -s res://tests/boost_chain_test.gd
 godot --headless --path godot -s res://tests/lap_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
@@ -216,6 +228,9 @@ triangle continuity and low-speed landings.
 | `scripts/kitchen_art.gd` | Kitchen appliances, crockery, doughnut jumps and animated toast. |
 | `scripts/launch_meter.gd` | Countdown timing and launch feedback. |
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
+| `scripts/passing.gd` | Drafting, lane changes and clean passes for players and bots. |
+| `scripts/boost_chain.gd` | Kitchen boost links, timing, rewards and coasting. |
+| `tests/boost_chain_test.gd` | Checks coasting, bonus limits, all six karts on the opening bend and local drafting in a simulated friend room. |
 | `tests/kitchen_moves_test.gd` | Checks course defaults, passes, landing inputs and the Toast Express rejoin at 20 and 60 fps. |
 | `tests/drift_lab_test.gd` | Compares drift exits at the Kitchen fork, boost cost, and three practice laps with every kart. |
 | `tests/refinement_test.gd` | Exercises launch timing, backflips, steering, impacts and all six karts in Kitchen Time Trial. |
