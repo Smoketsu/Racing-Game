@@ -24,6 +24,9 @@ static func pavement(track, roads: Array) -> ArrayMesh:
 					for t in track.tunnels:
 						var distance := posmod(j - t.index + 4, n) - 4
 						shade = maxf(shade, clampf(minf(distance + 4, t.length + 4 - distance) * .25, 0.0, 1.0))
+				elif track.room_id == "kitchen" and road.lift == 0.0:
+					var span := 5 if is_same(road.samples,track.branches[0].samples) else 13
+					shade = clampf((span+3-absf(j-n/2))*.33,0.0,1.0)
 				paint.set_uv(Vector2(side, j * C.SAMPLE_SPACING))
 				paint.set_uv2(Vector2(half, shade))
 				paint.add_vertex(track.point(road.samples[j % n], side * half, 0.034 if road.open else 0.02))

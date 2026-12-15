@@ -12,6 +12,16 @@ var heading := 0.0  ## where the kart points (rad; 0 = +Z, turning right decreas
 var travel := 0.0  ## where it is actually moving, which lags the heading in a slide (rad)
 var speed := 0.0  ## forward speed (m/s; negative in reverse)
 var steer := 0.0  ## smoothed steering, -1 full left to +1 full right
+var draft := 0.0  ## seconds spent in another kart's wake
+var draft_lock := 0.0
+var draft_boosts := 0
+var impact := 0.0
+var trick := 0  ## -1 or 1 spins, 2 flips
+var trick_time := 0.0
+var tricks_landed := 0
+var _tap := 0.0
+var _drift_down := false
+var _toast_armed := true
 var drift_dir := 0  ## -1 or +1 while drifting, else 0
 var drift_time := 0.0  ## how long the current drift has been held (s)
 var boost_time := 0.0  ## seconds of boost left
@@ -41,7 +51,6 @@ var turn_mult := 1.0  ## turn-rate multiplier from the kart's Handling stat
 var remote := false  ## another machine simulates this kart (multiplayer); here it only glides between updates
 var nudges: Array = []  ## physics changes ([field, value]) waiting to be sent to the machine that simulates this kart
 var skid_run := 0.0  ## metres driven since this kart last left tyre marks
-var squash := 0.0  ## 1 just after landing a jump, easing to 0
 var _was_air := false  ## airborne at the last draw
 var _shadow: MeshInstance3D  ## a soft dark blob on the road under the kart
 var _flame: MeshInstance3D  ## the boost flame behind the kart
@@ -61,6 +70,15 @@ var laser_time := 0.0  ## seconds left chasing a Laser Pointer
 var laser_dir := 1.0  ## which way the laser drags the steering: -1 left, +1 right
 var zoomies_time := 0.0  ## seconds left of Zoomies
 
+var _pivot: Node3D
+var _chassis: Node3D
+var _sprays: Array[CPUParticles3D] = []
+var _puff: CPUParticles3D
+var _spring_y := 0.0
+var _spring_v := 0.0
+var _last_vy := 0.0
+var _last_speed := 0.0
+var _last_hit := 0.0
 var _body: Node3D  ## the part that leans and swings
 var _rider: Node3D  ## the cat
 var _tail: Node3D
@@ -83,7 +101,7 @@ func setup(on_track, cat_id_in: String, kart_id: String, index := 0, side := 0.0
 		draw(1.0)
 
 
-## Purr Boost level earned by a drift held this long: 0, 1 or 2.
+## Purr Boost level earned by a drift held this long: 0 through 3.
 static func charge_level(time: float) -> int:
 	var level := 0
 	for t in C.DRIFT_CHARGE_TIMES:
@@ -92,26 +110,52 @@ static func charge_level(time: float) -> int:
 	return level
 
 
+## Conservative flight time above the undipped road. End the animation
+## before the wheels touch even when crossing the crest under boost.
+func can_trick() -> bool:
+	if not ramped or trick != 0 or stun_time > 0.0:
+		return false
+	var remaining := (vy + sqrt(vy*vy + 2.0*C.GRAVITY*maxf(0.0, y-_dip))) / C.GRAVITY
+	return remaining >= C.TRICK_SECONDS + .12
+
+
 ## Advances the kart by dt seconds. input: { steer: -1..1 (+ is right), brake: bool, drift: bool }.
 func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	steer += clampf(input.steer - steer, -C.STEER_RESPONSE * dt, C.STEER_RESPONSE * dt)
 
-	# Drift: starts when Drift is held while steering, pays out a boost on release.
-	if drift_dir == 0 and input.drift and absf(input.steer) > 0.1 and speed > C.DRIFT_MIN_SPEED:
+	impact = maxf(0.0, impact - dt * 3.7)
+	# Buffer a fresh press just before the lip. A long hold through a drift
+	# never counts as a second press. Only a full rotation earns the boost.
+	_tap = .18 if (input.drift and not _drift_down) or input.get("trick", false) else maxf(0.0, _tap-dt)
+	_drift_down = input.drift
+	if ramped and stun_time <= 0.0:
+		if trick == 0 and _tap > 0.0 and can_trick():
+			trick = int(signf(input.steer)) if absf(input.steer) > .33 else 2
+			_tap = 0.0
+		if trick != 0:
+			trick_time = minf(trick_time + dt, C.TRICK_SECONDS)
+	elif stun_time > 0.0:
+		trick = 0
+		trick_time = 0.0
+
+	var grounded := y == 0.0 and vy == 0.0
+	var can_slide := speed > C.DRIFT_MIN_SPEED and not offroad and stun_time <= 0.0
+	if drift_dir == 0 and grounded and input.drift and absf(input.steer) > .14 and can_slide:
 		drift_dir = int(signf(input.steer))
 		drift_time = 0.0
 	elif drift_dir != 0:
-		if input.drift and speed > C.DRIFT_MIN_SPEED:
-			drift_time += dt
-		else:
-			var level := 0 if input.drift else charge_level(drift_time)  # no boost if the drift died from low speed
+		if not can_slide or not input.drift:
+			var level := charge_level(drift_time) if can_slide else 0
 			if level > 0:
 				boost_time = maxf(boost_time, C.PURR_BOOST_TIME[level - 1])
 			drift_dir = 0
 			drift_time = 0.0
+		elif grounded:
+			# Tightening the slide builds charge faster than countersteering.
+			drift_time += dt * clampf(.89 + .27 * steer * drift_dir, .62, 1.16)
 
 	# Turning. Harder the faster you go, except in a drift and on banking.
-	var turn := (drift_dir * C.DRIFT_BASE + steer * (1.0 - C.DRIFT_BASE)) * C.DRIFT_TURN_MULT if drift_dir != 0 else steer
+	var turn := (drift_dir * C.DRIFT_BASE + steer * (1.0 - C.DRIFT_BASE)) * C.DRIFT_TURN_MULT if drift_dir != 0 and grounded else steer
 	var steer_scale := clampf(speed / C.TURN_FULL_SPEED, -1.0, 1.0)
 	var fade := 1.0
 	if drift_dir == 0:
@@ -192,7 +236,17 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		z -= s.nz * over
 		lateral -= over
 		if y == 0.0:
-			speed = clampf(speed, -C.WALL_SPEED_CAP, C.WALL_SPEED_CAP)
+			var outward: float = signf(over) * (s.nx * sin(travel) + s.nz * cos(travel))
+			if speed > 0.0 and outward > 0.0:
+				impact = maxf(impact, clampf(speed * outward / 28.0, .18, 1.0))
+				speed = minf(speed, maxf(C.WALL_SPEED_CAP, speed * (.93 - .72*outward)))
+				var forward := 1.0 if sin(travel)*s.tx + cos(travel)*s.tz >= 0 else -1.0
+				travel = atan2(s.tx*forward - signf(over)*s.nx*.12, s.tz*forward - signf(over)*s.nz*.12)
+				heading = lerp_angle(heading, travel, .72)
+				drift_dir = 0
+				drift_time = 0.0
+			elif speed < 0.0:
+				speed = maxf(speed, -C.WALL_SPEED_CAP)
 
 	# The ring is a skill bonus. The landing straight below it is ordinary road.
 	var launch := false
@@ -232,9 +286,15 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			y = 0.0
 			vy = 0.0
 			if ramped:
-				boost_time = maxf(boost_time, C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME)
+				var payout: float = C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME
+				if trick != 0 and trick_time >= C.TRICK_SECONDS and absf(lateral) <= half and impact <= 0.0:
+					payout += C.TRICK_REWARD
+					tricks_landed += 1
+				boost_time = maxf(boost_time, payout)
 				if perfect:
 					perfect_landings += 1
+			trick = 0
+			trick_time = 0.0
 			perfect = false
 			ramped = false
 			_dip = 0.0
@@ -244,6 +304,17 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	elif launch:
 		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, .35, 1.0)
 		ramped = true
+
+	# The red spring plate just past the toaster. Missing the plate leaves
+	# a continuous strip of road, and a slow kart cannot retrigger on landing.
+	if branch != 0 or track.toaster < 0 or branch_at < track.toaster-2 or branch_at >= track.toaster+4:
+		_toast_armed = true
+	elif _toast_armed and branch_at >= track.toaster and y == 0.0 and vy == 0.0 and absf(lateral) < C.TOAST_HALF:
+		if speed > 4.0 and sin(travel)*s.tx + cos(travel)*s.tz > .45:
+			_toast_armed = false
+			vy = C.TOAST_JUMP
+			speed = maxf(42.0, speed)
+			ramped = true
 
 	# Treat Strips: the main road's, or the one half way along a branch.
 	if y == 0.0:
@@ -338,24 +409,50 @@ func draw(dt: float) -> void:
 		_tail.rotation.y = lerpf(_tail.rotation.y, -steer * .21 + drift_dir * .14, 1.0 - exp(-5.0 * dt))
 		_tail.rotation.x = lerpf(_tail.rotation.x, clampf(vy * .011, -.15, .14), ease)
 	_body.rotation.y = stun_time * 14.0 if stun_time > 0.0 else lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)  # spins while spun out
-	_body.rotation.z = steer * C.BODY_ROLL
+	_body.rotation.z = steer * C.BODY_ROLL + sin(impact*TAU)*impact*.10
 	_rider.rotation.z = lerpf(_rider.rotation.z, sin(Time.get_ticks_msec() / 40.0) * 0.5 if stun_time > 0.0 else -steer * 0.3, ease)  # flails when spun out
 	_rider.rotation.y = lerpf(_rider.rotation.y, -steer * 0.35, ease)
 	# The cat bounces for joy after finishing on the podium, and droops if it did not.
 	var cheer := absf(sin(Time.get_ticks_msec() / 110.0 + lane)) if finish_time >= 0.0 and place <= 3 else 0.0
 	_rider.position.y = C.CAT_SEAT + cheer * 0.9
 	_rider.rotation.x = lerpf(_rider.rotation.x, -0.22 if boost_time > 0.0 else (0.3 if finish_time >= 0.0 and place > 3 else 0.0), ease)
-	# Squash flat for a moment on landing.
-	if _was_air and y == 0.0:
-		squash = 1.0
+	# Rotate the whole vehicle around its centre of mass. The shadow stays
+	# on the pavement and suspension travel is independent of wheel contact.
+	var phase := smoothstep(0.0, 1.0, trick_time / C.TRICK_SECONDS)
+	_pivot.rotation = Vector3(TAU*phase, 0, 0) if trick == 2 else Vector3(0, -trick*TAU*phase, 0)
+	var landed := _was_air and y == 0.0
+	if landed:
+		_spring_v = clampf(_last_vy * .38, -9.0, -2.0)
+	if landed or impact > _last_hit + .14:
+		_puff.color = Color("fff0bd") if landed else Color("ffb55d")
+		_puff.restart()
+		_puff.emitting = true
+	_last_hit = impact
 	_was_air = y != 0.0
-	squash = maxf(0.0, squash - dt * 5.0)
-	var flat := sin(squash * PI) * C.LAND_SQUASH
-	_body.scale = Vector3(1.0 + flat * 0.6, 1.0 - flat, 1.0 + flat * 0.6)
+	_last_vy = vy
+	# Semi-implicit spring in short steps for slow phones.
+	var remaining := minf(dt, .1)
+	while remaining > 0.0:
+		var h := minf(remaining, 1.0/120.0)
+		_spring_v -= (360.0*_spring_y + 17.0*_spring_v) * h
+		_spring_y += _spring_v*h
+		remaining -= h
+	_chassis.position.y = _spring_y
+	var accel := (speed - _last_speed)/maxf(.001, dt)
+	_last_speed = speed
+	var pitch := clampf(-accel * .0016, -.068, .085) if y == 0.0 else clampf(-vy*.006, -.12, .13)
+	_chassis.rotation.x = lerpf(_chassis.rotation.x, pitch, ease)
+	var level := charge_level(drift_time)
+	for spray in _sprays:
+		spray.emitting = drift_dir != 0 and level > 0 and y == 0.0
+		if spray.emitting:
+			spray.color = C.SPARK_COLORS[level]
+			spray.initial_velocity_max = 6.0 + 2.0*level
+
 	# Smoke: white while drifting, then blue and orange as the boost charges; dust off-road; exhaust when boosting.
 	_smoke.emitting = y == 0.0 and absf(speed) > 6.0 and (drift_dir != 0 or offroad or boost_time > 0.0)
 	if drift_dir != 0:
-		_smoke.color = [Color.WHITE, Color("4fc3f7"), Color("ff7043")][charge_level(drift_time)]
+		_smoke.color = C.SPARK_COLORS[charge_level(drift_time)]
 	elif boost_time > 0.0:
 		_smoke.color = Color("ffd23f")
 	else:
@@ -375,14 +472,20 @@ func draw(dt: float) -> void:
 
 ## Builds the model: kart body, the cat sitting in it, and four wheels that spin and steer.
 func _build(cat_id: String, kart_id: String) -> void:
+	_pivot = Node3D.new()
+	_pivot.position.y = 1.6
+	add_child(_pivot)
 	_body = Node3D.new()
-	add_child(_body)
+	_body.position.y = -1.6
+	_pivot.add_child(_body)
+	_chassis = Node3D.new()
+	_body.add_child(_chassis)
 	var shell := Models.fitted("kart-" + kart_id, C.KART_LENGTH, "z")
 	shell.position.y = C.KART_CLEARANCE
-	_body.add_child(shell)
+	_chassis.add_child(shell)
 	_rider = Node3D.new()
 	_rider.position.y = C.CAT_SEAT
-	_body.add_child(_rider)
+	_chassis.add_child(_rider)
 	_rider.add_child(Models.fitted("cat-" + cat_id, C.CAT_HEIGHT, "y"))
 	_tail = _rider.find_child("Tail", true, false)
 	# Extras that show the kart's state.
@@ -427,8 +530,8 @@ func _build(cat_id: String, kart_id: String) -> void:
 	add_child(_confetti)
 	_smoke = CPUParticles3D.new()
 	_smoke.position = Vector3(0.0, 0.4, -1.9)
-	_smoke.amount = 26
-	_smoke.lifetime = 0.45
+	_smoke.amount = 17
+	_smoke.lifetime = 0.30
 	_smoke.local_coords = false
 	_smoke.emitting = false
 	_smoke.direction = Vector3.UP
@@ -456,6 +559,35 @@ func _build(cat_id: String, kart_id: String) -> void:
 	ball.material = puff
 	_smoke.mesh = ball
 	add_child(_smoke)
+	_puff = _smoke.duplicate()
+	_puff.one_shot = true
+	_puff.explosiveness = .96
+	_puff.amount = 15
+	_puff.position.z = -.6
+	_puff.lifetime = .32
+	_puff.initial_velocity_min = 3.0
+	_puff.initial_velocity_max = 7.0
+	_puff.spread = 83.0
+	add_child(_puff)
+	var spark := BoxMesh.new()
+	spark.size = Vector3(.076, .076, .42)
+	spark.material = paper
+	for side in [-1, 1]:
+		var spray := CPUParticles3D.new()
+		spray.emitting = false
+		spray.mesh = spark
+		spray.local_coords = true
+		spray.position = Vector3(side*1.45,.23,-1.35)
+		spray.amount = 13
+		spray.lifetime = .26
+		spray.spread = 25.0
+		spray.gravity = Vector3(0,-24,0)
+		spray.direction = Vector3(side*.7,.64,-1)
+		spray.initial_velocity_min = 5.0
+		spray.initial_velocity_max = 9.0
+		spray.scale_amount_curve = fade
+		_body.add_child(spray)
+		_sprays.append(spray)
 	var wheel_scene := preload("res://models/wheel-tour.glb")
 	for side in [-1.0, 1.0]:
 		for end in [1.0, -1.0]:

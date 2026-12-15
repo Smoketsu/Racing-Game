@@ -192,6 +192,33 @@ func _zones_around(k) -> Array:
 			and absf(k.lateral - track.clear_lane(h, time)) >= C.SAFE_HALF)
 
 
+## A short, widening wake, measured in the leading kart's direction.
+## Keep it on the same route so a bridge or parallel shortcut cannot tow you.
+func _draft(k, dt: float) -> void:
+	k.draft_lock = maxf(0.0, k.draft_lock - dt)
+	if k.draft_lock > 0.0 or k.boost_time > 0.0 or k.finish_time >= 0.0 or k.y != 0.0 or k.speed < 23.0 or k.offroad or k.stun_time > 0.0:
+		k.draft = 0.0
+		return
+	var following := false
+	for leader in karts:
+		if leader == k or leader.branch != k.branch or leader.y != 0.0 or leader.speed < 20.0 or leader.finish_time >= 0.0:
+			continue
+		var gap := Vector2(leader.x-k.x, leader.z-k.z)
+		if gap.length_squared() > 26.0*26.0 or cos(leader.travel-k.travel) < .91:
+			continue
+		var forward := Vector2(sin(leader.travel), cos(leader.travel))
+		var ahead := gap.dot(forward)
+		if ahead > 3.15 and absf(forward.cross(gap)) < 2.0 + ahead*.088:
+			following = true
+			break
+	k.draft = k.draft + dt if following else maxf(0.0, k.draft - dt*2.6)
+	if k.draft >= C.DRAFT_SECONDS:
+		k.draft = 0.0
+		k.draft_lock = 2.25
+		k.boost_time = C.DRAFT_BOOST
+		k.draft_boosts += 1
+
+
 ## Advances the whole race by dt seconds. `mine` is the player's input:
 ## { steer, brake, drift, item } (item: the Item button is held).
 func step(mine: Dictionary, dt: float) -> void:
@@ -241,6 +268,7 @@ func step(mine: Dictionary, dt: float) -> void:
 			control = { "steer": 0.0, "brake": false, "drift": false }  # spun out: no control
 		elif k.laser_time > 0.0:
 			control = { "steer": clampf(control.steer + k.laser_dir * C.LASER_PULL, -1.0, 1.0), "brake": control.brake, "drift": control.drift }
+		_draft(k, dt)
 		k.step(control, dt, time)
 		var s: Dictionary = track.samples[k.track_index]  # (zones are only on the main road)
 		k.x += s.nx * push * dt
@@ -324,6 +352,11 @@ func step(mine: Dictionary, dt: float) -> void:
 			ka.z -= shove.y
 			kb.x += shove.x
 			kb.z += shove.y
+			var closing: float = (Vector2(sin(ka.travel), cos(ka.travel))*ka.speed - Vector2(sin(kb.travel), cos(kb.travel))*kb.speed).dot(gap / dist)
+			if closing > 4.0:
+				for car in [ka,kb]:
+					if car.impact < .08:
+						_nudge(car, "impact", clampf(closing/24.0, .27, .86))
 			if ka.zoomies_time > 0.0 and kb.stun_time == 0.0:
 				hit(kb, "stun")
 			if kb.zoomies_time > 0.0 and ka.stun_time == 0.0:
@@ -348,7 +381,7 @@ func _glide_objects(dt: float) -> void:
 
 # ---- Multiplayer snapshots ----
 ## What the machine simulating a kart owns and reports, and what only the server decides.
-const PHYSICS := ["x", "z", "heading", "travel", "speed", "steer", "drift_dir", "drift_time", "boost_time", "y", "track_index", "branch", "branch_at"]
+const PHYSICS := ["x", "z", "heading", "travel", "speed", "steer", "drift_dir", "drift_time", "boost_time", "y", "track_index", "branch", "branch_at", "trick", "trick_time", "impact", "vy"]
 const RULES := ["place", "progress", "finish_time", "item", "stun_time", "slow_time", "slip_time", "shield_time", "laser_time", "laser_dir", "zoomies_time", "is_bot"]
 
 
