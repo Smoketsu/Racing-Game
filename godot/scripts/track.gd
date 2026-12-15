@@ -23,6 +23,9 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 ## Road width (m).
 @export var width := 28.0:
 	set(v): width = v; _queue()
+## Outer jump decoration, independent of the smaller bonus target.
+@export var hoop_radius := C.HOOP_RADIUS:
+	set(v): hoop_radius = v; _queue()
 @export var accent_color := Color("ff6144"):
 	set(v): accent_color = v; _queue()
 @export var lamp_color := Color("ffce62"):
@@ -364,8 +367,8 @@ func _mesh() -> void:
 		var ring := TorusMesh.new()
 		ring.rings = 40
 		ring.ring_segments = 8
-		ring.inner_radius = C.HOOP_RADIUS - 1.3
-		ring.outer_radius = C.HOOP_RADIUS + 1.3
+		ring.inner_radius = hoop_radius - 1.3
+		ring.outer_radius = hoop_radius + 1.3
 		var gold := StandardMaterial3D.new()
 		gold.albedo_color = Color("ffc42f")
 		gold.emission_enabled = true

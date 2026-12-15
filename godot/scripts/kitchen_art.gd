@@ -46,7 +46,7 @@ func _jump(j: int) -> void:
 	across.y = 0
 	ahead.y = 0
 	var glaze := Color("ff6598") if j == t.jumps[0] else AQUA
-	var radius := C.HOOP_RADIUS
+	var radius: float = t.hoop_radius
 	var segments := 72
 	for i in segments:
 		var a := TAU*i/segments
