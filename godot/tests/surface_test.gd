@@ -6,6 +6,7 @@ const Kart = preload("res://scripts/kart.gd")
 const C = preload("res://scripts/config.gd")
 const DRIVE := {"steer":0.0, "drift":false, "brake":false}
 var failed := 0
+var joins := 0
 var segments := 0
 var crossings := 0
 
@@ -15,13 +16,15 @@ func _init() -> void:
 		var track = load("res://tracks/%s.tscn" % id).instantiate()
 		track.build()
 		var deck := preload("res://scripts/circuit_art.gd").pavement(track, track._roads())
-		var vertices: PackedVector3Array = deck.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var arrays := deck.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var cursor := check_road(track, vertices, 0, track.samples, track.width, true)
 		for b in track.branches:
-			var rows: Array = b.samples
 			if b.lift > 0.0:
-				rows = rows.slice(C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES, rows.size() - C.SKY_EXIT_SAMPLES)
-			cursor = check_road(track, vertices, cursor, rows, b.width, false)
+				var rows: Array = b.samples.slice(C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES, b.samples.size() - C.SKY_EXIT_SAMPLES)
+				cursor = check_road(track, vertices, cursor, rows, b.width, false)
+			else:
+				cursor = check_cut(track, b, arrays, cursor)
 		if cursor != vertices.size():
 			fail(id + " unexpected asphalt triangle count")
 		for j in track.jumps:
@@ -32,7 +35,7 @@ func _init() -> void:
 			if b.lift > 0.0:
 				check_landing(track, b)
 		track.free()
-	print("%d deck sections, %d runway crossings, %d failures" % [segments, crossings, failed])
+	print("%d deck sections, %d joins, %d runway crossings, %d failures" % [segments, joins, crossings, failed])
 	quit(1 if failed else 0)
 
 
@@ -47,6 +50,73 @@ func check_road(t, vertices: PackedVector3Array, cursor: int, rows: Array, width
 			cursor += 1
 		segments += 1
 	return cursor
+
+
+# Each clipped section must cover exactly the original road minus the main
+# deck. Checking the sum alone could hide a missing section under a duplicate.
+func check_cut(t, b: Dictionary, arrays: Array, cursor: int) -> int:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var masks: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var projection: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var loop := PackedVector2Array()
+	for side in [-1, 1]:
+		for j in range(b.from-10, b.to+11):
+			var i: int = j if side < 0 else b.from+b.to-j
+			var p: Vector3 = t.point(t.samples[i], side*t.width*.5)
+			loop.append(Vector2(p.x,p.z))
+	var ends := [false, false]
+	var n: int = b.samples.size()
+	for i in n-1:
+		var quad := PackedVector2Array()
+		for k in [0,1,3,2]:
+			var p: Vector3 = t.point(b.samples[i+(k>>1)], b.width*.5 if k%2 else -b.width*.5)
+			quad.append(Vector2(p.x,p.z))
+		var area := polygon_area(quad)
+		for overlap in Geometry2D.intersect_polygons(quad, loop):
+			area -= polygon_area(overlap)
+		while cursor+2 < vertices.size() and projection[cursor*4+3] > 0.0:
+			var station := (uv[cursor].y + uv[cursor+1].y + uv[cursor+2].y) / (3.0*C.SAMPLE_SPACING)
+			if station < i or station >= i+1:
+				break
+			var face := PackedVector2Array()
+			for k in range(cursor, cursor+3):
+				var p := vertices[k]
+				face.append(Vector2(p.x,p.z))
+				var x := projection[k*4]
+				if absf(absf(x)-t.width*.5) < .001:
+					var j := projection[k*4+1] / C.SAMPLE_SPACING
+					var row := floori(j)
+					var edge: float = signf(x) * t.width*.5
+					var a: Vector3 = t.point(t.samples[row],edge,.02)
+					var z: Vector3 = t.point(t.samples[row+1],edge,.02)
+					var idx := row*6 + int(x>0)
+					var mask := masks[idx].lerp(masks[idx+2],j-row)
+					if p.distance_to(a.lerp(z,j-row)) > .002 or (mask.g if x>0 else mask.r) > .001:
+						fail("%s %s mismatched texture or border at %d" % [t.name,b.label,row])
+					ends[int(i >= n/2)] = true
+			# Measure the actual overlap. Point-in-polygon tests can classify
+			# the centre of a very thin triangle on the boundary as inside.
+			for overlap in Geometry2D.intersect_polygons(face, loop):
+				if polygon_area(overlap) > .001:
+					fail("%s %s covers main road at %d" % [t.name, b.label, i])
+			area -= polygon_area(face)
+			cursor += 3
+		if absf(area) > .01:
+			fail("%s %s missing or extra pavement at %d (%.4f m²)" % [t.name,b.label,i,area])
+		segments += 1
+	if ends.has(false):
+		fail("%s %s missing join" % [t.name,b.label])
+	else:
+		joins += 2
+	return cursor
+
+
+func polygon_area(poly: PackedVector2Array) -> float:
+	var area := 0.0
+	for i in range(1,poly.size()-1):
+		area += (poly[i]-poly[0]).cross(poly[i+1]-poly[0])
+	return absf(area)*.5
 
 
 func check_runway(t, j: int, speed: float, fps: int) -> void:

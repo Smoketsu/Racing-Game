@@ -4,7 +4,21 @@ Pick a cat, a household kart and a course. The route card shows lap distance, ju
 the elevated route in pink, a mint landmark shortcut and a gold hop shortcut. All twelve courses keep their original
 room, hazards and save IDs. The curves, elevation, branches and feature placement are new.
 
+## Shortcut junctions
+
+Every ground shortcut uses the main road as the continuous surface at both ends.
+The shortcut mesh stops at the road edge, matches its height and material coordinates,
+and blends into its own pattern over the next 11 metres. Kerbs, lane paint and borders
+open on the joining side. The opposite side stays marked. The skyway keeps its separate
+launch, airborne section and landing.
+
+When moving a fork, start and finish the ground route inside the main road. Run
+`surface_test.gd` and inspect both directions from kart height. Check for crossing
+stripes, doubled patterns, cracks and visible shoulder strips through the racing line.
+
 ## Phase 1.5 driving
+
+See the [driving proposal](DRIVING_PROPOSAL.md) for the next Kitchen playtest.
 
 Choose **Race!** for the eight-kart grid or **Time Trial** for three solo laps.
 Time Trial keeps the ramps, hazards and boosts. Traffic and item bags are removed.
@@ -175,7 +189,7 @@ triangle continuity and low-speed landings.
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
 | `tests/refinement_test.gd` | Exercises launch timing, backflips, steering, impacts and all six karts in Kitchen Time Trial. |
 | `tests/drive_test.gd` | Checks drift payouts, tricks, the toaster, drafting, impacts and remote spins. |
-| `tests/surface_test.gd` | Checks the generated pavement triangles and tests launches at 20 and 60 frames per second. |
+| `tests/surface_test.gd` | Checks pavement coverage, shortcut texture alignment, open borders and launches at 20 and 60 frames per second. |
 | `tests/tour_test.gd` | Checks moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |
