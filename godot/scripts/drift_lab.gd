@@ -1,7 +1,9 @@
 extends RefCounted
 ## Session-only Kitchen comparisons. Use the same timing gates for both
 ## routes, but only compare runs on the same line in the same kart.
-enum Mode { OFF, PRECISION, CLASSIC }
+enum Mode { OFF, PRECISION, CLASSIC, SLINGSHOT, INSTANT, LANDING, STANDARD }
+const TITLES := ["", "Precision", "Classic", "Slingshot", "Instant", "Landing", "Standard"]
+const PAIR := [Mode.OFF, Mode.CLASSIC, Mode.PRECISION, Mode.INSTANT, Mode.SLINGSHOT, Mode.STANDARD, Mode.LANDING]
 var mode := Mode.OFF
 var _best := {}
 var _start := -1.0
@@ -21,11 +23,11 @@ func begin(setting: Mode, kart_id: String) -> void:
 
 
 func other() -> Mode:
-	return Mode.CLASSIC if mode == Mode.PRECISION else Mode.PRECISION
+	return PAIR[mode]
 
 
 func title(setting: Mode) -> String:
-	return "Precision" if setting == Mode.PRECISION else "Classic"
+	return TITLES[setting]
 
 
 func observe(k, time: float) -> String:

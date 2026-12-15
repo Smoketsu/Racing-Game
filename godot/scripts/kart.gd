@@ -19,7 +19,12 @@ var impact := 0.0
 var profile: Dictionary
 var recoil := Vector2.ZERO  ## short-lived velocity from a bumper contact, in world XZ
 var _recovery := 0.0
-var precision_exits := false  ## enabled by the Kitchen practice session only
+var precision_exits := true  ## Classic comparison is the only opt-out
+var passing  ## Optional local Kitchen experiment, never sent over the network.
+var landing_drifts := false
+var landing_side := 0
+var landing_count := 0
+var _wait_release := false
 var _exit_pressure := 0.0
 var exit_preview := 0.0
 var exit_strength := 0.0
@@ -127,8 +132,26 @@ static func charge_level(time: float) -> int:
 func can_trick() -> bool:
 	if not ramped or trick != 0 or stun_time > 0.0:
 		return false
-	var remaining := (vy + sqrt(vy*vy + 2.0*C.GRAVITY*maxf(0.0, y-_dip))) / C.GRAVITY
-	return remaining >= C.TRICK_SECONDS + .12
+	return air_remaining() >= C.TRICK_SECONDS + .12
+
+
+func air_remaining() -> float:
+	return (vy + sqrt(vy*vy + 2.0*C.GRAVITY*maxf(0.0, y-_dip))) / C.GRAVITY
+
+
+func landing_ready() -> bool:
+	return landing_drifts and ramped and vy < 0.0 and trick != 0 and trick_time >= C.TRICK_SECONDS \
+		and stun_time <= 0.0 and speed > C.DRIFT_MIN_SPEED and not offroad and finish_time < 0.0 \
+		and absf(lateral) <= .5 * (track.width if branch < 0 else track.branches[branch].width) \
+		and air_remaining() <= C.LANDING_WINDOW
+
+
+func _begin_drift(side: int) -> void:
+	_recovery = 0.0
+	exit_time = 0.0
+	_exit_pressure = 0.0
+	drift_dir = side
+	drift_time = 0.0
 
 
 ## Filter steering while charging, but let a thumb lifted or centred at
@@ -164,7 +187,17 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	impact = maxf(0.0, impact - dt * 3.7)
 	# Buffer a fresh press just before the lip. A long hold through a drift
 	# never counts as a second press. Only a full rotation earns the boost.
-	_tap = .18 if (input.drift and not _drift_down) or input.get("trick", false) else maxf(0.0, _tap-dt)
+	var fresh: bool = input.drift and not _drift_down
+	if landing_drifts:
+		if not input.drift:
+			_wait_release = false
+		if not landing_ready() or not input.drift or input.steer*landing_side < -.14:
+			landing_side = 0
+		if fresh and landing_ready() and absf(input.steer) > .14:
+			landing_side = int(signf(input.steer))
+	_tap = .18 if fresh or input.get("trick", false) else maxf(0.0, _tap-dt)
+	if landing_side != 0:
+		_tap = 0.0
 	_drift_down = input.drift
 	if ramped and stun_time <= 0.0:
 		if trick == 0 and _tap > 0.0 and can_trick():
@@ -184,12 +217,8 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	var can_slide := speed > C.DRIFT_MIN_SPEED and not offroad and stun_time <= 0.0
 	if not grounded or not can_slide:
 		exit_time = 0.0
-	if drift_dir == 0 and grounded and input.drift and absf(input.steer) > .14 and can_slide:
-		_recovery = 0.0
-		exit_time = 0.0
-		_exit_pressure = 0.0
-		drift_dir = int(signf(input.steer))
-		drift_time = 0.0
+	if drift_dir == 0 and grounded and input.drift and not _wait_release and absf(input.steer) > .14 and can_slide:
+		_begin_drift(int(signf(input.steer)))
 	elif drift_dir != 0:
 		if not can_slide or not input.drift:
 			if grounded and can_slide:
@@ -372,15 +401,23 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 				surface -= on.lift
 			y = 0.0
 			vy = 0.0
+			if landing_drifts:
+				# A held trick or an early press cannot start a slide one tick later.
+				_wait_release = input.drift and drift_dir == 0
 			if ramped:
 				_recovery = .12
 				var payout: float = C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME
 				if trick != 0 and trick_time >= C.TRICK_SECONDS and absf(lateral) <= half and impact <= 0.0:
 					payout += C.TRICK_REWARD
 					tricks_landed += 1
+					if landing_side != 0 and can_slide and not no_road:
+						_begin_drift(landing_side)
+						_wait_release = false
+						landing_count += 1
 				boost_time = maxf(boost_time, payout)
 				if perfect:
 					perfect_landings += 1
+			landing_side = 0
 			trick = 0
 			trick_time = 0.0
 			perfect = false
@@ -452,6 +489,8 @@ func bot_input(time := -1.0) -> Dictionary:
 			aim = next.samples[1]  # a skyway is entered by its spring pad, off to one side: drive straight at it
 	var wide: float = next.width if next else track.width
 	var my_lane: float = 0.0 if next and next.lift > 0.0 else lane * wide / track.width  # squeezed in on narrow roads; dead centre on a skyway
+	if passing and not next:
+		my_lane = passing.bot_lane(my_lane)
 	var diff := wrapf(atan2(aim.x + aim.nx * my_lane - x, aim.z + aim.nz * my_lane - z) - heading, -PI, PI)
 	var off: float = (lateral - my_lane) / (wide / 2.0)  # how far from its lane, as a share of half the road
 	var away := signf(off) * maxf(0.0, absf(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN

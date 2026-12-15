@@ -1,18 +1,18 @@
 # Nardy Racing · Driving proposal
 
-**Now playable in Kitchen → Drift Lab.** Precision and Classic are separate practice settings.
-The first experiment changes how you can exit a drift. Drafting and landing drifts
-remain proposals. Regular races and Time Trial still use Phase 1.5 handling.
+**Precision is standard on all twelve courses.** The original Kitchen tuning
+is unchanged. Choose **Kitchen → Drive Lab** for two independent experiments
+or to compare drift exits with Classic. Both experiments use Precision.
+Normal races, multiplayer and Time Trial retain instant drafting and ordinary landings.
 
 In the automated fork test, a blue drift at full steering put the Cardboard Box
 1.33 m farther inside the bend than Classic after 0.4 seconds at 60 fps. At 20 fps
 the difference was 1.36 m. The same steering inputs were used in both modes.
 Use the sector times to judge whether the tighter line helps you go faster on each route.
-The decision to roll it out depends on how it feels on a phone.
 
 ## 1. Give the driver control over the drift exit
 
-The standard drift has three charge levels. Countersteering opens the turn, but the kart uses the same recovery when you let go. Try two ways of spending the same charge.
+Each of the three spark colours gives the driver a choice on release.
 
 | What you do | What the kart does | What you feel |
 |---|---|---|
@@ -27,17 +27,39 @@ Keep the spark colours for charge. Draw the rear sparks inward as the tyres catc
 
 ## 2. Turn drafting into a passing decision
 
-Today a 0.86-second draft fires a 0.89-second boost immediately, sometimes straight into the kart ahead. Keep the current charge and payout. Once charged, show two short wind trails and let the driver choose the side to pass.
+In **Slingshot**, stay in the same rival’s wake for 0.86 seconds. The two mint
+trails signal a 0.65-second window. Change lanes to fire the full 0.89-second boost.
+Stay behind for a 0.22-second push. In **Instant**, the full boost fires on charge.
 
-- Steer out of the wake within 0.65 seconds to fire the boost as the lane opens. Stay behind and get a gentler automatic push when the window closes.
-- Ignore small steering corrections. Require actual lateral separation from the same rival. Cancel on a hit, a route change or leaving the road. Keep the existing cooldown and prevent stacking with another boost.
-- Let bots follow the same rules. Check the final Kitchen straight in an eight-kart race. Count completed passes and rear-end contacts per ten charged drafts against the current version.
+A small correction cannot trigger Slingshot. The kart must move sideways and have
+a clear path past the rival. Contact, a route change, a jump or leaving the road
+cancels the charge. Bots use the same checks. A clean pass requires clearing the
+original rival by a kart length before the 2.25-second cooldown expires.
+
+### Kitchen opening straight
+
+Each pair of runs used the Cardboard Box, the same starting grid and the same
+steering. Five reaction delays were tested to the left and right at each frame
+rate. These scripted starts measure how forgiving this particular pass is.
+
+| Frame rate | Mode | Charges | Clean passes | Rear contacts |
+|---|---|---:|---:|---:|
+| 20 fps | Instant | 10 | 4 | 2 |
+| 20 fps | Slingshot | 10 | 10 | 0 |
+| 60 fps | Instant | 10 | 4 | 6 |
+| 60 fps | Slingshot | 10 | 10 | 0 |
 
 ## 3. Let the landing set up the next corner
 
-Keep the doughnut, trick and landing rewards. Test a buffered landing drift. After a trick, press and hold Drift again while steering in the last 0.20 seconds before touchdown. Start the slide as the tyres touch down. Start charge on contact, with no free boost or extra air rotation.
+In **Landing drifts**, tap Trick, release it and finish the rotation. When the
+tyre marks appear, turn and hold Drift again within the final 0.20 seconds of
+descent. The slide starts with zero charge at touchdown. The existing hoop,
+trick and landing rewards still apply. **Standard** uses regular landings.
 
-Show a tyre mark on the existing action button only when a fresh press can queue the slide. A trick tap, a held launch input or a short jump must never start one accidentally. Cancel the queue on release, stun or an off-road landing. Try a straight landing and a drift landing off the Toast Express spring. Both must leave the shortcut exit reachable.
+Releasing Drift, reversing steering, a stun or missing the pavement cancels
+the slide. Holding Trick throughout the jump cannot queue a drift. Try a
+straight landing and a right drift at Toast Express. Turning left points the
+kart away from the exit and may require braking to recover.
 
 ## How to decide what ships
 
@@ -46,4 +68,5 @@ Show a tyre mark on the existing action button only when a fresh press can queue
 3. Repeat at 20 and 60 fps, with touch and keyboard. Preserve every existing launch and trick input. Reject changes that add a button, require a third finger or make one line consistently fastest.
 4. After the Kitchen test, run all six karts and every course, including bot races and multiplayer input checks, before changing the default handling.
 
-**First decision after the test** — can you deliberately take either line at the same fork, and is it fun to switch between them? If the answer is yes, move on to passing. Otherwise tune the grip and feedback first.
+**Next decision** — does the passing cue give you enough time to choose a side on a phone?
+Can you land straight or start a drift deliberately on consecutive laps?
