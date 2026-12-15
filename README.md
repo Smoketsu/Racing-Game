@@ -2,11 +2,13 @@
 
 Multiplayer cat kart racer for the phone browser. Design: [GDD.md](GDD.md).
 
-> A Godot 4 port, for editing tracks by hand, is in [`godot/`](godot/README.md). It covers nearly all of the web version below; its README lists what differs.
+The [Godot edition](godot/README.md) is the main game. Grand Tour rebuilds all twelve courses,
+the eight drivers and the six karts. Open `godot/project.godot` and press F5 to try it.
+The original Three.js game remains playable under `/classic/`. Its setup, tuning and asset notes follow below.
 
 ## Play it online (GitHub Pages)
 
-`.github/workflows/pages.yml` builds and publishes both versions on every push:
+`.github/workflows/pages.yml` publishes both versions on pushes to the configured release branches.
 
 - `https://smoketsu.github.io/Racing-Game/` — the Godot version
 - `https://smoketsu.github.io/Racing-Game/classic/` — the original web version
@@ -16,7 +18,7 @@ One-time setup: on GitHub, open the repository's Settings > Pages and set Source
 need a game server running somewhere else (see "Multiplayer" below and in
 `godot/README.md`); in the Godot version you type that server's address into the menu.
 
-## Status
+## Classic edition status
 
 Playable start to finish:
 

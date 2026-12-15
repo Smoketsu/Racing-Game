@@ -1,6 +1,5 @@
 extends RefCounted
-## Every tuning number of the Godot port, with the same names and values as src/config.js in the
-## web version, so the two drive the same. Units: metres, seconds, radians unless stated.
+## Tuning for the Godot courses and karts. Units are metres, seconds and radians unless stated.
 
 # ---- Kart physics (kart.gd) ----
 const MAX_SPEED := 57.0  ## top speed on the road with no boost (m/s)
@@ -56,6 +55,9 @@ const RESPAWN_BACK := 30  ## a kart that falls into a gap is put back this many 
 const RESPAWN_DROP := 6.0  ## it drops in from this height (m)
 const RESPAWN_SPEED := 0.9  ## and is already moving at this share of top speed (0-1)
 const SKY_GUIDE := 4.0  ## how quickly a kart on its second try at a jump is drawn onto the line of the road in the air (per second)
+const TARGET_RADIUS := 5.2  ## aim the centre of the kart through this inner jump ring
+const TARGET_HEIGHT := 6.6
+const PERFECT_BOOST := 1.28  ## extra boost for hitting the inner ring, in place of the ordinary landing boost
 const HOOP_RADIUS := 15.0  ## radius of the hoop over each gap (m)
 const TUNNEL_HEIGHT := 15.0  ## height of the top of a tunnel's arch (m)
 
@@ -109,6 +111,7 @@ const STARTLE_JUMP := 6.0  ## upward speed of the fright jump a Cucumber causes 
 const SLIP_TIME := 1.5  ## how long a kart has almost no grip after a 'slip' hazard (s)
 const SLIP_GRIP_MULT := 0.12  ## grip multiplier during that time
 const BOUNCE_JUMP := 14.0  ## upward speed a 'bounce' hazard gives a kart (m/s)
+const SAFE_HALF := 3.6  ## half the width of the clear lane through a zone (m)
 const HAZARD_SAFE_TIME := 1.5  ## after a track hazard affects a kart, track hazards leave it alone this long (s)
 # ---- Shortcuts and skyways (track.gd, kart.gd) ----
 const SKY_HEIGHT := 11.0  ## how far above the main road a skyway runs (m)
@@ -132,7 +135,7 @@ const LAPS := 3  ## laps per race
 
 # ---- Camera and kart look (main.gd, kart.gd) ----
 const CAM_DISTANCE := 6.5  ## how far behind the kart the camera sits (m)
-const CAM_HEIGHT := 3.0  ## how high above the road the camera sits (m)
+const CAM_HEIGHT := 4.2  ## how high above the road the camera sits (m)
 const CAM_LOOK_AHEAD := 6.0  ## the camera aims at a point this far in front of the kart (m)
 const CAM_FOLLOW := 8.0  ## how quickly the camera catches up with the kart (higher = stiffer)
 const SKID_COUNT := 400  ## most tyre marks on the road at once; the oldest are reused
@@ -143,20 +146,19 @@ const CAM_HIDE_WITHIN := 4.0  ## other karts closer to the camera than this are 
 const CAM_FOV := 58.0  ## field of view when standing still (degrees)
 const CAM_SPEED_FOV := 66.0  ## field of view at top speed (degrees)
 const CAM_BOOST_FOV := 76.0  ## field of view while boosting (degrees)
-const CAT_HEIGHT := 2.1  ## how tall a cat model stands in its kart (m)
+const CAT_HEIGHT := 2.35  ## how tall a cat model stands in its kart (m)
 const KART_LENGTH := 3.5  ## how long a kart model is drawn (m)
 const KART_CLEARANCE := 0.3  ## how far the kart body rides above the ground (m)
-const CAT_SEAT := 1.5  ## height of the cat's underside above the ground (m)
+const CAT_SEAT := 1.27  ## height of the cat's underside above the ground (m)
 const WHEEL_RADIUS := 0.62  ## radius of the kart wheels (m)
-const WHEEL_WIDTH := 0.5  ## how wide they are (m)
 const WHEEL_STEER := 0.5  ## how far the front wheels turn at full steering lock (rad)
-const BODY_ROLL := 0.2  ## how far the kart body leans at full steering lock (rad)
+const BODY_ROLL := 0.105  ## how far the kart body leans at full steering lock (rad)
 const DRIFT_YAW := 0.3  ## extra angle the kart body swings into a drift (rad)
 const STEER_REACH := 70.0  ## how far the thumb slides from where it landed for full steering lock (px)
 const MAX_FRAME_TIME := 0.05  ## longest time step simulated in one frame (s)
 const MODEL_FACING := -PI / 2.0  ## turn applied to every model: the generator makes them facing +X, the game wants +Z (rad)
 ## Turn for single models that came out facing some other way, by model id (rad); replaces MODEL_FACING.
-const MODEL_YAW := { "kart-can": 0.0, "kart-basket": PI / 2.0 }
+const MODEL_YAW := { "prop-treatbag": 0.0 }
 const CATS := ["nardy", "oreo", "patches", "smokey", "miso", "biscuit", "mochi", "void"]
 const KARTS := ["box", "can", "sink", "scratcher", "basket", "litter"]
 ## Each kart's name and stats. speed, accel and handling are 1-5 and total 9 for every kart.

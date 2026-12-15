@@ -134,10 +134,16 @@ func srv_state(values: Array) -> void:
 	var branch := int(values[Race.PHYSICS.find("branch")])
 	if index < 0 or index >= track.samples.size() or branch < -1 or branch >= track.branches.size():
 		return
+	var at := int(values[Race.PHYSICS.find("branch_at")])
+	if branch >= 0 and (at < 0 or at >= track.branches[branch].samples.size()):
+		return
 	# shortcut: positions are trusted as sent, so a modified phone could cheat; fine for friend rooms, validate movement if rooms go public.
 	var before: int = kart.track_index
 	for i in values.size():
 		kart.set(Race.PHYSICS[i], values[i])
+	# Zone contact depends on lane position as well as lap progress.
+	var s: Dictionary = track.samples[index]
+	kart.lateral = (kart.x - s.x) * s.nx + (kart.z - s.z) * s.nz
 	var n: int = track.samples.size()
 	var moved := index - before  # progress is counted here, from the reports
 	if moved > n / 2:
@@ -185,7 +191,8 @@ func _leave(id: int) -> void:
 		_end_race(code)
 		_rooms.erase(code)
 	else:
-		_tell(code)
+		# Let simultaneous disconnects finish before sending room updates.
+		_tell.call_deferred(code)
 
 
 func _end_race(code: String) -> void:
@@ -200,6 +207,8 @@ func _end_race(code: String) -> void:
 
 ## Server side: sends everyone in a room its current state.
 func _tell(code: String) -> void:
+	if not _rooms.has(code):
+		return
 	var r: Dictionary = _rooms[code]
 	var names: Array = r.peers.filter(func(p): return p != 0).map(func(p): return r.info[p].cat.capitalize())
 	for p in r.peers:

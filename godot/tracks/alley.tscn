@@ -13,38 +13,38 @@
 [sub_resource type="Curve3D" id="curve"]
 closed = true
 _data = {
-"points": PackedVector3Array(-23.833, 0, 0, 23.833, 0, 0, 279.5, 0, 0, -21.966, 0, -9.249, 22.592, 0, 9.512, 351, 0, 0, -9.956, 0, -22.4, 8.8, 0, 19.799, 403, 0, 52, 8.8, 0, -19.799, -9.956, 0, 22.4, 403, 0, 117, 23.861, 0, -5.614, -54.836, 0, 12.903, 351, 0, 169, 55.868, 0, -7.227, -32.494, 0, 4.203, 182, 0, 169, 30.946, 0, -10.764, -1.158, 0, 0.403, 89.7, 0.667, 202.8, 1.158, 0, -0.403, -30.946, 0, 10.764, 92.3, 0.893, 200.2, 30.767, 0, -11.267, 0, 0, 0, 0, 8.765, 234, 0, 0, 0, -30.767, 0, -11.267, 0, 8.765, 234, 30.946, 0, 10.764, -1.158, 0, -0.403, -92.3, 2.652, 200.2, 1.158, 0, 0.403, -30.946, 0, -10.764, -89.7, 2.306, 202.8, 32.494, 0, 4.203, -55.868, 0, -7.227, -182, 0, 169, 54.836, 0, 12.903, -23.861, 0, -5.614, -351, 0, 169, 9.956, 0, 22.4, -8.8, 0, -19.799, -403, 0, 117, -8.8, 0, 19.799, 9.956, 0, -22.4, -403, 0, 52, -23.987, 0, 5.05, 63.606, 0, -13.391, -351, 0, 0, -64.555, 0, 7.595, 32.54, 0, -3.828, -156, 0, 0, -30.946, 0, 10.764, 1.158, 0, -0.403, -63.7, 2.374, -33.8, -1.158, 0, 0.403, 30.946, 0, -10.764, -66.3, 3.083, -31.2, -30.767, 0, 11.267, 0, 0, 0, 26, 8.738, -65, 0, 0, 0, 30.767, 0, 11.267, 26, 8.738, -65, -30.946, 0, -10.764, 1.158, 0, 0.403, 118.3, 0.625, -31.2, -1.158, 0, -0.403, 30.946, 0, 10.764, 115.7, 0.433, -33.8, -32.089, 0, -6.621, 23.342, 0, 4.817, 208, 0, 0),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(-59.587, -0, -17.034, 64.067, 0, 18.314, 6, 3, -50, -57.643, -0, 14.835, 42.281, 0, -10.881, 189, 3, -11, -47.401, -2.206, -4.855, 38.836, 1.808, 3.978, 319, 7, -55, -5.574, -3.651, -33.294, 5.577, 3.653, 33.313, 407, 21, 15, 30.097, -0, -29.808, -48.236, 0, 47.772, 350, 30, 112, 57.648, 4.528, -17.914, -39.996, -3.142, 12.428, 202, 13, 215, 37.532, 1.2, 20.519, -50.246, -1.606, -27.469, 77, 5, 210, 45.323, -0, 10.75, -38.277, 0, -9.079, -51, 2, 102, 43.25, -1.963, -34.054, -45.705, 2.075, 35.986, -180, 6, 160, 49.305, -3.51, 11.121, -36.415, 2.592, -8.214, -316, 18, 222, 3.635, -0, 32.251, -3.866, 0, -34.302, -397, 25, 147, -34.518, 1.533, 28.981, 56.262, -2.498, -47.236, -328, 7, 52, -57.652, -0, 17.797, 52.425, 0, -16.183, -168, 3, -53),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
-point_count = 25
+point_count = 13
 
 [sub_resource type="Curve3D" id="branch_0"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, -6.344, 0, 0.009, 184.323, 0, 168.618, 6.344, 0, -0.009, -6.344, 0, 0.009, 165.291, 0, 168.647, 6.344, 0, -0.009, -6.344, 0, 0.009, 146.258, 0, 168.675, 6.344, 0, -0.009, -6.344, 0, 0.009, 127.226, 0, 168.703, 6.344, 0, -0.009, -6.344, 0, 0.009, 108.193, 0, 168.732, 6.344, 0, -0.009, -6.344, 0, 0.009, 89.16, 0, 168.76, 6.344, 0, -0.009, -6.344, 0, 0.009, 70.128, 0, 168.789, 6.344, 0, -0.009, -6.344, 0, 0.009, 51.095, 0, 168.817, 6.344, 0, -0.009, -6.344, 0, 0.009, 32.062, 0, 168.845, 6.344, 0, -0.009, -6.344, 0, 0.009, 13.03, 0, 168.874, 6.344, 0, -0.009, -6.344, 0, 0.009, -6.003, 0, 168.902, 6.344, 0, -0.009, -6.344, 0, 0.009, -25.035, 0, 168.93, 6.344, 0, -0.009, -6.344, 0, 0.009, -44.068, 0, 168.959, 6.344, 0, -0.009, -6.344, 0, 0.009, -63.101, 0, 168.987, 6.344, 0, -0.009, -6.344, 0, 0.009, -82.133, 0, 169.016, 6.344, 0, -0.009, -6.344, 0, 0.009, -101.166, 0, 169.044, 6.344, 0, -0.009, -6.344, 0, 0.009, -120.198, 0, 169.072, 6.344, 0, -0.009, -6.344, 0, 0.009, -139.231, 0, 169.101, 6.344, 0, -0.009, -7.613, 0, 0.011, -158.264, 0, 169.129, 7.613, 0, -0.011, 0, 0, 0, -181.103, 0, 169.163),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(0, 0, 0, -7.618, 0, -8.36, 68.399, 0, 181.145, 8.087, -0, 8.532, -10.497, 0, -11.074, 45.075, 0, 155.893, 13.079, -0, 5.407, -20.041, 0, -8.286, 10.212, 0, 128.048, 23.929, -0, 1.946, -21.874, 0, -1.779, -58.006, 0, 123.516, 18.806, -0, -4.84, -14.434, 0, 3.715, -120.293, 0, 118.408, 12.784, -0, -11.379, 0, 0, 0, -160.294, 0, 144.881),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
 }
-point_count = 20
+point_count = 6
 
 [sub_resource type="Curve3D" id="branch_1"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 0.003, 0, -6.278, -354.723, 0, 167.357, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.715, 0, 148.522, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.708, 0, 129.687, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.7, 0, 110.851, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.693, 0, 92.016, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.685, 0, 73.181, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.677, 0, 54.346, -0.003, 0, 6.278, 0.003, 0, -6.278, -354.67, 0, 35.51, -0.003, 0, 6.278, 0.002, 0, -5.023, -354.662, 0, 16.675, -0.002, 0, 5.023, 0, 0, 0, -354.656, 0, 1.607),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(0, 0, 0, 21.71, 0, -14.071, -333.949, 0, 56.997, -21.236, -0, 14.798, 15.684, 0, -10.929, -269.293, 0, 14.057, -16.056, -0, 10.325, 21.615, 0, -13.9, -222.127, 0, -18.523, -22.757, -0, 12.086, 0, 0, 0, -154.997, 0, -56.594),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
 }
-point_count = 10
+point_count = 4
 
 [sub_resource type="Curve3D" id="branch_2"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 4.855, 0, -4.105, -354.656, 0, 1.607, -4.751, 0, 4.225, 4.753, 0, -4.226, -340.09, 0, -10.708, -4.673, 0, 4.315, 4.672, 0, -4.314, -326.153, 0, -23.739, -4.865, 0, 4.095, 4.863, 0, -4.093, -312.054, 0, -36.593, -5.334, 0, 3.457, 5.325, 0, -3.452, -296.991, 0, -48.286, -5.934, 0, 2.249, 5.933, 0, -2.249, -280.192, 0, -57.247, -6.284, 0, 0.875, 6.293, 0, -0.876, -261.678, 0, -61.669, -6.352, 0, -0.136, 6.356, 0, 0.136, -242.634, 0, -62.476, -6.305, 0, -0.817, 6.306, 0, 0.817, -223.631, 0, -60.853, -6.229, 0, -1.279, 6.229, 0, 1.279, -204.837, 0, -57.58, -6.128, 0, -1.699, 6.124, 0, 1.697, -186.273, 0, -53.183, -5.922, 0, -2.306, 5.924, 0, 2.307, -168.107, 0, -47.399, -5.669, 0, -2.877, 5.671, 0, 2.878, -150.807, 0, -39.37, -5.575, 0, -3.061, 8.918, 0, 4.897, -134.106, 0, -30.145, -8.926, 0, -4.882, 0, 0, 0, -107.328, 0, -15.498),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(0, 0, 0, -23.658, 0, 7.718, 290.396, 0, 166.363, 23.743, -0, -7.607, -18.177, 0, 5.823, 219.337, 0, 189.406, 18.554, -0, -4.242, -23.939, 0, 5.474, 164.379, 0, 205.23, 24.484, -0, -2.95, 0, 0, 0, 91.472, 0, 216.603),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
 }
-point_count = 15
+point_count = 4
 
 [sub_resource type="Curve3D" id="branch_3"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, -3.556, 0, 5.254, 384.846, 0, 105.603, 3.678, 0, -5.169, -3.673, 0, 5.162, 374.177, 0, 121.364, 4.529, 0, -4.431, -4.516, 0, 4.418, 362.798, 0, 136.587, 5.565, 0, -2.991, -5.589, 0, 3.004, 347.367, 0, 147.593, 6.032, 0, -1.969, -6.037, 0, 1.971, 329.602, 0, 154.432, 6.172, 0, -1.496, -6.172, 0, 1.496, 311.208, 0, 159.398, 6.229, 0, -1.238, -6.23, 0, 1.239, 292.582, 0, 163.404, 6.26, 0, -1.077, -6.259, 0, 1.077, 273.835, 0, 166.827, 6.276, 0, -0.97, -6.277, 0, 0.97, 255.026, 0, 169.866, 6.287, 0, -0.9, -6.287, 0, 0.9, 236.176, 0, 172.647, 6.293, 0, -0.858, -6.293, 0, 0.858, 217.302, 0, 175.264, 6.295, 0, -0.844, -6.295, 0, 0.844, 198.418, 0, 177.797, 6.292, 0, -0.861, -6.292, 0, 0.861, 179.534, 0, 180.327, 6.283, 0, -0.926, -6.286, 0, 0.927, 160.666, 0, 182.963, 6.259, 0, -1.095, -6.256, 0, 1.094, 141.83, 0, 185.885, 6.176, 0, -1.481, -6.17, 0, 1.48, 123.129, 0, 189.53, 6.027, 0, -1.982, -8.445, 0, 2.777, 104.827, 0, 194.759, 8.364, 0, -3.014, 0, 0, 0, 79.736, 0, 203.8),
-"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"points": PackedVector3Array(0, 0, 0, 10.172, 0, -9.614, 230.757, 0, -28.22, -9.403, -0, 10.616, 12.364, 0, -13.959, 260.504, 0, -58.064, -16.042, -0, 9.267, 17.645, 0, -10.193, 299.945, 0, -96.981, -19.358, -0, -7.209, 17.854, 0, 6.649, 360.651, 0, -102.386, -8.936, -0, -17.018, 9.048, 0, 17.231, 401.6, 0, -63.879, 0.835, -0, -18.959, -0.674, 0, 15.31, 413.506, 0, -8.226, 3.627, -0, -14.981, 0, 0, 0, 405.578, 0, 37.046),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
 }
-point_count = 18
+point_count = 7
 
 [sub_resource type="ShaderMaterial" id="wall"]
 shader = ExtResource("pattern")
@@ -166,12 +166,14 @@ size = Vector3(44.2, 59.8, 3.9)
 curve = SubResource("curve")
 script = ExtResource("track")
 width = 24
-road_color = Color(0.271, 0.353, 0.392, 1)
-shoulder_color = Color(0.271, 0.353, 0.392, 1)
+accent_color = Color(1, 0.314, 0.486, 1)
+lamp_color = Color(0.314, 0.933, 0.949, 1)
+road_color = Color(0.157, 0.157, 0.275, 1)
+shoulder_color = Color(0.322, 0.294, 0.42, 1)
 ground_color = Color(0.376, 0.49, 0.545, 1)
 sky_color = Color(0.149, 0.196, 0.22, 1)
 gap_color = Color(1, 0.835, 0.31, 1)
-tunnel_color = Color(0.216, 0.278, 0.31, 1)
+tunnel_color = Color(0.212, 0.196, 0.447, 1)
 shelf_color = Color(0.216, 0.278, 0.31, 1)
 shelf_props = Array[String](["trashcan", "fishbone"])
 ground_pattern = 4
@@ -184,53 +186,49 @@ ground_margin = 78
 [node name="Features" type="Node3D" parent="."]
 
 [node name="Jump1" type="Marker3D" parent="Features"]
-position = Vector3(256.555, 0, 170.489)
+position = Vector3(374.501, 0, 86.613)
 script = ExtResource("feature")
 kind = 0
 
 [node name="Jump2" type="Marker3D" parent="Features"]
-position = Vector3(-287.23, 0, -5.398)
+position = Vector3(-318.147, 0, 221.487)
 script = ExtResource("feature")
 kind = 0
 
-[node name="TreatStrip1" type="Marker3D" parent="Features"]
-position = Vector3(77.396, 0, 197.203)
-script = ExtResource("feature")
-kind = 1
-
-[node name="TreatStrip2" type="Marker3D" parent="Features"]
-position = Vector3(-103.024, 0, -24.869)
-script = ExtResource("feature")
-kind = 1
-
-[node name="TreatStrip3" type="Marker3D" parent="Features"]
-position = Vector3(-170.035, 0, 171.728)
-script = ExtResource("feature")
-kind = 1
-
 [node name="Tunnel1" type="Marker3D" parent="Features"]
-position = Vector3(-24.876, 0, -45.485)
+position = Vector3(106.798, 0, -16.038)
 script = ExtResource("feature")
 kind = 2
 length = 28
 
+[node name="Tunnel2" type="Marker3D" parent="Features"]
+position = Vector3(-387.931, 0, 112.612)
+script = ExtResource("feature")
+kind = 2
+length = 15
+
 [node name="TreatBags1" type="Marker3D" parent="Features"]
-position = Vector3(370.731, 0, 157.771)
+position = Vector3(145.575, 0, -8.211)
 script = ExtResource("feature")
 kind = 3
 
 [node name="TreatBags2" type="Marker3D" parent="Features"]
-position = Vector3(-392.276, 0, 32.89)
+position = Vector3(291.178, 0, 165.74)
 script = ExtResource("feature")
 kind = 3
 
 [node name="TreatBags3" type="Marker3D" parent="Features"]
-position = Vector3(171.223, 0, -11.544)
+position = Vector3(-85.446, 0, 103.489)
+script = ExtResource("feature")
+kind = 3
+
+[node name="TreatBags4" type="Marker3D" parent="Features"]
+position = Vector3(-355.098, 0, 75.345)
 script = ExtResource("feature")
 kind = 3
 
 [node name="rat1" type="Marker3D" parent="Features"]
-position = Vector3(404.71, 0, 56.616)
+position = Vector3(264.042, 0, -44.362)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -241,7 +239,7 @@ sweep = 8
 rate = 3
 
 [node name="rat2" type="Marker3D" parent="Features"]
-position = Vector3(79.736, 0, 203.8)
+position = Vector3(264.51, 0, 185.156)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -252,7 +250,7 @@ sweep = 8
 rate = 3
 
 [node name="rat3" type="Marker3D" parent="Features"]
-position = Vector3(-237.841, 0, 168.752)
+position = Vector3(2.802, 0, 140.602)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -263,7 +261,7 @@ sweep = 8
 rate = 3
 
 [node name="rat4" type="Marker3D" parent="Features"]
-position = Vector3(-396.52, 0, 129.63)
+position = Vector3(-275.635, 0, 220.911)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -274,7 +272,7 @@ sweep = 8
 rate = 3
 
 [node name="rat5" type="Marker3D" parent="Features"]
-position = Vector3(-7.01, 0, -52.334)
+position = Vector3(-253.049, 0, -8.317)
 script = ExtResource("feature")
 kind = 4
 effect = "stun"
@@ -284,31 +282,60 @@ along = 0
 sweep = 8
 rate = 3
 
+[node name="TreatStrip1" type="Marker3D" parent="Features"]
+position = Vector3(213.383, 0, -25.34)
+script = ExtResource("feature")
+kind = 1
+
+[node name="TreatStrip2" type="Marker3D" parent="Features"]
+position = Vector3(233.174, 0, 202.822)
+script = ExtResource("feature")
+kind = 1
+sweep = 5
+rate = 1.2
+
+[node name="TreatStrip3" type="Marker3D" parent="Features"]
+position = Vector3(97.743, 0, 213.5)
+script = ExtResource("feature")
+kind = 1
+
+[node name="TreatStrip4" type="Marker3D" parent="Features"]
+position = Vector3(-224.25, 0, 201.613)
+script = ExtResource("feature")
+kind = 1
+sweep = 5
+rate = 0.92
+
+[node name="TreatStrip5" type="Marker3D" parent="Features"]
+position = Vector3(-201.899, 0, -32.837)
+script = ExtResource("feature")
+kind = 1
+
 [node name="Branches" type="Node3D" parent="."]
 
-[node name="Shortcut1" type="Path3D" parent="Branches"]
-curve = SubResource("branch_0")
+[node name="Alternate3" type="Path3D" parent="Branches"]
+curve = SubResource("branch_3")
+script = ExtResource("branch")
+width = 24
+treat_strip = true
+skyway = false
+
+[node name="Shortcut2" type="Path3D" parent="Branches"]
+curve = SubResource("branch_2")
 script = ExtResource("branch")
 width = 14
 treat_strip = false
 skyway = false
 
-[node name="Shortcut2" type="Path3D" parent="Branches"]
+[node name="Shortcut1" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
 width = 14
 treat_strip = false
 skyway = false
 
-[node name="Alternate3" type="Path3D" parent="Branches"]
-curve = SubResource("branch_2")
-script = ExtResource("branch")
-width = 24
-treat_strip = true
-skyway = false
-
 [node name="Skyway4" type="Path3D" parent="Branches"]
-curve = SubResource("branch_3")
+curve = SubResource("branch_0")
 script = ExtResource("branch")
 width = 14
 treat_strip = true
@@ -355,7 +382,7 @@ surface_material_override/0 = SubResource("wall")
 [node name="Scenery" type="Node3D" parent="."]
 
 [node name="table0" type="Node3D" parent="Scenery"]
-position = Vector3(156.964, 0, -17.24)
+position = Vector3(146.302, 0, -118.681)
 rotation = Vector3(0, 1.183, 0)
 
 [node name="Top" type="Node3D" parent="Scenery/table0"]
@@ -404,7 +431,7 @@ mesh = SubResource("box_8")
 surface_material_override/0 = SubResource("mat_0")
 
 [node name="trashcan1" type="Node3D" parent="Scenery"]
-position = Vector3(156.964, 52, -17.24)
+position = Vector3(146.302, 52, -118.681)
 rotation = Vector3(0, 1.183, 0)
 scale = Vector3(65, 65, 65)
 
@@ -629,7 +656,7 @@ mesh = SubResource("box_32")
 surface_material_override/0 = SubResource("mat_1")
 
 [node name="dumpster26" type="Node3D" parent="Scenery"]
-position = Vector3(-260, 0, 84.5)
+position = Vector3(-238.075, 0, 94.262)
 rotation = Vector3(0, 1.571, 0)
 scale = Vector3(83.2, 83.2, 83.2)
 
@@ -647,7 +674,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="streetlamp28" type="Node3D" parent="Scenery"]
-position = Vector3(-39, 0, 80.6)
+position = Vector3(-72.682, 0, 239.06)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(143, 143, 143)
 
@@ -656,7 +683,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="streetlamp29" type="Node3D" parent="Scenery"]
-position = Vector3(-266.5, 0, 84.5)
+position = Vector3(-391.348, 0, -27.914)
 rotation = Vector3(0, 1.571, 0)
 scale = Vector3(117, 117, 117)
 
@@ -665,7 +692,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="streetlamp30" type="Node3D" parent="Scenery"]
-position = Vector3(266.5, 0, 84.5)
+position = Vector3(188.927, 0, 92.653)
 rotation = Vector3(0, -1.571, 0)
 scale = Vector3(117, 117, 117)
 
@@ -683,7 +710,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="fishbone32" type="Node3D" parent="Scenery"]
-position = Vector3(-143, 3.9, 78)
+position = Vector3(-151.03, 3.9, 69.082)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(33.8, 33.8, 33.8)
 script = ExtResource("sway")

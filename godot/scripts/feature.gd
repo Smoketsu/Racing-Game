@@ -29,7 +29,7 @@ enum Kind {
 @export_subgroup("Mover")
 ## How fast it travels round the track, in track samples per second (negative = against the traffic).
 @export var along := 0.0
-## How far it swings either side of where the marker sits (m), and how fast (rad/s).
+## A mover or Treat Strip swings this far from its marker (m), at Rate radians per second.
 @export var sweep := 0.0
 @export var rate := 0.0
 @export_subgroup("Zone")

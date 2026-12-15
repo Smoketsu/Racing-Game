@@ -1,14 +1,40 @@
-# Nardy Racing — Godot port
+# Nardy Racing · Grand Tour
 
-A rebuild of the game in Godot 4, so tracks can be edited by hand in the Godot editor.
-The web version in the rest of this repository still works; this port now covers nearly
-all of it (see the end of this file for what differs).
+Pick a cat, a household kart and a course. The route card shows lap distance, jump locations,
+the elevated route in pink and ground branches in cyan. All twelve courses keep their original
+room, hazards and save IDs. The curves, elevation, branches and feature placement are new.
+
+## How to race
+
+- Take a gold strip for a fixed boost. Lead a moving cyan strip by steering towards its next position.
+- Pink pads spring you up to the shelf. The drop at the far end puts you back on the lower road.
+- Aim through the small mint ring and land beyond the gap for a 1.28-second boost. An ordinary
+  landing gives 0.6 seconds. Steering in flight allows a small correction.
+- Follow the clear lane between the mint lines through a hazard zone. Blinking road paint
+  warns you 0.8 seconds before a timed zone activates. Wind arrows point with the gust.
+- The standard three laps, kart stats, drift charges, items, input mapping and friend rooms still apply.
+  Use the same revision on the host and all clients so route data and item locations agree.
+
+| Room | Course | What to watch for |
+|---|---|---|
+| Kitchen | Countertop Circuit | Timed burners, a climbing right turn and a late inside cut |
+| Living | Sofa Slalom | Oncoming robot vacuums and a drop after the second jump |
+| Bath | Bubble Bend | Soap slicks on the rim and a dry line through each patch |
+| Backyard | Sprinkler Sprint | The longest course, with climbing sweepers and timed sprinklers |
+| Bedroom | Pillow Peaks | A high crest and bouncing pillows that drift across the road |
+| Attic | Rafter Run | Two lit tunnels and swinging webs |
+| Cafe | Espresso Esses | A chain of tight corners and spilled coffee |
+| Vet | Clinic Chicane | A high shelf over the crossing and moving obstacles |
+| Laundry | Spin Cycle | Alternating blasts from the dryers and two late tunnels |
+| Pet store | Aquarium Dash | Rolling hamster balls and a tight turn after the jump |
+| Salon | Blowout Boulevard | Four timed crosswinds and a long climb through the middle |
+| Alley | Midnight Alley | Two shortcuts, a wide alternate, a skyway and darting rats |
 
 ## Open it
 
 1. Install Godot 4.4 or newer (the standard build, not .NET) from godotengine.org.
 2. In Godot's project list choose Import and pick `godot/project.godot`.
-3. The first open takes a minute while it imports the 82 models.
+3. The first open takes a minute while it imports the 83 models.
 4. Press F5 to play.
 
 Controls: A/D or arrow keys steer, Space drifts (hold while steering, release for a boost),
@@ -44,6 +70,7 @@ Run the lap check after editing, from the repository root:
 ```
 godot --headless --path godot -s res://tests/lap_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
+godot --headless --path godot -s res://tests/tour_test.gd
 ```
 
 It drives a computer kart round every track and fails any track where it cannot complete
@@ -53,7 +80,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 
 | File | What it holds |
 |---|---|
-| `scripts/config.gd` | Every tuning number, each with a comment; same names and values as the web version's `src/config.js`. |
+| `scripts/config.gd` | Driving and course tuning for Godot. |
 | `scripts/track.gd` | Builds the road from the curve, works out banking, and tells the game where a kart is on the track. Runs in the editor too. |
 | `scripts/kart.gd` | Kart physics (a port of `src/kart.js`) and the kart's model. |
 | `scripts/models.gd` | Loads a model and fits it to a size. |
@@ -67,12 +94,17 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `scripts/item_icon.gd` | The drawn picture of each item. |
 | `scripts/floor.gdshader` | The floor's pattern. |
 | `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
-| `tracks/*.tscn` | The twelve tracks, converted from the web version by `tools/godot_export.mjs`. |
+| `tracks/*.tscn` | The twelve editable courses. These scenes are the source of truth for Godot. |
+| `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate, flags and themed props. |
+| `scripts/tarmac.gdshader`, `strip.gdshader`, `hazard.gdshader`, `toy.gdshader` | Track and model materials for the compatibility renderer. |
+| `tests/tour_test.gd` | Checks moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |
 
-`node tools/godot_export.mjs` regenerates the track scenes from the web version's data.
-It overwrites `tracks/`, so do not run it after editing tracks in Godot.
+**Keep the track scenes under version control.** The legacy `tools/godot_export.mjs` writes
+classic layouts over this directory. Edit Grand Tour in Godot. On a Treat Strip marker,
+Sweep sets the sideways travel in metres and Rate sets the oscillation in radians per second.
+A zero sweep creates a stationary pad. Nudge a marker to rebuild after changing these fields.
 
 ## Hazards, Treat Bags, shortcuts and skyways
 
@@ -114,9 +146,10 @@ the others Join, and the host presses Start race. Bots fill the empty seats.
 
 ## Models
 
-`models/` holds each model as a `.glb` plus its colour texture as a small `.webp`.
-`RAW_DIR=<folder of full-size downloads> node tools/godot_models.mjs` remakes them from the
-files `tools/models.mjs` downloads.
+The new cat, kart, wheel and Treat Bag meshes use vertex colors, with +Z forward and Y up.
+Run `python tools/tour_models.py` from the repository root with NumPy installed to rebuild those GLBs.
+The Tail pivot, independent wheels and seat height are used by `kart.gd`. Reimport after regenerating.
+The other props continue to use their small WebP textures. The legacy prop importer skips the new models.
 
 ## What is ported
 

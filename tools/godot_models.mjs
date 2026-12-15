@@ -11,6 +11,8 @@ import sharp from 'sharp';
 const RAW_DIR = process.env.RAW_DIR ?? 'models-raw'; // where tools/models.mjs keeps the full-size downloads
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 for (const file of (await readdir(RAW_DIR)).filter((f) => f.endsWith('.glb'))) {
+  // These models now have their own editable source in tour_models.py.
+  if (/^(cat-|kart-|wheel-tour\.|prop-treatbag\.)/.test(file)) continue;
   const doc = await io.read(`${RAW_DIR}/${file}`);
   for (const material of doc.getRoot().listMaterials()) {
     material.setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null).setEmissiveTexture(null);
