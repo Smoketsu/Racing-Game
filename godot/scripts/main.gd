@@ -674,6 +674,14 @@ func _race_frame(dt: float) -> void:
 	if not finished:
 		_cam.position = want + (_cam.position-want).limit_length(4.0)
 		_cam.position.y = maxf(_cam.position.y, want.y - .65)
+		# A tight bend can swing the chase camera outside the narrow upper guardrails.
+		if kart.branch >= 0 and track.branches[kart.branch].lift > 0.0:
+			var bridge: Dictionary = track.branches[kart.branch]
+			var row: Dictionary = bridge.samples[maxi(0, kart.branch_at - 2)]
+			var left := Vector3(row.nx, 0.0, row.nz)
+			var offset := (_cam.position - Vector3(row.x, 0.0, row.z)).dot(left)
+			var limit: float = bridge.width*.5 + bridge.margin - 1.0
+			_cam.position -= left * (offset - clampf(offset, -limit, limit))
 	_shake = maxf(0.0, _shake - dt * 3.0)
 	_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0.0) * _shake * C.SHAKE * 2.0
 	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else forward * C.CAM_LOOK_AHEAD))
@@ -748,8 +756,6 @@ func _race_frame(dt: float) -> void:
 	_when("air", kart.y != 0.0, func(_b, now) -> void:
 		_sound.play("jump" if now else "land")
 		if not now: _shake = 0.6)
-	_when("rescued", kart.rescued, func(_b, now) -> void:
-		if now: _sound.play("fall"))
 	_when("sky", kart.branch >= 0 and track.branches[kart.branch].lift > 0.0 and kart.vy > 0.0, func(_b, now) -> void:
 		if now: _sound.play("launch"))
 	_when("rings", kart.perfect_landings, func(_b, now) -> void:

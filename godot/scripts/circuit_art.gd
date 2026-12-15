@@ -7,14 +7,14 @@ const INK := Color("242139")
 const MILK := Color("fff1d8")
 
 
-static func deck(track, roads: Array, parent: Node3D) -> void:
+static func pavement(track, roads: Array) -> ArrayMesh:
 	var paint := SurfaceTool.new()
 	paint.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for road in roads:
 		var half: float = road.width * 0.5
 		var n: int = road.samples.size()
 		for i in range(n - 1 if road.open else n):
-			if road.hole[i]:
+			if not road.skip.is_empty() and road.skip[i]:
 				continue
 			for k in [0, 1, 2, 1, 3, 2]:
 				var j: int = i + (k >> 1)
@@ -26,14 +26,19 @@ static func deck(track, roads: Array, parent: Node3D) -> void:
 						shade = maxf(shade, clampf(minf(distance + 4, t.length + 4 - distance) * .25, 0.0, 1.0))
 				paint.set_uv(Vector2(side, j * C.SAMPLE_SPACING))
 				paint.set_uv2(Vector2(half, shade))
-				paint.add_vertex(track.point(road.samples[j % n], side * half, 0.026 if road.open else 0.02))
+				paint.add_vertex(track.point(road.samples[j % n], side * half, 0.034 if road.open else 0.02))
+	return paint.commit()
+
+
+static func deck(track, roads: Array, parent: Node3D) -> void:
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://scripts/tarmac.gdshader")
 	look.set_shader_parameter("paint", track.road_color)
 	look.set_shader_parameter("accent", track.accent_color)
 	look.set_shader_parameter("lamps", track.lamp_color)
 	var asphalt := MeshInstance3D.new()
-	asphalt.mesh = paint.commit()
+	asphalt.name = "Asphalt"
+	asphalt.mesh = pavement(track, roads)
 	asphalt.material_override = look
 	parent.add_child(asphalt)
 
@@ -41,7 +46,7 @@ static func deck(track, roads: Array, parent: Node3D) -> void:
 static func strip(track, parent: Node3D, rows: Array, start: int, span: int, half: float, color: Color) -> ShaderMaterial:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var extent := half if rows.size() != track.samples.size() else float(track.width) / 2.0
+	var extent := half if rows.size() != track.samples.size() else maxf(half, float(track.width) / 2.0)
 	for i in span:
 		for k in [0, 1, 2, 1, 3, 2]:
 			var j: int = i + (k >> 1)
@@ -123,16 +128,22 @@ static func gate(track, st: SurfaceTool, s: Dictionary, wall: float) -> void:
 			board(st, bulb-f*.1, left, 2.18, .85, track.lamp_color)
 
 
-static func kicker(track, st: SurfaceTool, foot: Dictionary, lip: Dictionary, wall: float) -> void:
-	for lane in [-.66, -.33, 0.0, .33, .66]:
-		var x: float = lane * wall
+## The two lines of inset lights frame the ring and mark the landing direction.
+static func runway(track, st: SurfaceTool, start: int, half: float) -> void:
+	var rows: Array = track.samples
+	for i in C.RUNWAY_SAMPLES:
+		var a: Dictionary = rows[(start + i) % rows.size()]
+		var b: Dictionary = rows[(start + i + 1) % rows.size()]
 		for side in [-1,1]:
-			var a: Vector3 = track.point(foot, x, .14)
-			var b: Vector3 = track.point(lip, x, C.RAMP_HEIGHT+.12)
-			var c: Vector3 = track.point(foot, x+side*3.9, .14)
-			var d: Vector3 = track.point(lip, x+side*3.9, C.RAMP_HEIGHT+.12)
-			for t in [.08,.45]:
-				quad(st, a.lerp(b,t+.21), a.lerp(b,t+.35), c.lerp(d,t), c.lerp(d,t+.14), MILK)
+			var x: float = side * (half - 2.7)
+			var outer: float = x + side * .65
+			quad(st, track.point(a,x,.067), track.point(a,outer,.067),
+				track.point(b,x,.067), track.point(b,outer,.067), MILK if i%2 else track.gap_color)
+			if i % 3 == 0:
+				var u: float = x - side * 1.2
+				var v: float = u - side * 2.2
+				quad(st, track.point(a,u,.08), track.point(a,u+side*.8,.08),
+					track.point(b,v,.08), track.point(b,v+side*.8,.08), Color("64f9d1"))
 
 
 ## Fitted room props sit outside the guard rails, on plinths up to the road grade.
@@ -170,3 +181,54 @@ static func dress(track, parent: Node3D, roads: Array) -> void:
 		stand.mesh = shape
 		stand.position = p-Vector3.UP*shape.height*.5
 		parent.add_child(stand)
+
+## Close the ends of each overhead bridge and line its fascia with pink running lights.
+static func flyover(track, st: SurfaceTool, b: Dictionary, near: float, far: float) -> void:
+	var first := C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES
+	var last: int = b.samples.size() - C.SKY_EXIT_SAMPLES - 1
+	var pink := Color("ff479f")
+	for i in [first, last]:
+		var s: Dictionary = b.samples[i]
+		for band in [[.03,-.45,pink],[-.45,-1.65,INK],[-1.65,-2.0,MILK]]:
+			quad(st, track.point(s,near,band[0]),track.point(s,far,band[0]),
+				track.point(s,near,band[1]),track.point(s,far,band[1]),band[2])
+	for x in [near,far]:
+		var offset: float = x + signf(x)*.04
+		for i in range(first,last):
+			var a: Dictionary = b.samples[i]
+			var d: Dictionary = b.samples[i+1]
+			quad(st, track.point(a,offset,-.24), track.point(a,offset,-.69),
+				track.point(d,offset,-.24), track.point(d,offset,-.69), MILK if i%5 == 0 else pink)
+
+	# Portal beams support the elevated deck from *outside* the lower road.
+	# Their slope follows the lower bank, leaving room for the chase camera.
+	var reach: float = track.width*.5 + C.OFFROAD_MARGIN + 2.2
+	for i in range(first+2, last, 14):
+		var upper: Dictionary = b.samples[i]
+		var loc: Array = track._nearest_main(upper.x, upper.z, upper.main)
+		var lower: Dictionary = track.samples[loc[0]]
+		var height: float = upper.y - 2.0 - lower.y + loc[1]*lower.slope
+		if height < 8.3 or absf(loc[1]) > reach-2.0:
+			continue
+		var forward := Vector3(lower.tx, 0, lower.tz)
+		var left := Vector3(lower.nx, 0, lower.nz)
+		var a: Vector3 = track.point(lower, -reach, height)
+		var d: Vector3 = track.point(lower, reach, height)
+		_beam(st, a, d, forward, 2.6, 1.12, INK)
+		_beam(st, a-Vector3.UP*.31, d-Vector3.UP*.31, forward, 2.68, .25, pink)
+		for top in [a,d]:
+			var post: Vector3 = top - Vector3.UP * maxf(top.y, .5)
+			_beam(st, top+left*1.2, top-left*1.2, forward, 2.4, top.y-post.y, INK)
+			_beam(st, top+left*1.26-Vector3.UP*2.6, top-left*1.26-Vector3.UP*2.6, forward, 2.52, .74, pink)
+
+
+static func _beam(st: SurfaceTool, a: Vector3, b: Vector3, forward: Vector3, depth: float, height: float, tint: Color) -> void:
+	var offset := forward * depth * .5
+	var down := Vector3.DOWN * height
+	var corners := [a-offset, b-offset, b+offset, a+offset]
+	for i in 4:
+		var p: Vector3 = corners[i]
+		var q: Vector3 = corners[(i+1)%4]
+		quad(st, p, q, p+down, q+down, tint if i%2 == 0 else tint.lightened(.17))
+	quad(st, a-offset+down, b-offset+down, a+offset+down, b+offset+down, tint)
+	quad(st, a-offset, b-offset, a+offset, b+offset, tint)

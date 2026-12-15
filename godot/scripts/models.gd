@@ -40,7 +40,8 @@ static func fitted(id: String, target: float, axis := "max") -> Node3D:
 static func _bounds(node: Node, xf: Transform3D, found: Array) -> void:
 	if node is Node3D:
 		xf = xf * node.transform
-	if node is MeshInstance3D:
+	# Fit the rider to the seat independently of their tail length and pose.
+	if node is MeshInstance3D and node.name != &"Tail":
 		var b: AABB = xf * node.get_aabb()
 		found[0] = b if found[0] == null else found[0].merge(b)
 	for child in node.get_children():
@@ -69,6 +70,14 @@ static func _toon(node: Node) -> void:
 					painted.shader = preload("res://scripts/toy.gdshader")
 					rim.albedo_color = Color("271931")
 					painted.next_pass = rim
+					if node.name == &"Tail":
+						var outline := ShaderMaterial.new()
+						outline.shader = preload("res://scripts/tail_rim.gdshader")
+						var phase := float(node.get_parent().name.hash() % 100) * .063
+						painted.set_shader_parameter("tail", true)
+						painted.set_shader_parameter("phase", phase)
+						outline.set_shader_parameter("phase", phase)
+						painted.next_pass = outline
 					node.set_surface_override_material(i, painted)
 				else:
 					look.next_pass = rim

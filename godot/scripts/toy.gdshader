@@ -1,6 +1,12 @@
 shader_type spatial;
 render_mode unshaded;
 
+#include "res://scripts/swish.gdshaderinc"
+uniform bool tail = false;
+void vertex() {
+	if (tail) VERTEX += swish(UV.x, TIME);
+}
+
 // glTF vertex paint is linear. The phone-compatible renderer outputs sRGB.
 void fragment() {
 	vec3 pigment = COLOR.rgb;

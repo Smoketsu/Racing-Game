@@ -41,6 +41,8 @@ def save(name):
             np.add.at(normals, f[:,j], face / np.maximum(np.linalg.norm(face,axis=1,keepdims=True),1e-10))
         normals /= np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-10)
         attributes=dict(POSITION=buffer(p,'VEC3'), NORMAL=buffer(normals,'VEC3'), COLOR_0=buffer(colors,'VEC3'))
+        if key == 'Tail':
+            attributes['TEXCOORD_0'] = buffer(tail_uv, 'VEC2')
         primitive=dict(attributes=attributes, indices=buffer(f.flatten(),'SCALAR','<u2',5123),material=0)
         doc['meshes'].append(dict(name=key, primitives=[primitive]))
         doc['nodes'].append(dict(name=key, mesh=i, translation=offset))
@@ -102,6 +104,67 @@ cats = {
  'biscuit':('ca7644','873e2c','ffe3ae','9cde51','19bec9'),
  'mochi':('fff8f0','e9c0cb','fff6ed','6aa3ff','e54391'),
  'void':('262138','19162b','3b3450','cdf436','ac58ff')}
+def plume(cat, fur, spot, bib):
+    """A single swept, closed mesh. UV.x weights the swish from hip to tip."""
+    root = (0, .32, -.29)
+    part('Tail', root)
+    n = 14
+    side = -1 if cat in ('miso', 'patches', 'smokey', 'mochi') else 1
+    width = 1.14 if cat in ('biscuit','mochi') else .94 if cat in ('miso','void') else 1.
+    curl = .12 if cat in ('oreo','miso','biscuit') else 0
+    # Two cubic spans with matching derivatives, carried out behind the scarf.
+    knots = np.array([root, (.14,.31,-.67), (.58,.32,-.84), (.84,.54,-.88),
+                      (1.10,.76,-.92), (1.22,1.10+curl,-.89), (1.06-curl,1.22,-.84)])
+    knots[:,0] *= side
+    points, tangents, radii, weights = [], [], [], []
+    for i in range(33):
+        t = i / 32
+        u = min(t*2, 1) if i <= 16 else t*2-1
+        v = 1-u
+        a,b,c,d = knots[:4] if i <= 16 else knots[3:]
+        points.append(v**3*a + 3*v*v*u*b + 3*v*u*u*c + u**3*d)
+        tangent = v*v*(b-a)+2*v*u*(c-b)+u*u*(d-c)
+        tangents.append(tangent/np.linalg.norm(tangent))
+        radii.append(width*(.128 + .034*np.sin(np.pi*t)**2 - .023*t))
+        weights.append(t)
+    tip, axis, radius = points[-1], tangents[-1], radii[-1]
+    for angle in np.radians([22,44,66,82]):
+        points.append(tip + radius*np.sin(angle)*axis)
+        tangents.append(axis)
+        radii.append(radius*np.cos(angle))
+        weights.append(1.)
+    verts, faces, uv, paint = [], [], [], []
+    up = np.array([0.,1.,0.])
+    for i,(pos,tangent,r,t) in enumerate(zip(points,tangents,radii,weights)):
+        # Transport the frame so the stripe boundaries flow around the curve.
+        up -= tangent*np.dot(tangent,up)
+        up /= np.linalg.norm(up)
+        across = np.cross(tangent,up)
+        col = fur
+        if cat in ('nardy','smokey','biscuit') and (11 <= i <= 13 or 21 <= i <= 23):
+            col = spot
+        if cat == 'patches':
+            col = INK if i < 14 else spot
+        if cat == 'miso' and i >= 15:
+            col = spot
+        if i >= 28 and cat not in ('void','miso'):
+            col = bib if cat != 'mochi' else spot
+        for j in range(n):
+            angle = j*2*np.pi/n
+            verts.append(pos + r*(np.cos(angle)*up + np.sin(angle)*across))
+            uv.append((t,0))
+            paint.append(list(bytes.fromhex(col)))
+            a,b = i*n+j, i*n+(j+1)%n
+            if i:
+                faces.extend([(a-n,b-n,a),(a,b-n,b)])
+    k = (len(points)-1)*n
+    for j in range(1,n-1):
+        faces.extend([(0,j+1,j),(k,k+j,k+j+1)])
+    mesh(verts,faces,fur)
+    rgb = np.array(paint)/255
+    current[3][:] = np.where(rgb < .04045, rgb/12.92, ((rgb+.055)/1.055)**2.4)
+    return uv
+
 for cat,(fur,spot,bib,iris,team) in cats.items():
     part('Driver')
     ball((0,.43,0),(.53,.57,.47),fur)
@@ -160,11 +223,7 @@ for cat,(fur,spot,bib,iris,team) in cats.items():
             for z,r,c in [(.346,.255,INK),(.39,.212,GOLD),(.431,.173,'135076')]:
                 ball((s*.25,1.923,z),(r,r*.79,.106),c,(-28,s*11,0))
             ball((s*.25-.035,1.965,.532),(.089,.035,.016),'98f7ff',(0,0,28))
-    part('Tail',(0,.25,-.26))
-    for i in range(9):
-        t=i/8
-        ball((.91*np.sin(1.74*t),.24+t*t*.87,-.38-.43*t),(.132,.154,.151),
-             bib if i==8 else (spot if i%3==1 else fur),n=10)
+    tail_uv = plume(cat, fur, spot, bib)
     save('cat-'+cat)
 
 def shell(y,x,z,h,color,power=.33,taper=.88):

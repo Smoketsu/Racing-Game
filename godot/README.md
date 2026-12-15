@@ -8,7 +8,7 @@ room, hazards and save IDs. The curves, elevation, branches and feature placemen
 
 - Take a gold strip for a fixed boost. Lead a moving cyan strip by steering towards its next position.
 - Pink pads spring you up to the shelf. The drop at the far end puts you back on the lower road.
-- Aim through the small mint ring and land beyond the gap for a 1.28-second boost. An ordinary
+- The orange launch strip leads to a paved landing straight. Aim through the mint ring for a 1.28-second boost. An ordinary
   landing gives 0.6 seconds. Steering in flight allows a small correction.
 - Follow the clear lane between the mint lines through a hazard zone. Blinking road paint
   warns you 0.8 seconds before a timed zone activates. Wind arrows point with the gust.
@@ -59,7 +59,7 @@ Open a scene in `tracks/`, for example `tracks/kitchen.tscn`.
   The room's walls are under `Room`.
 - **Jumps, Treat Strips and tunnels** are the markers under `Features`. Drag one along
   the road and it snaps to the nearest point of the track; the road rebuilds. A jump makes
-  the road climb to it by itself and leaves a gap after the ramp. A Treat Strip sits where
+  the road rise to the launch strip and stay solid through the ring. A Treat Strip sits where
   you put it across the road. A tunnel has a Length in the Inspector. To add one, duplicate
   a marker and set its Kind. The lap check expects every track to have two jumps.
 - **A new track.** Duplicate a scene in `tracks/`, rename it, and reshape it. Every scene
@@ -97,6 +97,7 @@ a lap or touches a wall, which usually means a bend is too tight for the speed.
 | `tracks/*.tscn` | The twelve editable courses. These scenes are the source of truth for Godot. |
 | `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate, flags and themed props. |
 | `scripts/tarmac.gdshader`, `strip.gdshader`, `hazard.gdshader`, `toy.gdshader` | Track and model materials for the compatibility renderer. |
+| `tests/surface_test.gd` | Checks the generated pavement triangles and tests launches at 20 and 60 frames per second. |
 | `tests/tour_test.gd` | Checks moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |
@@ -148,13 +149,15 @@ the others Join, and the host presses Start race. Bots fill the empty seats.
 
 The new cat, kart, wheel and Treat Bag meshes use vertex colors, with +Z forward and Y up.
 Run `python tools/tour_models.py` from the repository root with NumPy installed to rebuild those GLBs.
-The Tail pivot, independent wheels and seat height are used by `kart.gd`. Reimport after regenerating.
+The Tail node contains one tapered mesh. Its first UV coordinate goes from hip to tip and
+controls how far the fur and outline move in `swish.gdshaderinc`. The seat is fitted to the
+driver without the tail. Reimport after regenerating.
 The other props continue to use their small WebP textures. The legacy prop importer skips the new models.
 
 ## What is ported
 
 Everything in the web version except the items below: driving, drift boosts, hills and
-banking, jumps over gaps with the put-back, Treat Strips, tunnels, shortcuts, alternate
+banking, ring jumps with paved landings, Treat Strips, tunnels, shortcuts, alternate
 routes and skyways, Treat Bags and all eight items, every track's hazard, seven bots that
 use the branches, the starting grid, countdown, bumping, positions, lap and final-lap
 announcements, the finish celebration and results, the menu with a live preview of your
@@ -181,6 +184,6 @@ animated cats, floor patterns, moving scenery, the minimap, toon shading with ou
 | `--cam=<x,y,z,tx,ty,tz>` | Fix the camera at x,y,z looking at tx,ty,tz. |
 | `--item=<name>` | Start holding that item. |
 
-A side road (shortcut, alternate or skyway) takes the main road's height wherever the two run side by side, so
-hills and the climb to a jump never make one cut through the other; it only follows its own even slope once it
-is well clear (`BRANCH_EASE` in `config.gd`).
+Ground branches share a sloping plane with the main route through the junction. The approach
+and exit blend into the surrounding hills. Skyways keep their own upper deck. Their launch pads
+and landing areas use the uninterrupted main road underneath.

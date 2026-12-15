@@ -77,7 +77,7 @@ func _check_contact(track) -> void:
 		driver.step(DRIVE, 1.0/60.0, 2.0)
 		check((driver.boost_time > 0.0) == (offset == 0.0), "Moving strip contact mismatch")
 		driver.free()
-	var mid: int = track.jumps[0] + C.RAMP_SAMPLES + C.WATER_SAMPLES / 2
+	var mid: int = track.jumps[0] + C.RAMP_SAMPLES + C.RUNWAY_SAMPLES / 2
 	for offset in [0.0, 8.0]:
 		var driver := Kart.new()
 		driver.setup(track, "nardy", "box", mid, offset, false)

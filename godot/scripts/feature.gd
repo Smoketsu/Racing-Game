@@ -4,7 +4,7 @@ extends Marker3D
 ## each snaps to the nearest point of the track and the road rebuilds.
 
 enum Kind {
-	JUMP,  ## a ramp, then a gap in the road with a hoop over it; the road climbs to it by itself
+	JUMP,  ## a launch strip followed by a ring over a solid landing straight; the road climbs to it by itself
 	TREAT_STRIP,  ## a boost pad; where the marker sits across the road is where the strip is
 	TUNNEL,  ## an arch over the road, `length` samples long, starting at the marker
 	TREAT_BAGS,  ## a row of four item pick-ups across the road

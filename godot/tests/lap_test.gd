@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks every track scene: a computer driver must complete a lap without touching a wall or falling into a gap,
+## Checks every track scene: a computer driver must complete a lap without touching a wall or being sent backwards,
 ## and the track must have its two jumps.
 ## Run from the repository root with:  godot --headless --path godot -s res://tests/lap_test.gd
 
@@ -22,20 +22,20 @@ func _init() -> void:
 		kart.setup(track, "nardy", "box", 0, 0.0, false)
 		var seconds := 0.0
 		var widest := 0.0  # furthest it got from the centre line (m)
-		var falls := 0  # times it fell into a gap and was put back
+		var rewinds := 0
 		var dt := 1.0 / 60.0
 		while seconds < 120.0 and kart.progress < n:
-			var was: bool = kart.rescued
+			var previous: float = kart.progress
 			kart.step(kart.bot_input(), dt, seconds)
-			if kart.rescued and not was:
-				falls += 1
+			if kart.progress < previous - C.LOCATE_WINDOW:
+				rewinds += 1
 			widest = maxf(widest, absf(kart.lateral))
 			seconds += dt
 		var limit: float = track.width / 2.0 + C.OFFROAD_MARGIN
-		var ok: bool = kart.progress >= n and widest < limit - 0.01 and falls == 0 and track.jumps.size() == 2
+		var ok: bool = kart.progress >= n and widest < limit - 0.01 and rewinds == 0 and track.jumps.size() == 2
 		if not ok:
 			failed += 1
-		print("%s %s: %d m lap in %.1f s, up to %.1f m from the centre (wall at %.1f), %d jumps, %d strips, %d tunnels, fell in %d times" % ["ok  " if ok else "FAIL", id, int(n * C.SAMPLE_SPACING), seconds, widest, limit, track.jumps.size(), track.pads.size(), track.tunnels.size(), falls])
+		print("%s %s: %d m lap in %.1f s, up to %.1f m from the centre (wall at %.1f), %d jumps, %d strips, %d tunnels, %d rewinds" % ["ok  " if ok else "FAIL", id, int(n * C.SAMPLE_SPACING), seconds, widest, limit, track.jumps.size(), track.pads.size(), track.tunnels.size(), rewinds])
 		kart.free()
 		track.free()
 	# A full race on every track: eight karts with items and hazards, and every kart must finish.
