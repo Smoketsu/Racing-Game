@@ -57,6 +57,10 @@ var _address: LineEdit  ## the game server's address
 var _code: LineEdit  ## room code to join
 var _preview  ## the kart shown on the start line behind the menu
 var _sound
+var _listen: Button
+var _music_level: Button
+var _master: Button
+var _listening := false
 var _cam: Camera3D
 var _env: Environment
 var _sky: ProceduralSkyMaterial
@@ -132,6 +136,8 @@ func _ready() -> void:
 	if saved.load(SAVE) == OK:
 		for key in choice:
 			choice[key] = saved.get_value("choice", key, choice[key])
+		_sound.music_level = saved.get_value("audio", "music", 0)
+		_sound.muted = saved.get_value("audio", "muted", false)
 	if not track_ids().has(choice.track):
 		choice.track = track_ids()[0]
 	_build_ui()
@@ -342,6 +348,28 @@ func _build_ui() -> void:
 	key.text = "Mint shortcut    /    Gold hop    /    Pink skyway    /    Aim for the rings"
 	key.add_theme_color_override("font_color", Color("9ce6da"))
 	info.add_child(key)
+	var audio := HBoxContainer.new()
+	audio.add_theme_constant_override("separation", 8)
+	column.add_child(audio)
+	_master = _button("")
+	_master.pressed.connect(func() -> void:
+		_sound.muted = not _sound.muted
+		_update_music()
+		_save_choices())
+	audio.add_child(_master)
+	_music_level = _button("")
+	_music_level.pressed.connect(func() -> void:
+		_sound.music_level = (_sound.music_level + 1) % 3
+		_update_music()
+		_save_choices())
+	audio.add_child(_music_level)
+	_listen = _button("", Color("9ce6da"))
+	_listen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_listen.pressed.connect(func() -> void:
+		_listening = not _listening
+		_update_music())
+	audio.add_child(_listen)
+
 	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
 	var head := Label.new()
 	head.text = "Play with friends"
@@ -375,12 +403,6 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_color", Color("b23c17"))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_status)
-	var mute := _button("Sound: on")
-	mute.pressed.connect(func() -> void:
-		_sound.muted = not _sound.muted
-		mute.text = "Sound: off" if _sound.muted else "Sound: on")
-	column.add_child(mute)
-
 	# Results: the standings, then Race again or Menu.
 	_results = PanelContainer.new()
 	_results.add_theme_stylebox_override("panel", _box())
@@ -423,6 +445,28 @@ func _button(text: String, color := Color("ffffff")) -> Button:
 	return b
 
 
+func _update_music() -> void:
+	_sound.select_music(choice.track)
+	_master.text = "Sound off" if _sound.muted else "Sound on"
+	_music_level.text = ["Music full", "Music low", "Music off"][_sound.music_level]
+	_listen.disabled = _sound.muted or _sound.music_level == 2
+	_listening = _listening and not _listen.disabled
+	_listen.text = ("Stop  ·  " if _listening else "Preview  ·  ") + _sound.song_title()
+	if _listening:
+		_sound.start_music()
+	else:
+		_sound.stop_music()
+
+
+func _save_choices() -> void:
+	var saved := ConfigFile.new()
+	for k in choice:
+		saved.set_value("choice", k, choice[k])
+	saved.set_value("audio", "music", _sound.music_level)
+	saved.set_value("audio", "muted", _sound.muted)
+	saved.save(SAVE)
+
+
 ## One row of the menu: a heading and a button per option; pressing one records it in `choice` and updates the preview.
 func _choice_row(parent: Control, heading: String, key: String, ids: Array, describe: Callable) -> void:
 	var head := Label.new()
@@ -441,10 +485,7 @@ func _choice_row(parent: Control, heading: String, key: String, ids: Array, desc
 			choice[key] = id
 			if net.room.size() > 0 and key != "track":
 				return  # cat and kart are fixed once in a room
-			var saved := ConfigFile.new()
-			for k in choice:
-				saved.set_value("choice", k, choice[k])
-			saved.save(SAVE)
+			_save_choices()
 			show_menu())
 		flow.add_child(b)
 
@@ -539,7 +580,7 @@ func _show_track() -> void:
 	_sky.sky_top_color = track.sky_color.lerp(Color.WHITE, 0.55)
 
 
-func _clear_race() -> void:
+func _clear_race(keep_preview := false) -> void:
 	if race:
 		race.queue_free()
 		race = null
@@ -548,7 +589,10 @@ func _clear_race() -> void:
 		_preview = null
 	_sound.set_engine(-1.0)
 	_sound.set_screech(0.0)
-	_sound.music(0.0)
+	if not keep_preview:
+		_listening = false
+		_sound.stop_music()
+		_sound.select_music(choice.track)
 	_map.race = null
 	for icon in _icons:
 		icon.item = ""
@@ -563,7 +607,8 @@ func _clear_race() -> void:
 
 ## The menu, with the chosen cat and kart idling on the start line of the chosen track.
 func show_menu() -> void:
-	_clear_race()
+	_clear_race(_listening)
+	_update_music()
 	_show_track()
 	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
 	_route_map.preview = track
@@ -739,11 +784,12 @@ func _race_frame(dt: float) -> void:
 	# Sounds and announcements, each fired once when something changes.
 	_sound.set_engine(0.0 if counting else absf(kart.speed) / C.MAX_SPEED)
 	_sound.set_screech(0.5 + 0.5 * minf(1.0, kart.drift_time) if kart.drift_dir != 0 and kart.y == 0.0 and not finished else 0.0)
-	var key: float = C.MUSIC_KEYS[track_ids().find(choice.track) % C.MUSIC_KEYS.size()]
 	_when("count", int(ceil(race.countdown)) if counting else 0, func(_b, now) -> void:
-		_sound.play("count" if now > 0 else "go")
-		if now == 0:
-			_sound.music(key))
+		_sound.play("count" if now > 0 else "go"))
+	# A late multiplayer snapshot can skip the countdown entirely.
+	if not counting and not finished and not _was.has("music"):
+		_was.music = true
+		_sound.start_music(lap == C.LAPS)
 	_when("boost", boosting, func(_b, now) -> void:
 		if now: _sound.play("boost"))
 	_when("stun", kart.stun_time > 0.0, func(_b, now) -> void:
@@ -768,13 +814,11 @@ func _race_frame(dt: float) -> void:
 			return
 		_banner = "FINAL LAP!" if now == C.LAPS else "LAP %d" % now
 		_banner_time = 1.6
-		_sound.play("final_lap" if now == C.LAPS else "lap")
-		if now == C.LAPS:
-			_sound.music(key * C.MUSIC_FAST))
+		_sound.lap_cue(now == C.LAPS))
 	_when("finished", finished, func(_b, now) -> void:
 		if now:
 			_sound.play("finish")
-			_sound.music(0.0))
+			_sound.stop_music())
 
 
 ## Touch during a race: slide a thumb on the left half of the screen to steer (STEER_REACH pixels is full lock).
