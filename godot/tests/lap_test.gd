@@ -26,7 +26,7 @@ func _init() -> void:
 		var dt := 1.0 / 60.0
 		while seconds < 120.0 and kart.progress < n:
 			var was: bool = kart.rescued
-			kart.step(kart.bot_input(), dt)
+			kart.step(kart.bot_input(), dt, seconds)
 			if kart.rescued and not was:
 				falls += 1
 			widest = maxf(widest, absf(kart.lateral))

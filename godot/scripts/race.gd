@@ -170,7 +170,7 @@ func use_item(k) -> void:
 func _drop(k, type: String, side: float, speed: float, life: float) -> void:
 	var forward := Vector2(sin(k.heading), cos(k.heading))
 	var o := { "type": type, "x": k.x + forward.x * side * C.DROP_DISTANCE, "z": k.z + forward.y * side * C.DROP_DISTANCE,
-		"vx": forward.x * speed, "vz": forward.y * speed, "index": k.track_index, "life": life, "owner": k, "age": 0.0, "look": null, "id": _next_id }
+		"vx": forward.x * speed, "vz": forward.y * speed, "index": k.track_index, "branch": k.branch, "life": life, "owner": k, "age": 0.0, "look": null, "id": _next_id }
 	_next_id += 1
 	if _models:
 		o.look = Models.fitted("prop-" + type, 2.2)
@@ -178,9 +178,18 @@ func _drop(k, type: String, side: float, speed: float, life: float) -> void:
 	objects.append(o)
 
 
+## Upper rails cross over active roads. A kart, item or hazard on the other deck cannot make contact.
+func _on_shelf(k) -> bool:
+	return k.branch >= 0 and track.branches[k.branch].samples[k.branch_at].get("high", false)
+
+
 ## The zone hazards a kart is in right now: switched on, and the kart on the ground within their stretch.
 func _zones_around(k) -> Array:
-	return track.hazards.filter(func(h): return h.is_zone and k.y == 0.0 and k.branch < 0 and track.zone_on(h, time) and track.in_zone(k.track_index, h.index, h.length))
+	if k.y != 0.0 or k.branch >= 0 or absf(k.lateral) > track.width * .5:
+		return []
+	return track.hazards.filter(func(h):
+		return h.is_zone and track.in_zone(k.track_index, h.index, h.length) and track.zone_on(h, time) \
+			and absf(k.lateral - track.clear_lane(h, time)) >= C.SAFE_HALF)
 
 
 ## Advances the whole race by dt seconds. `mine` is the player's input:
@@ -232,7 +241,7 @@ func step(mine: Dictionary, dt: float) -> void:
 			control = { "steer": 0.0, "brake": false, "drift": false }  # spun out: no control
 		elif k.laser_time > 0.0:
 			control = { "steer": clampf(control.steer + k.laser_dir * C.LASER_PULL, -1.0, 1.0), "brake": control.brake, "drift": control.drift }
-		k.step(control, dt)
+		k.step(control, dt, time)
 		var s: Dictionary = track.samples[k.track_index]  # (zones are only on the main road)
 		k.x += s.nx * push * dt
 		k.z += s.nz * push * dt
@@ -244,7 +253,7 @@ func step(mine: Dictionary, dt: float) -> void:
 
 	# Track hazards: movers affect a kart that touches them, zones with an effect a kart inside them.
 	for k in karts:
-		if k.safe_time > 0.0 or k.y > 0.0:
+		if k.safe_time > 0.0 or k.y > 0.0 or _on_shelf(k):
 			continue
 		var effect := ""
 		for h in track.hazards:
@@ -266,7 +275,7 @@ func step(mine: Dictionary, dt: float) -> void:
 		if bag.respawn > 0.0:
 			continue
 		for k in karts:
-			if k.item == "" and k.y < 1.0 and Vector2(k.x - bag.x, k.z - bag.z).length() < C.BAG_RADIUS:
+			if k.item == "" and k.y < 1.0 and Vector2(k.x - bag.x, k.z - bag.z).length() < C.BAG_RADIUS and not _on_shelf(k):
 				k.item = roll_item(k.place, karts.size())
 				k.item_timer = randf_range(C.BOT_ITEM_DELAY[0], C.BOT_ITEM_DELAY[1])
 				bag.respawn = C.ITEM_BOX_RESPAWN
@@ -279,8 +288,10 @@ func step(mine: Dictionary, dt: float) -> void:
 		o.age += dt
 		o.x += o.vx * dt
 		o.z += o.vz * dt
-		var loc: Array = track.locate(o.x, o.z, o.index)
+		var loc: Array = track.locate(o.x, o.z, o.index, o.branch)
 		o.index = loc[0]
+		o.branch = loc[2]
+		var elevated: bool = track.sample_of(loc).get("high", false)
 		var reach: float = wall if loc[2] < 0 else track.branches[loc[2]].width / 2.0 + track.branches[loc[2]].margin
 		if absf(loc[1]) > reach:
 			var s: Dictionary = track.sample_of(loc)
@@ -290,7 +301,7 @@ func step(mine: Dictionary, dt: float) -> void:
 				o.vz -= 2.0 * into * s.nz
 		for k in karts:
 			# A yarn ball cannot hit the kart that threw it for its first half second.
-			if k.y < 1.0 and not (k == o.owner and o.age < 0.5) and Vector2(k.x - o.x, k.z - o.z).length() < C.HAZARD_RADIUS:
+			if k.y < 1.0 and elevated == _on_shelf(k) and not (k == o.owner and o.age < 0.5) and Vector2(k.x - o.x, k.z - o.z).length() < C.HAZARD_RADIUS:
 				hit(k, "startle" if o.type == "cucumber" else "stun")
 				o.life = 0.0
 				break
@@ -306,7 +317,7 @@ func step(mine: Dictionary, dt: float) -> void:
 			var kb = karts[b]
 			var gap := Vector2(kb.x - ka.x, kb.z - ka.z)
 			var dist := gap.length()
-			if dist >= 2.0 * C.KART_RADIUS or dist == 0.0 or absf(ka.y - kb.y) > 1.5:
+			if dist >= 2.0 * C.KART_RADIUS or dist == 0.0 or absf(ka.y - kb.y) > 1.5 or _on_shelf(ka) != _on_shelf(kb):
 				continue
 			var shove := gap / dist * (2.0 * C.KART_RADIUS - dist) / 2.0
 			ka.x -= shove.x
@@ -347,7 +358,7 @@ func snapshot() -> Dictionary:
 		"countdown": countdown, "time": time,
 		"karts": karts.map(func(k): return (PHYSICS + RULES).map(func(f): return k.get(f))),
 		"bags": bags.map(func(b): return b.respawn),
-		"objects": objects.map(func(o): return [o.id, o.type, o.x, o.z, o.vx, o.vz, o.index]),
+		"objects": objects.map(func(o): return [o.id, o.type, o.x, o.z, o.vx, o.vz, o.index, o.branch]),
 	}
 
 
@@ -370,6 +381,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 	for row in snap.objects:
 		var o: Dictionary = known.get(row[0], { "id": row[0], "type": row[1], "life": 1.0, "age": 1.0, "owner": null, "look": null })
 		o.x = row[2]; o.z = row[3]; o.vx = row[4]; o.vz = row[5]; o.index = row[6]
+		o.branch = row[7] if row.size() > 7 else -1
 		if o.look == null and _models:
 			o.look = Models.fitted("prop-" + o.type, 2.2)
 			add_child(o.look)
@@ -385,6 +397,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 
 ## Moves every model to match the race.
 func draw(dt: float) -> void:
+	track.animate_strips(time)
 	for k in karts:
 		k.draw(dt)
 		# Tyre marks under the rear wheels of a drifting kart.
@@ -401,14 +414,18 @@ func draw(dt: float) -> void:
 		bag.look.visible = bag.respawn == 0.0
 		bag.look.rotation.y += dt * 2.0
 	for o in objects:
-		o.look.position = Vector3(o.x, track.ground_y(o.x, o.z, o.index), o.z)
+		o.look.position = Vector3(o.x, track.ground_y(o.x, o.z, o.index, o.branch), o.z)
 		if o.type == "yarn":
 			o.look.rotation.y += dt * 8.0  # rolling
-	for i in track.hazards.size():
+	for i in track.hazard_looks.size():
 		var h: Dictionary = track.hazards[i]
 		var look: Node3D = track.hazard_looks[i]
 		if h.is_zone:
-			look.material_override.albedo_color.a = 0.75 if track.zone_on(h, time) else 0.06  # a faint patch warns where a blinking zone is
+			var active: bool = track.zone_on(h, time)
+			var warning: bool = not active and track.zone_on(h, time + .8)
+			var intensity := .17 + .3 * absf(sin(time*13.0)) if warning else .07
+			look.material_override.set_shader_parameter("strength", .78 if active else intensity)
+			look.material_override.set_shader_parameter("safe_center", track.clear_lane(h, time))
 		else:
 			var at: Vector2 = track.mover_at(h, time)
 			var to := Vector3(at.x, track.ground_y(at.x, at.y), at.y)

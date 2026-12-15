@@ -23,7 +23,8 @@ static func fitted(id: String, target: float, axis := "max") -> Node3D:
 		return holder
 	var inner: Node3D = load(path).instantiate()
 	_toon(inner)
-	inner.rotation.y = C.MODEL_YAW.get(id, C.MODEL_FACING)
+	if not (id.begins_with("kart-") or id.begins_with("cat-")):
+		inner.rotation.y = C.MODEL_YAW.get(id, C.MODEL_FACING)
 	var found := [null]  # the model's bounding box once turned, filled in by _bounds
 	_bounds(inner, Transform3D.IDENTITY, found)
 	var box_3d: AABB = found[0] if found[0] != null else AABB(Vector3.ZERO, Vector3.ONE)
@@ -53,6 +54,8 @@ static func _toon(node: Node) -> void:
 			var base = node.mesh.surface_get_material(i)
 			if base is BaseMaterial3D:
 				var look: BaseMaterial3D = base.duplicate()
+				if node.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
+					look.vertex_color_use_as_albedo = true
 				look.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 				look.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 				var rim := StandardMaterial3D.new()  # a slightly swollen copy drawn inside-out: shows as a dark rim round the shape
@@ -60,8 +63,15 @@ static func _toon(node: Node) -> void:
 				rim.albedo_color = Color("3a2a1a")
 				rim.cull_mode = BaseMaterial3D.CULL_FRONT
 				rim.grow = true
-				rim.grow_amount = C.OUTLINE
-				look.next_pass = rim
-				node.set_surface_override_material(i, look)
+				rim.grow_amount = 0.019 if look.vertex_color_use_as_albedo else C.OUTLINE
+				if look.vertex_color_use_as_albedo:
+					var painted := ShaderMaterial.new()
+					painted.shader = preload("res://scripts/toy.gdshader")
+					rim.albedo_color = Color("271931")
+					painted.next_pass = rim
+					node.set_surface_override_material(i, painted)
+				else:
+					look.next_pass = rim
+					node.set_surface_override_material(i, look)
 	for child in node.get_children():
 		_toon(child)

@@ -14,12 +14,17 @@ extends Path3D
 ##   bank   - how banked it is, as a share of BANK_MAX (0-1)
 
 const C = preload("res://scripts/config.gd")
+const Art = preload("res://scripts/circuit_art.gd")
 const Models = preload("res://scripts/models.gd")
 const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 
 ## Road width (m).
 @export var width := 28.0:
 	set(v): width = v; _queue()
+@export var accent_color := Color("ff6144"):
+	set(v): accent_color = v; _queue()
+@export var lamp_color := Color("ffce62"):
+	set(v): lamp_color = v; _queue()
 @export var road_color := Color("6b5b95"):
 	set(v): road_color = v; _queue()
 ## Colour of the run-off strip between road and wall, and of the slopes beside raised road.
@@ -56,7 +61,7 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 
 var samples: Array[Dictionary] = []  ## see the top of this file
 var jumps: Array[int] = []  ## the sample each jump's ramp starts at (from the Jump markers)
-var pads: Array[Dictionary] = []  ## Treat Strips as { index, offset }: first sample, and metres left of the centre line
+var pads: Array[Dictionary] = []  ## Treat Strips with index, base offset, sweep amplitude and rate
 var tunnels: Array[Dictionary] = []  ## tunnels as { index, length } in samples
 var bags: Array[int] = []  ## the sample each row of Treat Bags sits at
 ## Hazards, from the Mover and Zone markers. Each is a Dictionary holding the marker's settings (see feature.gd)
@@ -119,7 +124,8 @@ func build() -> void:
 	_features()
 	_bank()
 	_branches()
-	_mesh()
+	if DisplayServer.get_name() != "headless" or Engine.is_editor_hint():
+		_mesh()
 
 
 ## Reads the feature markers under this track, and makes the road climb to each jump.
@@ -137,7 +143,7 @@ func _features() -> void:
 		var loc := _nearest_main(at.x, at.z, -1)
 		match marker.kind:
 			0: jumps.append(loc[0])
-			1: pads.append({ "index": loc[0], "offset": clampf(loc[1], -width / 2.0 + C.PAD_WIDTH / 2.0, width / 2.0 - C.PAD_WIDTH / 2.0) })
+			1: pads.append({ "index": loc[0], "sweep": marker.sweep, "rate": marker.rate, "offset": clampf(loc[1], -width / 2.0 + C.PAD_WIDTH / 2.0, width / 2.0 - C.PAD_WIDTH / 2.0) })
 			2: tunnels.append({ "index": loc[0], "length": marker.length })
 			3: bags.append(loc[0])
 			4, 5: hazards.append({
@@ -165,6 +171,18 @@ func _features() -> void:
 		samples[i].y += rise
 
 
+## Race time, including on the host, controls both the painted target and the contact test.
+func pad_offset(p: Dictionary, time: float) -> float:
+	var reach := (width - C.PAD_WIDTH) * .5
+	return clampf(p.offset + p.sweep * sin(p.index + p.rate * time), -reach, reach)
+
+
+func animate_strips(time: float) -> void:
+	for p in pads:
+		if p.sweep and p.has("material"):
+			p.material.set_shader_parameter("offset", pad_offset(p, time))
+
+
 ## Whether sample i lies within `length` samples after sample `start`.
 func in_zone(i: int, start: int, length: int) -> bool:
 	return posmod(i - start, samples.size()) < length
@@ -178,6 +196,12 @@ func _bank() -> void:
 		var a := samples[i]
 		var b := samples[(i + 1) % n]
 		turn.append(atan2(b.tx * a.tz - b.tz * a.tx, a.tx * b.tx + a.tz * b.tz) / C.SAMPLE_SPACING)
+	# Approximate minimum turning radius over the next few car lengths.
+	for i in n:
+		var curvature := 0.0
+		for j in range(-3, 4):
+			curvature += turn[posmod(i + j, n)]
+		samples[i].curvature = absf(curvature / 7.0)
 	var wanted: Array[float] = []  # banking wanted, as a signed share of BANK_MAX
 	for i in n:
 		var average := _smooth(turn, i)
@@ -259,19 +283,21 @@ func _mesh() -> void:
 		var edge: float = road.width / 2.0
 		var side0: float = edge + road.margin
 		_mask = road.hole
-		_ribbon(st, [-edge, 0.02], [edge, 0.02], road_color)
-		_ribbon(st, [-0.25, 0.04], [0.25, 0.04], Color.WHITE, 0, -1, 2)  # dashed centre line
 		for side in [-1.0, 1.0]:
 			var cuts := _junction_cuts(road, roads, side)
+			if not _open:
+				Art.signs(self, st, cuts, side, side0)
 			_mask = cuts.shoulder
 			_ribbon(st, [side * edge, 0.012], [side * side0, 0.012], shoulder_color)  # run-off
+			_ribbon(st, [side * edge, .017], [side * (edge+1.7), .017], shoulder_color.darkened(.28))
+			_ribbon(st, [side * (side0-.8), .02], [side * side0, .02], Art.INK)
 			_mask = cuts.kerb
 			_ribbon(st, [side * edge, 0.04], [side * (edge - 1.0), 0.04], Color.WHITE)  # kerb
-			_ribbon(st, [side * edge, 0.05], [side * (edge - 1.0), 0.05], Color("ff6f61"), 0, -1, 1)  # kerb stripes
+			_ribbon(st, [side * edge, 0.05], [side * (edge - 1.0), 0.05], accent_color, 0, -1, 1)  # kerb stripes
 			_mask = cuts.wall
-			_ribbon(st, [side * side0, 0.0], [side * side0, 1.2], Color("fff4e0"))  # wall
-			_ribbon(st, [side * (side0 - 0.05), 0.35], [side * (side0 - 0.05), 0.85], Color("ff9d3c"), 0, -1, 2)  # wall stripes
-			_ribbon(st, [side * side0, 1.2], [side * (side0 + 0.5), 1.2], Color("3a2a1a"))  # wall top
+			_ribbon(st, [side * side0, 0.0], [side * side0, 2.0], Art.INK)  # wall
+			_ribbon(st, [side * (side0 - 0.05), 0.55], [side * (side0 - 0.05), 1.58], accent_color, 0, -1, 3)  # wall stripes
+			_ribbon(st, [side * side0, 2.0], [side * (side0 + 0.5), 2.0], lamp_color)  # wall top
 			if road.lift == 0.0:
 				_mask = cuts.berm
 				_ribbon(st, [side * side0, 0.0], [side * (side0 + C.BERM_WIDTH), -0.02, true], shoulder_color)  # slope down to the floor
@@ -280,14 +306,8 @@ func _mesh() -> void:
 		_rs = b.samples
 		_open = true
 		_mask = []
-		if b.pad >= 0:
-			_ribbon(st, [-C.PAD_WIDTH / 2.0, 0.05], [C.PAD_WIDTH / 2.0, 0.05], Color("ffd23f"), b.pad, C.PAD_SAMPLES)
-			_ribbon(st, [-C.PAD_WIDTH / 4.0, 0.056], [C.PAD_WIDTH / 4.0, 0.056], Color("ff9d3c"), b.pad, C.PAD_SAMPLES, 1)
 		if b.lift > 0.0:
-			# A skyway: the pink spring pad, and the shelf its elevated road runs along.
 			var edge: float = b.width / 2.0
-			_ribbon(st, [-edge, 0.06], [edge, 0.06], Color("ff4fa3"), 0, C.SKY_PAD_SAMPLES - 1)
-			_ribbon(st, [-edge + 2.0, 0.07], [edge - 2.0, 0.07], Color.WHITE, 0, C.SKY_PAD_SAMPLES - 1, 1)
 			_mask = roads[branches.find(b) + 1].hole
 			var near: float = -b.side * (edge + b.margin + 1.5)  # the shelf's two edges: the wide side is the one away from the main road it left
 			var far: float = b.side * (edge + b.margin + C.SHELF_EXTRA)
@@ -308,6 +328,7 @@ func _mesh() -> void:
 		var quad := [point(foot, -wall, 0.06), point(foot, wall, 0.06), point(lip, -wall, C.RAMP_HEIGHT), point(lip, wall, C.RAMP_HEIGHT)]
 		for k in [0, 1, 2, 1, 3, 2]:
 			st.add_vertex(quad[k])
+		Art.kicker(self, st, foot, lip, wall)
 		var gap := j + C.RAMP_SAMPLES
 		var dark := road_color.darkened(0.3)
 		_ribbon(st, [-wall, 0.3 - C.JUMP_RISE], [wall, 0.3 - C.JUMP_RISE], gap_color, gap, C.WATER_SAMPLES)
@@ -322,23 +343,42 @@ func _mesh() -> void:
 		var mid := samples[(gap + C.WATER_SAMPLES / 2) % n]
 		var hoop := MeshInstance3D.new()
 		var ring := TorusMesh.new()
+		ring.rings = 40
+		ring.ring_segments = 8
 		ring.inner_radius = C.HOOP_RADIUS - 1.3
 		ring.outer_radius = C.HOOP_RADIUS + 1.3
 		var gold := StandardMaterial3D.new()
-		gold.albedo_color = Color("ffd23f")
+		gold.albedo_color = Color("ffc42f")
+		gold.emission_enabled = true
+		gold.emission = Color("9a4b11")
 		ring.material = gold
 		hoop.mesh = ring
 		hoop.position = Vector3(mid.x, mid.y + 4.0, mid.z)
 		hoop.rotation = Vector3(PI / 2.0, atan2(mid.tx, mid.tz), 0.0)  # stood up, facing along the road
 		extras.append(hoop)
+		var target := MeshInstance3D.new()
+		var sweet := TorusMesh.new()
+		sweet.inner_radius = C.TARGET_RADIUS - .27
+		sweet.outer_radius = C.TARGET_RADIUS + .27
+		sweet.rings = 32
+		sweet.ring_segments = 6
+		var light := StandardMaterial3D.new()
+		light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		light.albedo_color = Color("55ffdf")
+		sweet.material = light
+		target.mesh = sweet
+		target.position = point(mid, 0.0, C.TARGET_HEIGHT)
+		target.rotation = hoop.rotation
+		extras.append(target)
 	# The gantry over the start line: two posts and a banner with the game's name on both faces.
 	var line := samples[0]
+	Art.gate(self, st, line, wall)
 	var banner := MeshInstance3D.new()
 	var board := BoxMesh.new()
 	board.size = Vector3(2.0 * wall + 4.0, (2.0 * wall + 4.0) / 8.0, 1.2)
-	var red := StandardMaterial3D.new()
-	red.albedo_color = Color("ff6f61")
-	board.material = red
+	var gantry := StandardMaterial3D.new()
+	gantry.albedo_color = Art.INK
+	board.material = gantry
 	banner.mesh = board
 	banner.position = Vector3(line.x, line.y + C.GANTRY_HEIGHT, line.z)
 	banner.rotation.y = atan2(line.tx, line.tz)
@@ -347,7 +387,7 @@ func _mesh() -> void:
 		words.text = "NARDY RACING"
 		words.font_size = 160
 		words.outline_size = 24
-		words.pixel_size = board.size.y / 240.0
+		words.pixel_size = board.size.y / 308.0
 		words.position.z = face * 0.65
 		words.rotation.y = 0.0 if face > 0.0 else PI
 		banner.add_child(words)
@@ -358,6 +398,7 @@ func _mesh() -> void:
 		pole.top_radius = 1.0
 		pole.bottom_radius = 1.2
 		pole.height = C.GANTRY_HEIGHT
+		pole.material = gantry
 		post.mesh = pole
 		post.position = point(line, side * (wall + 1.5), C.GANTRY_HEIGHT / 2.0)
 		extras.append(post)
@@ -387,10 +428,6 @@ func _mesh() -> void:
 			leg.position = Vector3(s.x, (s.y - 2.0) / 2.0, s.z)
 			leg.rotation.y = atan2(s.tx, s.tz)
 			extras.append(leg)
-	_mask = _hole  # (no strip hangs over the gap after a jump)
-	for p in pads:
-		_ribbon(st, [p.offset - C.PAD_WIDTH / 2.0, 0.05], [p.offset + C.PAD_WIDTH / 2.0, 0.05], Color("ffd23f"), p.index, C.PAD_SAMPLES)
-		_ribbon(st, [p.offset - C.PAD_WIDTH / 4.0, 0.056], [p.offset + C.PAD_WIDTH / 4.0, 0.056], Color("ff9d3c"), p.index, C.PAD_SAMPLES, 1)
 	_mask = []
 	for t in tunnels:
 		# A round arch of flat panels from one wall over to the other, with darker ribs inside and a pale frame at each mouth.
@@ -400,6 +437,8 @@ func _mesh() -> void:
 			var b := _arch(PI * (k + 1) / steps, wall)
 			_ribbon(st, a, b, tunnel_color, t.index, t.length)
 			_ribbon(st, [a[0] * 0.995, a[1] - 0.05], [b[0] * 0.995, b[1] - 0.05], tunnel_color.darkened(0.3), t.index, t.length, 2)
+			if k in [1, 4, 5, 8]:
+				_ribbon(st, [a[0]*.98, a[1]-.19], [b[0]*.98,b[1]-.19], lamp_color, t.index, t.length, 3)
 			for end in [t.index, t.index + t.length - 1]:
 				_ribbon(st, [a[0] * 1.07, a[1] * 1.07], [b[0] * 1.07, b[1] * 1.07], Color("fff4e0"), end, 1)
 	# Start / finish: a checkered line two squares deep.
@@ -452,6 +491,17 @@ func _mesh() -> void:
 	built.mesh = st.commit()
 	built.material_override = look
 	add_child(built)  # no owner is set, so the editor does not save it into the scene file
+	Art.deck(self, roads, built)
+	Art.dress(self, built, roads)
+	for p in pads:
+		p.material = Art.strip(self, built, samples, p.index, C.PAD_SAMPLES, C.PAD_WIDTH*.5,
+			Color("26ebfc") if p.sweep else Color("ff9714"))
+		p.material.set_shader_parameter("offset", pad_offset(p, 0.0))
+	for b in branches:
+		if b.pad >= 0:
+			Art.strip(self, built, b.samples, b.pad, C.PAD_SAMPLES, C.PAD_WIDTH*.5, Color("ff9714"))
+		if b.lift > 0.0:
+			Art.strip(self, built, b.samples, 0, C.SKY_PAD_SAMPLES-1, b.width*.5, Color("ff3997"))
 	for extra in extras:
 		built.add_child(extra)
 	# Hazards: a mover's model (the race moves it), or a zone's patch on the road (the race fades it when off) with its model at the roadside.
@@ -466,14 +516,22 @@ func _mesh() -> void:
 			continue
 		var paint := SurfaceTool.new()
 		paint.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_ribbon(paint, [-half, 0.055], [half, 0.055], Color.WHITE, h.index, h.length, 1)  # in bands across the road, so it reads as a marking and the road shows between
+		for i in h.length:
+			for k in [0, 1, 2, 1, 3, 2]:
+				var j: int = i + (k >> 1)
+				var x := half if k % 2 else -half
+				paint.set_uv(Vector2(x, j * C.SAMPLE_SPACING))
+				paint.add_vertex(point(samples[(h.index + j) % n], x, .075))
 		var patch := MeshInstance3D.new()
 		patch.mesh = paint.commit()
-		var tint := StandardMaterial3D.new()
-		tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		tint.cull_mode = BaseMaterial3D.CULL_DISABLED
-		tint.albedo_color = Color(h.color, 0.75)
+		var tint := ShaderMaterial.new()
+		tint.shader = preload("res://scripts/hazard.gdshader")
+		tint.set_shader_parameter("paint", h.color)
+		tint.set_shader_parameter("wind", h.push)
+		tint.set_shader_parameter("burner", h.model == "burner")
+		tint.set_shader_parameter("safe_half", C.SAFE_HALF)
+		tint.set_shader_parameter("safe_center", clear_lane(h, 0.0))
+		tint.set_shader_parameter("strength", .78 if zone_on(h, 0.0) else .07)
 		patch.material_override = tint
 		built.add_child(patch)
 		hazard_looks.append(patch)
@@ -485,6 +543,11 @@ func _mesh() -> void:
 				post.position = point(s, side * (half + C.OFFROAD_MARGIN / 2.0))
 				post.rotation.y = atan2(-side * s.nx, -side * s.nz)  # facing the road
 				built.add_child(post)
+
+
+## The clear lane drifts across a zone. Its position uses the same race clock as the active interval.
+func clear_lane(h: Dictionary, time: float) -> float:
+	return (width * .5 - C.SAFE_HALF - 2.0) * sin(h.index + .48 * time)
 
 
 ## Where a mover hazard is at a given race time, as Vector2(x, z). It depends only on the time,

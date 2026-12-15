@@ -34,6 +34,23 @@ var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree wh
 var _icons: Array = []  ## the held item's picture: one by the HUD text and one on the Item button
 var _lines: ColorRect  ## the anime speed-line overlay
 var _map  ## the minimap (a minimap.gd control), top right during a race
+var _route_map  ## course thumbnail in the track picker
+var _route_title: Label
+var _route_tip: Label
+const COURSES := {
+	"kitchen": ["Countertop Circuit", "Stay between the mint lines when the burners flare."],
+	"living": ["Sofa Slalom", "Watch the red dots. The vacuums run against traffic."],
+	"bath": ["Bubble Bend", "Follow the clear lane through the soap to keep your grip."],
+	"backyard": ["Sprinkler Sprint", "Cut through the dry lane when the sprinklers turn on."],
+	"bedroom": ["Pillow Peaks", "Bounce off a pillow or drift around it to stay grounded."],
+	"attic": ["Rafter Run", "Weave between the swinging webs to keep your speed."],
+	"cafe": ["Espresso Esses", "Pick your line early. Coffee spills send you sideways."],
+	"vet": ["Clinic Chicane", "Time the crossing to slip past the swaying syringes."],
+	"laundry": ["Spin Cycle", "Follow the mint lines to dodge the dryer gusts."],
+	"petstore": ["Aquarium Dash", "Watch for hamster balls rolling into your lane."],
+	"salon": ["Blowout Boulevard", "The arrows show which way the dryers will push you."],
+	"alley": ["Midnight Alley", "Weave past the rats and grab the inside shortcuts."],
+}
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
 var _address: LineEdit  ## the game server's address
@@ -105,7 +122,8 @@ func _ready() -> void:
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color.WHITE
-	_env.ambient_light_energy = 0.7
+	_env.ambient_light_energy = 0.61
+	sun.light_energy = 0.77
 	var world := WorldEnvironment.new()
 	world.environment = _env
 	add_child(world)
@@ -302,6 +320,28 @@ func _build_ui() -> void:
 	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
 		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
 	_choice_row(column, "Track", "track", track_ids(), func(id): return id.capitalize())
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(Color("282338"), 14))
+	column.add_child(card)
+	var route := HBoxContainer.new()
+	route.add_theme_constant_override("separation", 14)
+	card.add_child(route)
+	_route_map = Minimap.new()
+	_route_map.custom_minimum_size = Vector2(104, 94)
+	route.add_child(_route_map)
+	var info := VBoxContainer.new()
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	route.add_child(info)
+	_route_title = _label(21, 0)
+	_route_tip = _label(17, 0)
+	_route_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(_route_title)
+	info.add_child(_route_tip)
+	var key := _label(16, 0)
+	key.text = "Cyan boosts move   /   Pink pads launch   /   Mint rings boost landings"
+	key.add_theme_color_override("font_color", Color("9ce6da"))
+	info.add_child(key)
 	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
 	var head := Label.new()
 	head.text = "Play with friends"
@@ -489,6 +529,10 @@ func _show_track() -> void:
 		track.queue_free()
 	track = load("res://tracks/%s.tscn" % choice.track).instantiate()
 	add_child(track)  # its _ready builds the road
+	_env.fog_enabled = true
+	_env.fog_density = .00112
+	_env.fog_light_color = track.sky_color
+	_env.fog_sky_affect = .14
 	_sky.sky_horizon_color = track.sky_color
 	_sky.ground_horizon_color = track.sky_color
 	_sky.ground_bottom_color = track.sky_color
@@ -521,6 +565,12 @@ func _clear_race() -> void:
 func show_menu() -> void:
 	_clear_race()
 	_show_track()
+	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
+	_route_map.preview = track
+	_route_map.queue_redraw()
+	_route_title.text = "%s   •   %.2f km   •   %d laps" % [detail[0], track.samples.size() * C.SAMPLE_SPACING / 1000.0, C.LAPS]
+	_route_title.add_theme_color_override("font_color", track.lamp_color.lightened(.25))
+	_route_tip.text = detail[1]
 	_preview = Node3D.new()
 	_preview.set_script(Kart)
 	add_child(_preview)
@@ -567,10 +617,11 @@ func _process(delta: float) -> void:
 		_orbit += dt * 0.25
 		var s: Dictionary = track.samples[0]
 		var centre := Vector3(s.x, s.y, s.z)
-		_cam.position = centre + Vector3(cos(_orbit) * 11.0, 4.5, sin(_orbit) * 11.0)
+		var view_angle := atan2(float(s.tx), float(s.tz)) + 0.17 + _orbit
+		_cam.position = centre + Vector3(sin(view_angle) * 7.4, 3.75, cos(view_angle) * 7.4)
 		_cam.look_at(centre + Vector3.UP * 1.6)
 		_cam.fov = C.CAM_FOV
-		_cam.h_offset = -4.0 if get_viewport().get_visible_rect().size.x >= 900.0 else 0.0  # into the space beside the menu
+		_cam.h_offset = -3.4 if get_viewport().get_visible_rect().size.x >= 900.0 else 0.0  # into the space beside the menu
 		_preview.speed = 6.0
 		_preview.draw(dt)
 	_frames += 1
@@ -615,7 +666,14 @@ func _race_frame(dt: float) -> void:
 	if finished:
 		var turn: float = kart.heading + PI + since * 0.5
 		want = base + Vector3(sin(turn), 0.0, cos(turn)) * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT * 0.8
+	# Look down the slope before a descent. Limit lag so boosting does not bury the camera in a crest.
+	if not finished:
+		var grade := clampf(kart.grade, -.38, .38)
+		want.y -= grade * C.CAM_DISTANCE * .65
 	_cam.position = _cam.position.lerp(want, 1.0 - exp(-C.CAM_FOLLOW * dt))
+	if not finished:
+		_cam.position = want + (_cam.position-want).limit_length(4.0)
+		_cam.position.y = maxf(_cam.position.y, want.y - .65)
 	_shake = maxf(0.0, _shake - dt * 3.0)
 	_cam.position += Vector3(randf() - 0.5, randf() - 0.5, 0.0) * _shake * C.SHAKE * 2.0
 	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else forward * C.CAM_LOOK_AHEAD))
@@ -629,7 +687,10 @@ func _race_frame(dt: float) -> void:
 	var speedy := 0.8 if kart.boost_time > 0.0 else clampf((absf(kart.speed) / C.MAX_SPEED - C.SPEED_LINES_FROM) / (1.0 - C.SPEED_LINES_FROM), 0.0, 1.0) * 0.25
 	_lines.material.set_shader_parameter("strength", 0.0 if kart.finish_time >= 0.0 else speedy)
 	for k in race.karts:  # a kart the camera is all but inside is hidden, so it never fills the screen
-		k.visible = k == kart or k.position.distance_to(_cam.position) > C.CAM_HIDE_WITHIN
+		var relative: Vector3 = k.position - kart.position
+		var behind := relative.dot(forward) < -1.0
+		var blocking := behind and absf(relative.dot(_cam.global_basis.x)) < 1.95 and relative.length() < 10.0
+		k.visible = k == kart or ((finished or not blocking) and k.position.distance_to(_cam.position) > C.CAM_HIDE_WITHIN)
 	var pace := minf(absf(kart.speed) / C.MAX_SPEED, 1.0)
 	var boosting: bool = kart.boost_time > 0.0
 	_cam.fov = lerpf(_cam.fov, C.CAM_BOOST_FOV if boosting else lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace), 1.0 - exp(-5.0 * dt))
@@ -691,6 +752,10 @@ func _race_frame(dt: float) -> void:
 		if now: _sound.play("fall"))
 	_when("sky", kart.branch >= 0 and track.branches[kart.branch].lift > 0.0 and kart.vy > 0.0, func(_b, now) -> void:
 		if now: _sound.play("launch"))
+	_when("rings", kart.perfect_landings, func(_b, now) -> void:
+		if now > 0 and not finished:
+			_banner = "PERFECT LANDING!"
+			_banner_time = .88)
 	_when("lap", lap, func(_b, now) -> void:
 		if finished:
 			return

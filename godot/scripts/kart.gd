@@ -26,6 +26,8 @@ var branch := -1  ## which shortcut or skyway the kart is on (index into track.b
 var branch_at := 0  ## on a branch, the nearest branch sample
 var surface := INF  ## height of the road under the kart at the last step (m), to notice it rising or dropping away
 var vy := 0.0  ## upward speed (m/s)
+var perfect := false  ## crossed the centre ring on this flight
+var perfect_landings := 0
 var ramped := false  ## in the air from a jump ramp, so a clean landing can be rewarded
 var rescued := false  ## put back after falling into a gap, until it has landed beyond one
 var speed_mult := 1.0  ## top-speed multiplier set by the race: bot skill and catch-up
@@ -61,6 +63,7 @@ var zoomies_time := 0.0  ## seconds left of Zoomies
 
 var _body: Node3D  ## the part that leans and swings
 var _rider: Node3D  ## the cat
+var _tail: Node3D
 var _wheels: Array = []  ## one [steer node, spin node, is front] per wheel
 
 
@@ -90,7 +93,7 @@ static func charge_level(time: float) -> int:
 
 
 ## Advances the kart by dt seconds. input: { steer: -1..1 (+ is right), brake: bool, drift: bool }.
-func step(input: Dictionary, dt: float) -> void:
+func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	steer += clampf(input.steer - steer, -C.STEER_RESPONSE * dt, C.STEER_RESPONSE * dt)
 
 	# Drift: starts when Drift is held while steering, pays out a boost on release.
@@ -117,8 +120,11 @@ func step(input: Dictionary, dt: float) -> void:
 
 	# Slide: the direction of travel chases the heading; slowly while drifting.
 	var slip := wrapf(heading - travel, -PI, PI)
-	if y == 0.0:  # no grip in the air
+	if y == 0.0:
 		travel += slip * (1.0 - exp(-(C.DRIFT_GRIP if drift_dir != 0 else C.GRIP) * grip_mult * dt))
+	elif ramped:
+		# In the air, steering can trim the flight path without the grip of the road.
+		travel += clampf(slip * 2.8, -0.77, 0.77) * dt
 
 	# Speed.
 	var boosting := boost_time > 0.0
@@ -187,6 +193,11 @@ func step(input: Dictionary, dt: float) -> void:
 			if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.WATER_SAMPLES):
 				in_gap = true
 				gap_jump = j
+				var target: int = j + C.RAMP_SAMPLES + C.WATER_SAMPLES / 2
+				if ramped and (track_index == target % track.samples.size() or (before == target - 1 and track_index == target + 1)):
+					var delta_y: float = y + 1.0 - C.TARGET_HEIGHT - lateral * s.slope
+					if Vector2(lateral, delta_y).length() <= C.TARGET_RADIUS:
+						perfect = true
 	if y != 0.0 or vy > 0.0:
 		y += vy * dt
 		vy -= C.GRAVITY * dt
@@ -205,8 +216,11 @@ func step(input: Dictionary, dt: float) -> void:
 			y = 0.0
 			vy = 0.0
 			if ramped and not in_gap:
-				boost_time = maxf(boost_time, C.LAND_BOOST_TIME)  # cleared the gap: landing boost
+				boost_time = maxf(boost_time, C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME)
+				if perfect:
+					perfect_landings += 1
 				rescued = false
+			perfect = false
 			ramped = false
 	elif on and on.lift > 0.0 and branch_at < C.SKY_PAD_SAMPLES:
 		vy = C.SKY_JUMP  # a skyway's spring pad
@@ -248,7 +262,7 @@ func step(input: Dictionary, dt: float) -> void:
 				boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
 		else:
 			for p in track.pads:
-				if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - p.offset) < C.PAD_WIDTH / 2.0:
+				if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - track.pad_offset(p, race_time)) < C.PAD_WIDTH / 2.0:
 					boost_time = maxf(boost_time, C.PAD_BOOST_TIME)
 
 	# Progress round the lap, allowing for crossing the start line either way.
@@ -265,7 +279,7 @@ func step(input: Dictionary, dt: float) -> void:
 ## edges, swerve round moving hazards, and drift when the turn needed is sharp. Returns the same shape as player input.
 func bot_input(time := -1.0) -> Dictionary:
 	var n: int = track.samples.size()
-	var ahead := C.BOT_LOOK_AHEAD
+	var ahead := clampi(roundi(speed * 0.23), 8, C.BOT_LOOK_AHEAD)
 	var lap := int(floor(progress / n))
 	var on = track.branches[branch] if branch >= 0 else null
 	var next = on  # the branch it is on, or the one it is about to enter
@@ -302,14 +316,32 @@ func bot_input(time := -1.0) -> Dictionary:
 				dodge = -C.BOT_DODGE if right_by >= 0.0 else C.BOT_DODGE  # steer to the side it is not on
 	var wheel := clampf(-diff * C.BOT_STEER_GAIN + away + dodge, -1.0, 1.0)
 	var drift: bool = signf(wheel) == drift_dir if drift_dir != 0 else absf(diff) > C.BOT_DRIFT_ANGLE
-	return { "steer": wheel, "brake": false, "drift": drift }
+	# Brake into hairpins, then accelerate through the exit. Never brake into a jump.
+	var brake := false
+	if not next and y == 0.0 and speed > 34.0:
+		var safe := INF
+		for distance in [3, 7, 11, 15, 20]:
+			var curvature: float = track.samples[(track_index + distance) % n].curvature
+			var bend_speed := 1.04 * turn_mult / maxf(0.001, curvature)
+			safe = minf(safe, sqrt(bend_speed * bend_speed + 2.0 * C.BRAKE_DECEL * C.SAMPLE_SPACING * (distance - 3)))
+		brake = speed > safe and not track.jumps.any(func(j): return posmod(j - track_index, n) < 24)
+		if brake:
+			drift = false
+	if absf(off) > 0.85 and y == 0.0 and speed > 48.0 and not track.jumps.any(func(j): return posmod(j - track_index, n) < 24):
+		brake = true
+		drift = false
+	return { "steer": wheel, "brake": brake, "drift": drift }
 
 
 ## Moves the model to match the physics. dt is only used to smooth the leaning and to spin the wheels.
 func draw(dt: float) -> void:
 	var ease := 1.0 - exp(-10.0 * dt)
 	position = Vector3(x, track.ground_y(x, z, track_index, branch) + y, z)
-	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, 0.0, ease))
+	var sample: Dictionary = track.samples[track_index] if branch < 0 else track.branches[branch].samples[branch_at]
+	var roll := -atan(float(sample.slope)) if y == 0.0 else 0.0
+	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, roll, ease))
+	if _tail:
+		_tail.rotation.y = sin(Time.get_ticks_msec() * 0.006 + lane) * 0.24 - steer * 0.35
 	_body.rotation.y = stun_time * 14.0 if stun_time > 0.0 else lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)  # spins while spun out
 	_body.rotation.z = steer * C.BODY_ROLL
 	_rider.rotation.z = lerpf(_rider.rotation.z, sin(Time.get_ticks_msec() / 40.0) * 0.5 if stun_time > 0.0 else -steer * 0.3, ease)  # flails when spun out
@@ -357,6 +389,7 @@ func _build(cat_id: String, kart_id: String) -> void:
 	_rider.position.y = C.CAT_SEAT
 	_body.add_child(_rider)
 	_rider.add_child(Models.fitted("cat-" + cat_id, C.CAT_HEIGHT, "y"))
+	_tail = _rider.find_child("Tail", true, false)
 	# Extras that show the kart's state.
 	_shadow = _part(CylinderMesh.new(), Color(0, 0, 0, 0.28), self)
 	_shadow.mesh.top_radius = 1.9
@@ -428,13 +461,7 @@ func _build(cat_id: String, kart_id: String) -> void:
 	ball.material = puff
 	_smoke.mesh = ball
 	add_child(_smoke)
-	var tyre := CylinderMesh.new()
-	tyre.top_radius = C.WHEEL_RADIUS
-	tyre.bottom_radius = C.WHEEL_RADIUS
-	tyre.height = C.WHEEL_WIDTH
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color("2b2b2b")
-	tyre.material = rubber
+	var wheel_scene := preload("res://models/wheel-tour.glb")
 	for side in [-1.0, 1.0]:
 		for end in [1.0, -1.0]:
 			var steer_node := Node3D.new()
@@ -442,18 +469,9 @@ func _build(cat_id: String, kart_id: String) -> void:
 			_body.add_child(steer_node)
 			var spin := Node3D.new()
 			steer_node.add_child(spin)
-			var wheel := MeshInstance3D.new()
-			wheel.mesh = tyre
-			wheel.rotation.z = PI / 2.0  # the cylinder's axis lies across the kart
+			var wheel := wheel_scene.instantiate()
+			Models._toon(wheel)
 			spin.add_child(wheel)
-			var bar := MeshInstance3D.new()  # a pale bar across the hub, so the spinning shows
-			var bar_mesh := BoxMesh.new()
-			bar_mesh.size = Vector3(C.WHEEL_WIDTH + 0.1, C.WHEEL_RADIUS * 1.6, 0.16)
-			var pale := StandardMaterial3D.new()
-			pale.albedo_color = Color("fff4e0")
-			bar_mesh.material = pale
-			bar.mesh = bar_mesh
-			spin.add_child(bar)
 			_wheels.append([steer_node, spin, end > 0.0])
 
 
