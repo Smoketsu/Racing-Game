@@ -25,7 +25,7 @@ func _init() -> void:
 			else:
 				race.setup(track, "nardy", "box", false)
 			for k in race.karts:
-				check(k.precision_exits and not k.passing and not k.landing_drifts, id+" defaults")
+				check(k.precision_exits and (k.passing==null)==trial and k.landing_drifts, id+" defaults")
 			race.free()
 		track.free()
 	kitchen = load("res://tracks/kitchen.tscn").instantiate()
@@ -122,7 +122,6 @@ func landing(fps: int, action: String, toaster: bool) -> void:
 	else:
 		k.setup(kitchen,"nardy","box",kitchen.jumps[0]-5,0,false)
 		k.speed = 54
-	k.landing_drifts = true
 	var side := -1 if action=="left" else 1
 	var ready := false
 	var flew := false

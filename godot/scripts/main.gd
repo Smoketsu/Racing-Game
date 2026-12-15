@@ -17,6 +17,7 @@ extends Node3D
 ##   --server       run as the multiplayer server (use with --headless): see net.gd
 
 const C = preload("res://scripts/config.gd")
+const BoostChain = preload("res://scripts/boost_chain.gd")
 const Lab = preload("res://scripts/drift_lab.gd")
 const Race = preload("res://scripts/race.gd")
 const Kart = preload("res://scripts/kart.gd")
@@ -552,12 +553,13 @@ func _build_lab_picker(layer: CanvasLayer) -> void:
 	list.add_child(heading)
 	var key := "Drift" if _touch else "Space"
 	for spec in [
+		[Lab.Mode.CHAINS,"Boost chains", "Solo   •   Land a trick, then release a charged drift to link boosts.", "8ce0ff"],
 		[Lab.Mode.SLINGSHOT,"Slingshot", "8 karts   •   Follow the leader. Steer out when the trails appear.", "88f3db"],
 		[Lab.Mode.LANDING,"Landing drifts", "Solo   •   Trick, release, then turn and hold "+key+" on mint.", "ffd27c"],
 		[Lab.Mode.PRECISION,"Drift exits", "Solo   •   Compare Precision and Classic at Toast Express.", "cbbaff"]]:
 		var mode: Lab.Mode = spec[0]
 		var button := _button("",Color(spec[3]))
-		button.custom_minimum_size = Vector2(874,109)
+		button.custom_minimum_size = Vector2(874,97)
 		button.pressed.connect(func() -> void: start_race(true,mode))
 		list.add_child(button)
 		_lab_choices[mode] = button
@@ -565,7 +567,7 @@ func _build_lab_picker(layer: CanvasLayer) -> void:
 			var label := _label(30 if line==1 else 23,0)
 			label.add_theme_color_override("font_color",Color("282134"))
 			label.text = spec[line]
-			label.position = Vector2(28,11 if line==1 else 57)
+			label.position = Vector2(28,6 if line==1 else 49)
 			button.add_child(label)
 	var back := _button("Back to menu")
 	back.custom_minimum_size.y = 62
@@ -664,6 +666,17 @@ func _net_selftest() -> void:
 				for k in race.karts:
 					lines.append("%s %d %d place %d bot %s" % [k.cat_id, roundi(k.x / 10.0), roundi(k.z / 10.0), k.place, k.is_bot])
 				FileAccess.open(_nettest_files[1], FileAccess.WRITE).store_string("\n".join(lines))
+				# Let the server hand the departing seat to a bot before
+				# closing the other socket in this two-client self-test.
+				set_process(false)
+				if _nettest == "join":
+					await get_tree().create_timer(.75).timeout
+				net.leave()
+				_clear_race()
+				for player in _sound.get_children():
+					if player is AudioStreamPlayer:
+						player.stop()
+				await get_tree().create_timer(.4).timeout
 				get_tree().quit()
 
 
@@ -833,7 +846,9 @@ func start_race(trial := false, mode := Lab.Mode.OFF) -> void:
 	elif trial or lab:
 		race.setup_trial(track,choice.cat,choice.kart)
 		race.karts[0].precision_exits = _lab.mode != Lab.Mode.CLASSIC
-		race.karts[0].landing_drifts = _lab.mode == Lab.Mode.LANDING
+		race.karts[0].landing_drifts = _lab.mode != Lab.Mode.STANDARD
+		if _lab.mode == Lab.Mode.CHAINS:
+			race.karts[0].chain = BoostChain.new()
 		_buttons.item.hide()
 	else:
 		race.setup(track, choice.cat, choice.kart, true, _start_at)
@@ -1022,8 +1037,10 @@ func _race_frame(dt: float) -> void:
 		if _lab.mode != Lab.Mode.OFF:
 			_place.add_theme_font_size_override("font_size", 26)
 			_place.text = "Drive Lab  ·  " + _lab.title(_lab.mode)
-			if kart.landing_drifts:
+			if _lab.mode == Lab.Mode.LANDING:
 				_place.text = "Landing drifts   %d / %d" % [kart.landing_count,kart.tricks_landed]
+			if kart.chain:
+				_place.text = "Boost chains   •   Best %d / 3" % kart.chain.best
 			var split := _lab.observe(kart, race.time)
 			if not split.is_empty():
 				_banner = split
@@ -1058,6 +1075,10 @@ func _race_frame(dt: float) -> void:
 		_banner = "Pull down + Trick to backflip" if _touch else "Down + Space to backflip"
 		if _lab.mode == Lab.Mode.LANDING:
 			_banner = "Trick, then release   •   Turn and hold on mint"
+		elif kart.chain:
+			_banner = "Trick, land, then drift to blue and release"
+		elif _lab.mode == Lab.Mode.BASELINE:
+			_banner = "Same controls   •   Regular boost and coasting"
 		elif _lab.mode == Lab.Mode.PRECISION:
 			_banner = "Release on sparks   •   Turn for grip, centre for boost"
 		elif _lab.mode == Lab.Mode.CLASSIC:
@@ -1097,8 +1118,10 @@ func _race_frame(dt: float) -> void:
 				lines.append(("New best    " if _new_best else "Best    ")+lap_stamp(_best))
 			else:
 				lines[0] = "Drive Lab   •   "+_lab.title(_lab.mode)+"   •   "+C.KART_INFO[choice.kart].name
-				if kart.landing_drifts:
+				if _lab.mode == Lab.Mode.LANDING:
 					lines.append("Landing drifts   %d   /   %d tricks landed" % [kart.landing_count,kart.tricks_landed])
+				elif kart.chain:
+					lines.append("Best chain   %d / 3      Links   %d      Extra boost   %.2f s" % [kart.chain.best,kart.chain.links,kart.chain.bonus_time])
 				elif kart.precision_exits:
 					lines.append("Tight exits   %d      Full boosts   %d" % [kart.tight_exits, kart.long_exits])
 				lines.append("")
@@ -1176,6 +1199,11 @@ func _race_frame(dt: float) -> void:
 		_when("landing drift",kart.landing_count,func(_b,_now) -> void:
 			_banner = "LANDING DRIFT!"
 			_banner_time = .85)
+	if kart.chain:
+		_when("links",kart.chain.links,func(_b,_now) -> void:
+			_banner = "TRIPLE BOOST!" if kart.chain.count==3 else "DOUBLE BOOST!"
+			_banner_time = .83
+			_sound.play("triple" if kart.chain.count==3 else "double"))
 	_was.paid = kart.tricks_landed
 	_when("lap", lap, func(_b, now) -> void:
 		if finished:

@@ -142,8 +142,7 @@ func srv_state(values: Array) -> void:
 	for i in values.size():
 		kart.set(Race.PHYSICS[i], values[i])
 	# Zone contact depends on lane position as well as lap progress.
-	var s: Dictionary = track.samples[index]
-	kart.lateral = (kart.x - s.x) * s.nx + (kart.z - s.z) * s.nz
+	kart.sync_lane()
 	var n: int = track.samples.size()
 	var moved := index - before  # progress is counted here, from the reports
 	if moved > n / 2:
@@ -284,5 +283,7 @@ func cl_snapshot(snap: Dictionary) -> void:
 func cl_nudge(pairs: Array) -> void:
 	if main.race and not main.race.authority:
 		for pair in pairs:
-			if pair[0] in ["boost_time", "vy", "impact", "recoil"]:
+			if pair[0] == "clear_draft" and main.kart.passing:
+				main.kart.passing.clear(main.kart)
+			elif pair[0] in ["boost_time", "vy", "impact", "recoil"]:
 				main.kart.set(pair[0], pair[1])

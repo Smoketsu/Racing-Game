@@ -54,7 +54,6 @@ func setup_passing(on_track, cat: String, kart_id: String, instant: bool, models
 	setup(on_track,cat,kart_id,models)
 	for i in karts.size():
 		var k = karts[i]
-		k.passing = Passing.new()
 		k.passing.instant = instant
 		var back := 22 if i==0 else (19 if i==1 else 25+(i-2)/2*3)
 		var side := 0.0 if i<2 else (-5.0 if i%2 else 5.0)
@@ -111,6 +110,8 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		k.place = row + 1
 		k.is_bot = d.bot
 		k.remote = d.remote
+		if not trial:
+			k.passing = Passing.new()
 		if d.bot:
 			k.lane = (float((i * 3) % count) / maxi(1, count - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
 		k.skill = d.skill * (1.0 + (stats.speed - 3) * C.SPEED_PER_STAT)  # the kart's Speed stat folds into the driver's top speed
@@ -172,7 +173,11 @@ static func hit(k, effect: String) -> void:
 	if k.shield_time > 0.0:
 		k.shield_time = 0.0  # the shield absorbs one hit
 		return
-	if k.passing:
+	if k.chain:
+		k.chain.clear()
+	if k.remote:
+		k.nudges.append(["clear_draft", true])
+	elif k.passing:
 		k.passing.clear(k)
 	match effect:
 		"stun": k.stun_time = C.HIT_STUN_TIME
@@ -238,31 +243,14 @@ func _zones_around(k) -> Array:
 			and absf(k.lateral - track.clear_lane(h, time)) >= C.SAFE_HALF)
 
 
-## A short, widening wake, measured in the leading kart's direction.
-## Keep it on the same route so a bridge or parallel shortcut cannot tow you.
-func _draft(k, dt: float) -> void:
-	k.draft_lock = maxf(0.0, k.draft_lock - dt)
-	if k.draft_lock > 0.0 or k.boost_time > 0.0 or k.finish_time >= 0.0 or k.y != 0.0 or k.speed < 23.0 or k.offroad or k.stun_time > 0.0:
-		k.draft = 0.0
+## Each machine runs the draft for its own drivers only. The existing
+## snapshots already carry boost time and velocity for the other karts.
+func _passing_step(dt: float) -> void:
+	if trial:
 		return
-	var following := false
-	for leader in karts:
-		if leader == k or leader.branch != k.branch or leader.y != 0.0 or leader.speed < 20.0 or leader.finish_time >= 0.0:
-			continue
-		var gap := Vector2(leader.x-k.x, leader.z-k.z)
-		if gap.length_squared() > 26.0*26.0 or cos(leader.travel-k.travel) < .91:
-			continue
-		var forward := Vector2(sin(leader.travel), cos(leader.travel))
-		var ahead := gap.dot(forward)
-		if ahead > 3.15 and absf(forward.cross(gap)) < 2.0 + ahead*.088:
-			following = true
-			break
-	k.draft = k.draft + dt if following else maxf(0.0, k.draft - dt*2.6)
-	if k.draft >= C.DRAFT_SECONDS:
-		k.draft = 0.0
-		k.draft_lock = 2.25
-		k.boost_time = C.DRAFT_BOOST
-		k.draft_boosts += 1
+	for k in karts:
+		if not k.remote:
+			k.passing.step(k,karts,dt)
 
 
 ## Advances the whole race by dt seconds. `mine` is the player's input:
@@ -277,7 +265,7 @@ func step(mine: Dictionary, dt: float) -> void:
 	if not _launched:
 		_launched = true
 		if me >= 0 and start_grade > 0:
-			karts[me].boost_time = maxf(karts[me].boost_time, C.START_BOOST[start_grade])
+			karts[me].earn_boost(C.START_BOOST[start_grade])
 	time += dt
 	var n: int = track.samples.size()
 	var item_pressed: bool = mine.get("item", false) and not _item_was_down
@@ -321,8 +309,6 @@ func step(mine: Dictionary, dt: float) -> void:
 			control = { "steer": 0.0, "brake": false, "drift": false }  # spun out: no control
 		elif k.laser_time > 0.0:
 			control = { "steer": clampf(control.steer + k.laser_dir * C.LASER_PULL, -1.0, 1.0), "brake": control.brake, "drift": control.drift }
-		if not rolling:
-			_draft(k, dt)
 		k.step(control, dt, time)
 		if trial and k.finish_time < 0.0 and k.progress >= 0:
 			if _lap_start < 0:
@@ -336,6 +322,7 @@ func step(mine: Dictionary, dt: float) -> void:
 		if authority and k.finish_time < 0.0 and k.progress >= C.LAPS * n:
 			k.finish_time = time
 	if not authority:
+		_passing_step(dt)
 		_glide_objects(dt)
 		return  # everything below is decided by the server
 
@@ -407,18 +394,18 @@ func step(mine: Dictionary, dt: float) -> void:
 			var dist := gap.length()
 			if dist >= 2.0*C.KART_RADIUS or absf(ka.y-kb.y)>1.5 or _on_shelf(ka)!=_on_shelf(kb):
 				continue
-			if rolling:
-				ka.passing.contact(ka,kb)
-				kb.passing.contact(kb,ka)
+			for k in [ka,kb]:
+				if k.remote:
+					k.nudges.append(["clear_draft", true])
+				else:
+					k.passing.contact(k,kb if k==ka else ka)
 			_bump(ka, kb, gap, dist)
 			if ka.zoomies_time > 0.0 and kb.stun_time == 0.0:
 				hit(kb, "stun")
 			if kb.zoomies_time > 0.0 and ka.stun_time == 0.0:
 				hit(ka, "stun")
 
-	if rolling:
-		for k in karts:
-			k.passing.step(k,karts,dt)
+	_passing_step(dt)
 
 	# Positions: finishers by time, then everyone else by distance covered.
 	order = karts.duplicate()
@@ -490,6 +477,8 @@ func apply_snapshot(snap: Dictionary) -> void:
 		for j in fields.size():
 			if i != me or j >= PHYSICS.size():
 				karts[i].set(fields[j], snap.karts[i][j])
+		if karts[i].remote:
+			karts[i].sync_lane()
 	for i in mini(bags.size(), snap.bags.size()):
 		bags[i].respawn = snap.bags[i]
 	var known := {}

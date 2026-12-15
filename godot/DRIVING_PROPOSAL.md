@@ -1,9 +1,10 @@
 # Nardy Racing · Driving proposal
 
-**Precision is standard on all twelve courses.** The original Kitchen tuning
-is unchanged. Choose **Kitchen → Drive Lab** for two independent experiments
-or to compare drift exits with Classic. Both experiments use Precision.
-Normal races, multiplayer and Time Trial retain instant drafting and ordinary landings.
+**Precision, Slingshot and landing drifts are standard across all twelve courses.**
+The original Kitchen tuning is unchanged. Solo time trials have no rival to draft.
+The Kitchen Drive Lab keeps the earlier comparisons and adds a solo **Boost chains**
+test with momentum management. Use **Try Baseline** to run the same line with
+standard boost duration and coasting. Both modes keep Precision and landing drifts.
 
 In the automated fork test, a blue drift at full steering put the Cardboard Box
 1.33 m farther inside the bend than Classic after 0.4 seconds at 60 fps. At 20 fps
@@ -54,12 +55,43 @@ rate. These scripted starts measure how forgiving this particular pass is.
 In **Landing drifts**, tap Trick, release it and finish the rotation. When the
 tyre marks appear, turn and hold Drift again within the final 0.20 seconds of
 descent. The slide starts with zero charge at touchdown. The existing hoop,
-trick and landing rewards still apply. **Standard** uses regular landings.
+trick and landing rewards still apply. **Basic** turns off the landing drift for comparison.
 
 Releasing Drift, reversing steering, a stun or missing the pavement cancels
 the slide. Holding Trick throughout the jump cannot queue a drift. Try a
 straight landing and a right drift at Toast Express. Turning left points the
 kart away from the exit and may require braking to recover.
+
+## 4. Chain boosts and carry speed through the exit
+
+In Kitchen, use the first jump to start the chain. Trigger a trick, release
+the button, then steer right and hold Drift on mint. Release on blue sparks.
+Charge another drift through the bend and release to fill the third segment.
+A double and a triple each have a distinct sound and a visible cue.
+
+A good launch, a jump landing, a charged drift exit or a Treat Strip can each
+start or extend a chain. A perfect trick landing counts once. Crossing a strip
+over multiple frames also counts once. A second boost adds 0.18 seconds to
+the longer of the new boost and the time remaining. A third adds up to 0.30
+seconds. Bonus time can never raise the remaining duration above 2.15 seconds.
+Further boosts keep their normal value. Top speed and acceleration stay the same.
+
+After the boost expires, a smooth line gives up to 1.05 seconds to link the next
+one. While coasting above normal road speed, keeping the tyres aligned reduces
+drag by up to 58%. Hard steering or sideways slip spends that window faster.
+Hits, leaving the road, a spin or at least 0.15 seconds on the brake break the
+chain. The backflip input still works in the air.
+
+### Kitchen coasting check
+
+The Cardboard Box entered the finish straight at boost speed. The table shows
+speed in km/h 0.60 seconds after the boost ended. These measurements describe
+one exit in a scripted run. The fork splits in Drive Lab compare whole sections.
+
+| Frame rate | Baseline straight | Chains straight | Chains full steering |
+|---|---:|---:|---:|
+| 20 fps | 244.2 | 264.3 | 246.1 |
+| 60 fps | 244.2 | 264.3 | 246.6 |
 
 ## How to decide what ships
 
@@ -68,5 +100,6 @@ kart away from the exit and may require braking to recover.
 3. Repeat at 20 and 60 fps, with touch and keyboard. Preserve every existing launch and trick input. Reject changes that add a button, require a third finger or make one line consistently fastest.
 4. After the Kitchen test, run all six karts and every course, including bot races and multiplayer input checks, before changing the default handling.
 
-**Next decision** — does the passing cue give you enough time to choose a side on a phone?
-Can you land straight or start a drift deliberately on consecutive laps?
+**Next decision** — can you carry a triple boost around the first bend and still
+choose either route? Compare a pair of early blue releases with one longer drift.
+Watch whether the extra speed makes it harder to line up the toaster.

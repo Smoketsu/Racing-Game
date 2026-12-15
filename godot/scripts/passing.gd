@@ -1,5 +1,5 @@
 extends RefCounted
-## A single kart's Kitchen draft. Track the actual rival through charge,
+## A single kart's draft. Track the actual rival through charge,
 ## release and overtake. No charge or pass credit transfers to another kart.
 const C = preload("res://scripts/config.gd")
 const WINDOW := .65

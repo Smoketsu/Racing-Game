@@ -11,6 +11,8 @@ var amount := 0.0
 var _notice := ""
 var _time := 0.0
 var _grip := 0.0
+var _chain
+var _chain_text := ""
 
 
 func flash(words: String) -> void:
@@ -20,6 +22,7 @@ func flash(words: String) -> void:
 
 func reset() -> void:
 	_time = 0.0
+	_chain = null
 	visible = false
 
 
@@ -65,6 +68,20 @@ func update_drive(k, dt: float, touch: bool) -> void:
 	elif k.boost_time > 0.0:
 		message = "BOOST"
 		amount = k.boost_time
+	_chain = k.chain
+	if _chain:
+		_chain_text = "GET BOOST"
+		if _chain.count > 0:
+			if k.drift_dir != 0 and k.charge_level(k.drift_time)>0 and _chain.count<3:
+				_chain_text = "RELEASE"
+			elif _chain.carrying and _chain.grip < .35:
+				_chain_text = "EASE TURN"
+			elif _chain.carrying:
+				_chain_text = "COAST"
+			elif _chain.count == 3:
+				_chain_text = "MAX CHAIN"
+			else:
+				_chain_text = "LINK NEXT"
 	queue_redraw()
 
 
@@ -87,3 +104,16 @@ func _draw() -> void:
 			var end := span * clampf(amount, 0, 1)
 			var cost := end * _grip * C.EXIT_COST
 			draw_rect(Rect2(9+end-cost,40,cost,6), ICE)
+
+	if _chain:
+		# A second row keeps the countdown separate from drift charge.
+		var colour: Color = [Color("b5b3c5"),ICE,SUN,Color("dfadff")][_chain.count]
+		draw_colored_polygon(PackedVector2Array([Vector2(0,59),Vector2(288,59),Vector2(275,116),Vector2(0,116)]),INK)
+		for i in 3:
+			var x := 11.0+42.0*i
+			var filled: bool = i < _chain.count
+			draw_colored_polygon(PackedVector2Array([Vector2(x+7,66),Vector2(x+42,66),Vector2(x+35,94),Vector2(x,94)]),colour if filled else Color("534d70"))
+			draw_string(font,Vector2(x+13,87),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,16,20,INK if filled else Color.WHITE)
+		draw_string(font,Vector2(142,87),_chain_text,HORIZONTAL_ALIGNMENT_CENTER,128,19,colour)
+		draw_rect(Rect2(9,102,258,6),Color("544c69"))
+		draw_rect(Rect2(9,102,258*_chain.left/_chain.WINDOW,6),colour)
