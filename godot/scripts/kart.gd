@@ -29,7 +29,6 @@ var vy := 0.0  ## upward speed (m/s)
 var perfect := false  ## crossed the centre ring on this flight
 var perfect_landings := 0
 var ramped := false  ## in the air from a jump ramp, so a clean landing can be rewarded
-var rescued := false  ## put back after falling into a gap, until it has landed beyond one
 var speed_mult := 1.0  ## top-speed multiplier set by the race: bot skill and catch-up
 var lane := 0.0  ## bots only: where it likes to drive, metres left of the centre line
 var is_bot := false  ## the computer drives it
@@ -164,17 +163,29 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	surface = here
 	var half: float = (on.width if on else track.width) / 2.0
 	offroad = y == 0.0 and absf(lateral) > half
-	var limit: float = half + (on.margin if on else C.OFFROAD_MARGIN)
-	if s.get("air", false) or (rescued and ramped):
-		# In the open air after a skyway's spring pad, or on a second try at a jump after falling in:
-		# nothing solid here, and the kart is carried along the line of the road it is heading for.
+	var limit: float = half + (on.margin if on else C.OFFROAD_MARGIN) - C.KART_RADIUS
+	var upper: bool = s.get("high", false)
+	var spring: bool = on != null and on.lift > 0.0 and branch_at < C.SKY_PAD_SAMPLES
+	if (spring or upper) and (y != 0.0 or vy > 0.0) and not ramped and branch_at < C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES + 19:
+		# Keep a spring launch clear of the lip, even with the brake held.
+		# Follow the curve until touchdown, then release steering to the driver.
+		speed = clampf(speed, C.SKY_LAUNCH_SPEED, C.MAX_SPEED)
 		var pull := 1.0 - exp(-C.SKY_GUIDE * dt)
-		heading = atan2(s.tx, s.tz)
-		travel = heading
+		var next: Dictionary = on.samples[mini(branch_at + 2, on.samples.size()-1)]
+		heading = atan2(next.tx, next.tz) - .10 * steer
+		travel = atan2(next.x - s.x, next.z - s.z) - .09 * steer
 		x -= s.nx * lateral * pull
 		z -= s.nz * lateral * pull
 		lateral -= lateral * pull
-	elif absf(lateral) > limit:  # the wall: push back inside, and cut the speed unless in the air
+	elif upper and speed > 0.0:
+		# Gentle rail assist on the tight elevated curves. Preserve lane choice.
+		var turn_to := atan2(s.tx, s.tz)
+		var edge := smoothstep(.38, .96, absf(lateral) / limit)
+		var guide := turn_to - signf(lateral) * edge * .24
+		var weight := 1.0 - exp(-dt * (1.5 + 6.0 * edge))
+		heading = lerp_angle(heading, guide, weight)
+		travel = lerp_angle(travel, guide, weight)
+	if absf(lateral) > limit:  # the wall: push back inside, and cut the speed unless in the air
 		var over := lateral - signf(lateral) * limit
 		x -= s.nx * over
 		z -= s.nz * over
@@ -182,18 +193,14 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		if y == 0.0:
 			speed = clampf(speed, -C.WALL_SPEED_CAP, C.WALL_SPEED_CAP)
 
-	# Jumps: fly if airborne; otherwise a ramp launches the kart, and the gap after it sends it back.
-	var on_ramp := false
-	var in_gap := false
-	var gap_jump := 0
+	# The ring is a skill bonus. The landing straight below it is ordinary road.
+	var launch := false
 	if on == null:
 		for j in track.jumps:
-			if track.in_zone(track_index, j, C.RAMP_SAMPLES):
-				on_ramp = true
-			if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.WATER_SAMPLES):
-				in_gap = true
-				gap_jump = j
-				var target: int = j + C.RAMP_SAMPLES + C.WATER_SAMPLES / 2
+			if track.in_zone(track_index, j, C.RAMP_SAMPLES) and not track.in_zone(before, j, C.RAMP_SAMPLES):
+				launch = speed > 4.0 and sin(travel)*s.tx + cos(travel)*s.tz > .35
+			if track.in_zone(track_index, j + C.RAMP_SAMPLES, C.RUNWAY_SAMPLES):
+				var target: int = j + C.RAMP_SAMPLES + C.RUNWAY_SAMPLES / 2
 				if ramped and (track_index == target % track.samples.size() or (before == target - 1 and track_index == target + 1)):
 					var delta_y: float = y + 1.0 - C.TARGET_HEIGHT - lateral * s.slope
 					if Vector2(lateral, delta_y).length() <= C.TARGET_RADIUS:
@@ -215,45 +222,18 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 				surface -= on.lift
 			y = 0.0
 			vy = 0.0
-			if ramped and not in_gap:
+			if ramped:
 				boost_time = maxf(boost_time, C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME)
 				if perfect:
 					perfect_landings += 1
-				rescued = false
 			perfect = false
 			ramped = false
-	elif on and on.lift > 0.0 and branch_at < C.SKY_PAD_SAMPLES:
+	elif spring:
 		vy = C.SKY_JUMP  # a skyway's spring pad
 		speed = maxf(speed, C.SKY_LAUNCH_SPEED)
-	elif on:
-		pass  # branches have no jumps
-	elif on_ramp:
-		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, 0.0, 1.0)  # slow karts barely leave the ground
+	elif launch:
+		vy = C.JUMP_SPEED * clampf(speed / C.MAX_SPEED / C.JUMP_FULL_AT, 0.0, 1.0)
 		ramped = true
-		if rescued:
-			vy = C.JUMP_SPEED
-			speed = maxf(speed, C.MAX_SPEED * C.RESPAWN_SPEED)
-	elif in_gap:
-		# Fell into the gap: back on the road before the jump, dropping in already at speed.
-		var back_index := posmod(gap_jump - C.RESPAWN_BACK, track.samples.size())
-		var back: Dictionary = track.samples[back_index]
-		progress -= posmod(track_index - back_index, track.samples.size())
-		x = back.x
-		z = back.z
-		heading = atan2(back.tx, back.tz)
-		travel = heading
-		track_index = back_index
-		lateral = 0.0
-		speed = C.MAX_SPEED * C.RESPAWN_SPEED
-		steer = 0.0
-		drift_dir = 0
-		drift_time = 0.0
-		y = C.RESPAWN_DROP
-		surface = back.y
-		boost_time = 0.0
-		rescued = true
-		offroad = false
-		return
 
 	# Treat Strips: the main road's, or the one half way along a branch.
 	if y == 0.0:
@@ -280,6 +260,8 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 func bot_input(time := -1.0) -> Dictionary:
 	var n: int = track.samples.size()
 	var ahead := clampi(roundi(speed * 0.23), 8, C.BOT_LOOK_AHEAD)
+	if branch >= 0 and track.branches[branch].lift > 0.0:
+		ahead = clampi(roundi(speed * .14), 5, 9)
 	var lap := int(floor(progress / n))
 	var on = track.branches[branch] if branch >= 0 else null
 	var next = on  # the branch it is on, or the one it is about to enter
@@ -341,7 +323,8 @@ func draw(dt: float) -> void:
 	var roll := -atan(float(sample.slope)) if y == 0.0 else 0.0
 	rotation = Vector3(lerp_angle(rotation.x, -atan(grade), ease), heading, lerp_angle(rotation.z, roll, ease))
 	if _tail:
-		_tail.rotation.y = sin(Time.get_ticks_msec() * 0.006 + lane) * 0.24 - steer * 0.35
+		_tail.rotation.y = lerpf(_tail.rotation.y, -steer * .21 + drift_dir * .14, 1.0 - exp(-5.0 * dt))
+		_tail.rotation.x = lerpf(_tail.rotation.x, clampf(vy * .011, -.15, .14), ease)
 	_body.rotation.y = stun_time * 14.0 if stun_time > 0.0 else lerpf(_body.rotation.y, -drift_dir * C.DRIFT_YAW, ease)  # spins while spun out
 	_body.rotation.z = steer * C.BODY_ROLL
 	_rider.rotation.z = lerpf(_rider.rotation.z, sin(Time.get_ticks_msec() / 40.0) * 0.5 if stun_time > 0.0 else -steer * 0.3, ease)  # flails when spun out
