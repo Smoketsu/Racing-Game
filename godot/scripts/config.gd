@@ -172,5 +172,4 @@ const RESULTS_DELAY := 2.5  ## after the player finishes, the standings wait thi
 const SHAKE := 0.5  ## how far the camera jolts when the player is hit or lands a jump (m)
 const LAND_SQUASH := 0.3  ## how much a kart squashes flat when it lands from a jump (0-1)
 const GANTRY_HEIGHT := 15.0  ## height of the banner over the start / finish line (m)
-const MUSIC_KEYS := [1.0, 1.122, 1.26, 1.335, 1.498, 1.682]  ## pitch the music is played at, relative to middle C; each track takes one in turn
-const MUSIC_FAST := 1.2  ## how much faster (and so higher) the music plays on the final lap
+const MUSIC_FAST := 1.122462  ## up two semitones on the final lap

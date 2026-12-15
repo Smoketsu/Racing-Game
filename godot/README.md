@@ -31,6 +31,25 @@ room, hazards and save IDs. The curves, elevation, branches and feature placemen
 | Blowout Boulevard | Roller Set | Mirror Cut | Vanity Shelf |
 | Midnight Alley | Fire Escape | Skip Street | Gutter Run |
 
+## Racing music
+
+Tap **Preview** to hear the selected course's theme. Choose another course to switch songs.
+**Music** cycles through full, low and off. **Sound** mutes everything. Both settings are saved.
+The score starts on GO, dips under the lap chime and speeds up by two semitones during the final lap.
+
+| Theme | Courses | BPM |
+|---|---|---|
+| Countertop Rush | Kitchen, Café, Vet | 152 |
+| Riptide Relay | Bath, Laundry, Pet Store | 168 |
+| Sunbeam Sprint | Backyard, Living Room, Bedroom | 144 |
+| Midnight Zoomies | Alley, Attic, Salon | 160 |
+
+The four original 32-bar loops are in `godot/music/`. To regenerate them, run
+`python tools/race_music.py` from the repository root with NumPy, SciPy and FFmpeg
+with libvorbis installed. Godot imports the Ogg files with looping enabled.
+If you edit a tempo, update its import setting too. Run the audio checks with
+`godot --headless --path godot -s res://tests/music_test.gd`.
+
 ## Open it
 
 1. Install Godot 4.4 or newer (the standard build, not .NET) from godotengine.org.
@@ -92,7 +111,7 @@ triangle continuity and low-speed landings.
 | `scripts/branch.gd` | A shortcut, alternate route or skyway path. |
 | `scripts/race.gd` | Race rules: grid, bots, items, Treat Bags, hazards, bumping, positions, multiplayer snapshots. |
 | `scripts/net.gd` | Multiplayer: the server's rooms and the phone side. |
-| `scripts/sound.gd` | Synthesised effects, engine, screech and music. |
+| `scripts/sound.gd` | Engine, effects, music selection and final-lap transition. |
 | `scripts/sway.gd` | Motion for scenery. |
 | `scripts/minimap.gd` | The minimap. |
 | `scripts/item_icon.gd` | The drawn picture of each item. |

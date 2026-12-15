@@ -1,6 +1,19 @@
 extends Node
-## All sound, synthesised when the game starts, so there are no audio files: effects, the engine purr,
-## the drift screech and a looping tune.
+## Synthesised effects and engine loops, plus a stereo score for the player's course.
+const C = preload("res://scripts/config.gd")
+const SONGS := {
+	"countertop": "Countertop Rush",
+	"riptide": "Riptide Relay",
+	"sunbeam": "Sunbeam Sprint",
+	"zoomies": "Midnight Zoomies",
+}
+const COURSES := {
+	"kitchen": "countertop", "cafe": "countertop", "vet": "countertop",
+	"bath": "riptide", "petstore": "riptide", "laundry": "riptide",
+	"backyard": "sunbeam", "living": "sunbeam", "bedroom": "sunbeam",
+	"alley": "zoomies", "attic": "zoomies", "salon": "zoomies",
+}
+const MUSIC_LEVELS := [-9.0, -16.0, -80.0]  # full, low, off
 
 const RATE := 22050  ## samples per second of everything generated here
 
@@ -15,11 +28,15 @@ var _engine: AudioStreamPlayer
 var _screech: AudioStreamPlayer
 var _music: AudioStreamPlayer
 
-# The tune: one entry per half beat, a step of a five-note scale (0 = key note, 5 = an octave up) or -1 for a rest.
-const SCALE := [0, 2, 4, 7, 9]
-const LEAD := [0, -1, 2, 3, 4, -1, 3, 2, 0, -1, 2, 4, 5, 4, 3, -1, 2, -1, 3, 4, 5, -1, 4, 3, 2, 3, 2, 0, 1, -1, 0, -1]
-const BASS := [0, -1, 0, -1, 3, -1, 3, -1, 0, -1, 0, -1, 4, -1, 4, -1, 2, -1, 2, -1, 3, -1, 3, -1, 0, -1, 3, -1, 4, -1, 4, -1]
-const HALF_BEAT := 0.227  ## seconds per half beat at normal speed (132 beats per minute)
+var _song := ""
+var _transition: Tween
+var music_level := 0:
+	set(value):
+		music_level = clampi(value, 0, 2)
+		if _music:
+			if music_level == 2:
+				stop_music()
+			_music.volume_db = MUSIC_LEVELS[music_level]
 
 
 func _ready() -> void:
@@ -68,23 +85,9 @@ func _ready() -> void:
 		last = last * 0.6 + randf_range(-1.0, 1.0) * 0.4  # a little smoothing takes the harshest edge off
 		hiss[i] = last * 0.5
 	_screech = _loop(_wav(hiss, true), -80.0)
-	# Music: the whole tune rendered once; playing it faster or slower changes its key.
-	var tune := PackedFloat32Array()
-	tune.resize(int(LEAD.size() * HALF_BEAT * RATE))
-	for i in LEAD.size():
-		if LEAD[i] >= 0:
-			_note(tune, _pitch(LEAD[i], 2.0), _pitch(LEAD[i], 2.0), HALF_BEAT * 0.9, "square", i * HALF_BEAT, 0.09)
-		if BASS[i] >= 0:
-			_note(tune, _pitch(BASS[i], 0.5), _pitch(BASS[i], 0.5), HALF_BEAT * 1.6, "triangle", i * HALF_BEAT, 0.2)
 	_music = AudioStreamPlayer.new()
-	_music.stream = _wav(tune, true)
-	_music.volume_db = -8.0
+	_music.volume_db = MUSIC_LEVELS[music_level]
 	add_child(_music)
-
-
-## The pitch of a step of the scale, in an octave (1 = the octave of middle C).
-func _pitch(step: int, octave: float) -> float:
-	return 261.6 * octave * pow(2.0, (SCALE[step % 5] + 12 * (step / 5)) / 12.0)
 
 
 ## Mixes one note into a buffer: it slides from one pitch to another and fades out.
@@ -149,11 +152,44 @@ func set_screech(amount: float) -> void:
 	_screech.volume_db = -80.0 if amount <= 0.0 else -26.0 + amount * 10.0
 
 
-## Starts the music at a pitch (see MUSIC_KEYS in config.gd), or stops it with 0.
-func music(pitch: float) -> void:
-	if pitch <= 0.0:
-		_music.stop()
+## Load only the selected song. The import settings loop at the bar boundary.
+func select_music(course: String) -> void:
+	var song: String = COURSES.get(course, "countertop")
+	if song == _song:
 		return
-	_music.pitch_scale = pitch
+	stop_music()
+	_song = song
+	_music.stream = load("res://music/%s.ogg" % song)
+
+
+func song_title() -> String:
+	return SONGS.get(_song, "")
+
+
+func start_music(final_lap := false) -> void:
+	if muted or music_level == 2 or not _music.stream or _music.playing:
+		return
+	_music.pitch_scale = C.MUSIC_FAST if final_lap else 1.0
+	_music.volume_db = MUSIC_LEVELS[music_level]
+	_music.play()
+
+
+func stop_music() -> void:
+	if _transition:
+		_transition.kill()
+	_music.stop()
+
+
+## Make room for the lap chime, then accelerate in place without restarting the song.
+func lap_cue(final_lap: bool) -> void:
+	play("final_lap" if final_lap else "lap")
 	if not _music.playing:
-		_music.play()
+		return
+	if _transition:
+		_transition.kill()
+	var volume: float = MUSIC_LEVELS[music_level]
+	_transition = create_tween()
+	_transition.tween_property(_music, "volume_db", volume - 4.0, .045)
+	if final_lap:
+		_transition.tween_property(_music, "pitch_scale", C.MUSIC_FAST, .52)
+	_transition.tween_property(_music, "volume_db", volume, .35)
