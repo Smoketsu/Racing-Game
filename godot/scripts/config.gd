@@ -25,6 +25,7 @@ const SLOPE_SPEED := 0.5  ## top speed changes by this share of the road's gradi
 const DRIFT_MIN_SPEED := 16.0  ## a drift cannot start, and ends, below this speed (m/s)
 const DRIFT_TURN_MULT := 0.81  ## turn rate at full lock into a drift, as a share of normal full lock
 const DRIFT_BASE := 0.52  ## share of the drift turn that happens with no steering held (0-1)
+const DRIFT_RECOVERY := .24  ## time to blend back to road grip
 const DRIFT_CHARGE_TIMES := [0.48, 1.06, 1.75]  ## seconds for blue, amber and violet sparks
 const PURR_BOOST_TIME := [0.54, 0.98, 1.56]
 const SPARK_COLORS := [Color("fff3d7"), Color("4de5ff"), Color("ffab20"), Color("f58cff")]
@@ -64,6 +65,9 @@ const PERFECT_BOOST := 1.28  ## extra boost for hitting the inner ring, in place
 const HOOP_RADIUS := 17.0  ## radius of the hoop over each runway (m)
 
 # ---- Race rules and bots (main.gd, kart.gd) ----
+const START_WINDOW := 1.0
+const PERFECT_WINDOW := .42
+const START_BOOST := [.0, .52, .92]
 const COUNTDOWN_TIME := 3.0  ## seconds of countdown before the start
 const CATCHUP_MAX := 0.08  ## extra top speed for the kart in last place, scaled down to nothing for first
 const KART_RADIUS := 1.5  ## karts closer than twice this bump each other apart (m)
@@ -163,13 +167,20 @@ const MODEL_YAW := { "prop-treatbag": 0.0 }
 const CATS := ["nardy", "oreo", "patches", "smokey", "miso", "biscuit", "mochi", "void"]
 const KARTS := ["box", "can", "sink", "scratcher", "basket", "litter"]
 ## Each kart's name and stats. speed, accel and handling are 1-5 and total 9 for every kart.
+## Relative mass controls contact. Grip and slide scale tyre response on the road and in drifts.
 const KART_INFO := {
-	"box": { "name": "Cardboard Box", "speed": 3, "accel": 3, "handling": 3 },
-	"can": { "name": "Sardine Can", "speed": 4, "accel": 2, "handling": 3 },
-	"sink": { "name": "Bathroom Sink", "speed": 5, "accel": 1, "handling": 3 },
-	"scratcher": { "name": "Scratcher Ramp", "speed": 2, "accel": 4, "handling": 3 },
-	"basket": { "name": "Laundry Basket", "speed": 2, "accel": 3, "handling": 4 },
-	"litter": { "name": "Litter Box", "speed": 3, "accel": 4, "handling": 2 },
+	"box": { "name": "Cardboard Box", "speed": 3, "accel": 3, "handling": 3,
+		"style": "Balanced", "mass": 1.00, "grip": 1.00, "slide": 1.00, "air": 1.00, "charge": 1.00 },
+	"can": { "name": "Sardine Can", "speed": 4, "accel": 2, "handling": 3,
+		"style": "Long slides", "mass": 0.91, "grip": 0.97, "slide": 0.82, "air": 1.02, "charge": 1.04 },
+	"sink": { "name": "Bathroom Sink", "speed": 5, "accel": 1, "handling": 3,
+		"style": "Heavyweight", "mass": 1.43, "grip": 1.12, "slide": 0.95, "air": 0.91, "charge": 1.00 },
+	"scratcher": { "name": "Scratcher Ramp", "speed": 2, "accel": 4, "handling": 3,
+		"style": "Air control", "mass": 0.87, "grip": 1.06, "slide": 1.04, "air": 1.25, "charge": 1.00 },
+	"basket": { "name": "Laundry Basket", "speed": 2, "accel": 3, "handling": 4,
+		"style": "Quick turns", "mass": 0.82, "grip": 1.18, "slide": 1.19, "air": 1.05, "charge": 0.98 },
+	"litter": { "name": "Litter Box", "speed": 3, "accel": 4, "handling": 2,
+		"style": "Fast charge", "mass": 1.13, "grip": 0.99, "slide": 0.94, "air": 0.96, "charge": 1.18 },
 }
 const SPEED_PER_STAT := 0.04  ## top speed gained or lost per Speed point above or below 3, as a share of MAX_SPEED
 const ACCEL_PER_STAT := 0.15  ## acceleration gained or lost per Accel point above or below 3, as a share of ACCEL

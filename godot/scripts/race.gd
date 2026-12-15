@@ -16,6 +16,11 @@ var bags: Array[Dictionary] = []
 ## Loose items on the track as { type, x, z, vx, vz, index, life, owner, age, look }:
 ## type is "yarn", "hairball" or "cucumber"; v is velocity (m/s); owner is the kart that used it.
 var objects: Array[Dictionary] = []
+var trial := false
+var splits: Array[float] = []
+var _lap_start := -1.0
+var start_grade := -1  ## waiting, early, good, perfect
+var _launched := false
 var me := 0  ## which kart this machine's player drives, or -1 on the server
 ## True if this machine decides shared things (items, places, finishing): solo play and the server.
 ## A phone in a multiplayer race sets it false and follows the server's snapshots.
@@ -32,6 +37,12 @@ var _models := true  ## false in tests: nothing is drawn
 ##   start_at - lap fraction the grid is placed at (0 = the start line; other values are for testing)
 func setup(on_track, player_cat := "nardy", player_kart := "box", models := true, start_at := 0.0) -> void:
 	setup_drivers(on_track, fill_with_bots([{ "cat": player_cat, "kart": player_kart, "bot": false, "remote": false, "skill": 1.0 }]), 0, models, start_at)
+
+
+## Same physics, hazards and pads as a race. No opponents or item pickups.
+func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void:
+	trial = true
+	setup_drivers(on_track, [{"cat": cat, "kart": kart_id, "bot": false, "remote": false, "skill": 1.0}], 0, models)
 
 
 ## Tops a driver list up to MAX_PLAYERS with bots in random karts, taking the cats nobody chose.
@@ -94,6 +105,8 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		var marks := MultiMeshInstance3D.new()
 		marks.multimesh = _skids
 		add_child(marks)
+	if trial:
+		return
 	for index in track.bags:
 		var s: Dictionary = track.samples[index]
 		for lateral in C.BAG_LATERALS:
@@ -223,8 +236,15 @@ func _draft(k, dt: float) -> void:
 ## { steer, brake, drift, item } (item: the Item button is held).
 func step(mine: Dictionary, dt: float) -> void:
 	if countdown > 0.0:
-		countdown -= dt
+		if not _launched and me >= 0 and start_grade < 0 and mine.get("launch",false):
+			start_grade = 2 if countdown <= C.PERFECT_WINDOW else (1 if countdown <= C.START_WINDOW else 0)
+		countdown = maxf(0.0, countdown - dt)
 		return
+	# Local physics owns launch timing even when a snapshot skips GO.
+	if not _launched:
+		_launched = true
+		if me >= 0 and start_grade > 0:
+			karts[me].boost_time = maxf(karts[me].boost_time, C.START_BOOST[start_grade])
 	time += dt
 	var n: int = track.samples.size()
 	var item_pressed: bool = mine.get("item", false) and not _item_was_down
@@ -270,6 +290,12 @@ func step(mine: Dictionary, dt: float) -> void:
 			control = { "steer": clampf(control.steer + k.laser_dir * C.LASER_PULL, -1.0, 1.0), "brake": control.brake, "drift": control.drift }
 		_draft(k, dt)
 		k.step(control, dt, time)
+		if trial and k.finish_time < 0.0 and k.progress >= 0:
+			if _lap_start < 0:
+				_lap_start = time
+			elif k.progress >= (splits.size()+1)*n:
+				splits.append(time - _lap_start)
+				_lap_start = time
 		var s: Dictionary = track.samples[k.track_index]  # (zones are only on the main road)
 		k.x += s.nx * push * dt
 		k.z += s.nz * push * dt
@@ -345,18 +371,9 @@ func step(mine: Dictionary, dt: float) -> void:
 			var kb = karts[b]
 			var gap := Vector2(kb.x - ka.x, kb.z - ka.z)
 			var dist := gap.length()
-			if dist >= 2.0 * C.KART_RADIUS or dist == 0.0 or absf(ka.y - kb.y) > 1.5 or _on_shelf(ka) != _on_shelf(kb):
+			if dist >= 2.0*C.KART_RADIUS or absf(ka.y-kb.y)>1.5 or _on_shelf(ka)!=_on_shelf(kb):
 				continue
-			var shove := gap / dist * (2.0 * C.KART_RADIUS - dist) / 2.0
-			ka.x -= shove.x
-			ka.z -= shove.y
-			kb.x += shove.x
-			kb.z += shove.y
-			var closing: float = (Vector2(sin(ka.travel), cos(ka.travel))*ka.speed - Vector2(sin(kb.travel), cos(kb.travel))*kb.speed).dot(gap / dist)
-			if closing > 4.0:
-				for car in [ka,kb]:
-					if car.impact < .08:
-						_nudge(car, "impact", clampf(closing/24.0, .27, .86))
+			_bump(ka, kb, gap, dist)
 			if ka.zoomies_time > 0.0 and kb.stun_time == 0.0:
 				hit(kb, "stun")
 			if kb.zoomies_time > 0.0 and ka.stun_time == 0.0:
@@ -370,6 +387,33 @@ func step(mine: Dictionary, dt: float) -> void:
 		return a.finish_time < b.finish_time if a.finish_time >= 0.0 else a.progress > b.progress)
 	for i in order.size():
 		order[i].place = i + 1
+
+
+## Separate overlapping tyres and exchange a short impulse along the contact
+## normal. Parallel karts can rub without repeatedly knocking each other away.
+static func _bump(a, b, gap: Vector2, dist: float) -> void:
+	var normal := gap/dist if dist > .001 else Vector2(cos(a.travel), -sin(a.travel))
+	var va: Vector2 = Vector2(sin(a.travel),cos(a.travel))*a.speed + a.recoil
+	var vb: Vector2 = Vector2(sin(b.travel),cos(b.travel))*b.speed + b.recoil
+	var closing := (va-vb).dot(normal)
+	var ma: float = a.profile.mass
+	var mb: float = b.profile.mass
+	var correction := normal * (2.0*C.KART_RADIUS-dist) / (ma+mb)
+	a.x -= correction.x*mb
+	a.z -= correction.y*mb
+	b.x += correction.x*ma
+	b.z += correction.y*ma
+	if closing < 2.5 or a.impact > .12 or b.impact > .12:
+		return
+	var impulse := normal * minf(18.0,closing*.82)/(ma+mb)
+	_nudge(a, "recoil", (a.recoil-impulse*mb).limit_length(13.0))
+	_nudge(b, "recoil", (b.recoil+impulse*ma).limit_length(13.0))
+	for k in [a,b]:
+		_nudge(k, "impact", clampf(closing/24.0,.22,.86))
+
+
+func lap_elapsed() -> float:
+	return maxf(0.0,time-_lap_start) if _lap_start >= 0 else 0.0
 
 
 ## On a phone in multiplayer: loose items keep moving between the server's updates.

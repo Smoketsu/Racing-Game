@@ -4,23 +4,52 @@ Pick a cat, a household kart and a course. The route card shows lap distance, ju
 the elevated route in pink, a mint landmark shortcut and a gold hop shortcut. All twelve courses keep their original
 room, hazards and save IDs. The curves, elevation, branches and feature placement are new.
 
-## Kitchen handling benchmark
+## Phase 1.5 driving
 
-Countertop Circuit is a 3.02 km lap. Use it to check handling before tuning another room.
+Choose **Race!** for the eight-kart grid or **Time Trial** for three solo laps.
+Time Trial keeps the ramps, hazards and boosts. Traffic and item bags are removed.
+Timing begins at the start line. **Retry** restarts the run. Each completed lap can
+set a personal best for the selected course and kart. Records stay in the current
+browser or device, including after a retry.
 
-1. Tuck behind a fast kart on the opening straight for 0.86 seconds. Watch the draft bar fill and slingshot past.
-2. Take the first doughnut ramp. Tap **Trick** in the air for a flip or steer while tapping to spin.
-   Finish the rotation and land on the road for an extra 0.55 seconds of boost. It stacks with the ring bonus.
-3. Follow the mint arrows through Toast Express. The red spring plate between the toast slices launches you.
-   Drive alongside it to keep your wheels on the tiles.
-4. On another lap, take the main turn past the burners. Hold **Drift** as you turn and release at blue, amber
-   or violet for 0.54, 0.98 or 1.56 seconds of boost. Countersteer to widen the slide.
-5. Take the pink launch to the Draining Board, aim through the second doughnut and hop through Cupboard Cut.
-   Watch the camera settle on touchdown. Compare a light wall scrape with a direct hit.
+| Action | Phone | Keyboard |
+|---|---|---|
+| Starting boost | Tap Launch during 1 | Tap Space during 1 |
+| Front flip | Tap Trick with steering centred | Tap Space in the air |
+| Spin | Steer left or right and tap Spin | Steer and tap Space |
+| Backflip | Pull the steering thumb down in the air and tap Backflip | Hold Down and tap Space |
+| Drift | Hold Drift while steering, release to boost | Hold Space while steering, release to boost |
 
-Kitchen is the only layout changed in this pass. The handling, camera, collision feedback and controls
-apply to every course. The multiplayer snapshot includes trick state, vertical velocity and impact strength.
-Update the host and all players together.
+The first countdown tap locks in the result. The last 0.42 seconds of the countdown
+give a 0.92-second boost. Earlier during 1 gives 0.52 seconds. Skipping the tap or
+pressing early gives an ordinary automatic start. In the air, use a fresh tap while
+the trick prompt is lit. Landing on the tiles after a full rotation adds 0.55 seconds
+to the landing boost, including on a perfect ring jump.
+
+### Choosing a kart
+
+| Kart | Handling |
+|---|---|
+| Cardboard Box | Balanced baseline for comparing laps |
+| Sardine Can | Carries a longer slide and charges slightly faster |
+| Bathroom Sink | Holds its line in contact, slower to steer in flight |
+| Scratcher Ramp | Most responsive in the air |
+| Laundry Basket | Light and quick to grip through a bend |
+| Litter Box | Builds drift charge fastest, wider turning circle |
+
+### Kitchen benchmark
+
+Countertop Circuit keeps its 3.02 km layout, 32 m main road and three alternate routes.
+No track geometry changed during Phase 1.5. The new driving mechanics apply to all courses.
+
+1. Run a Time Trial in the Cardboard Box. Time the launch and aim through the first doughnut.
+2. Hold the main line past the burners. Countersteer to open the slide. Release at blue, amber
+   or violet for 0.54, 0.98 or 1.56 seconds of boost.
+3. On another lap, follow Toast Express. Try a spin from the red spring plate and steer through
+   the merge. The tiles to either side let you skip the spring.
+4. Take the Draining Board, second doughnut and Cupboard Cut. Compare your lap times.
+5. Start a race and tuck behind another kart for 0.86 seconds to draft. Compare side contact
+   in the Basket and Sink. Multiplayer hosts and players should run the same revision.
 
 ## How to race
 
@@ -77,7 +106,7 @@ Use A/D or the arrow keys to steer. Hold Space while turning to drift, release f
 Space again in the air for a trick. S or Down brakes. E or Shift uses your item.
 
 On a phone, drag anywhere on the steering half. The opposite half handles drift, tricks, braking and items.
-Drift changes to Trick while there is enough airtime. In the menu, cycle steering sensitivity, swap sides or
+Drift shows the available trick while there is enough airtime. In the menu, cycle steering sensitivity, swap sides or
 raise both controls. These settings persist locally. Use `-- --touch` to preview the layout on desktop.
 
 ## Edit a track
@@ -108,6 +137,7 @@ Run the lap check after editing, from the repository root:
 
 ```
 godot --headless --path godot -s res://tests/drive_test.gd
+godot --headless --path godot -s res://tests/refinement_test.gd
 godot --headless --path godot -s res://tests/lap_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
@@ -141,7 +171,9 @@ triangle continuity and low-speed landings.
 | `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate, flags and themed props. |
 | `scripts/tarmac.gdshader`, `strip.gdshader`, `hazard.gdshader`, `toy.gdshader` | Track and model materials for the compatibility renderer. |
 | `scripts/kitchen_art.gd` | Kitchen appliances, crockery, doughnut jumps and animated toast. |
+| `scripts/launch_meter.gd` | Countdown timing and launch feedback. |
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
+| `tests/refinement_test.gd` | Exercises launch timing, backflips, steering, impacts and all six karts in Kitchen Time Trial. |
 | `tests/drive_test.gd` | Checks drift payouts, tricks, the toaster, drafting, impacts and remote spins. |
 | `tests/surface_test.gd` | Checks the generated pavement triangles and tests launches at 20 and 60 frames per second. |
 | `tests/tour_test.gd` | Checks moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |

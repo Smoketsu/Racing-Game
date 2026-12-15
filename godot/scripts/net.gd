@@ -284,5 +284,5 @@ func cl_snapshot(snap: Dictionary) -> void:
 func cl_nudge(pairs: Array) -> void:
 	if main.race and not main.race.authority:
 		for pair in pairs:
-			if pair[0] in ["boost_time", "vy", "impact"]:
+			if pair[0] in ["boost_time", "vy", "impact", "recoil"]:
 				main.kart.set(pair[0], pair[1])
