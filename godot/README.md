@@ -16,9 +16,27 @@ When moving a fork, start and finish the ground route inside the main road. Run
 `surface_test.gd` and inspect both directions from kart height. Check for crossing
 stripes, doubled patterns, cracks and visible shoulder strips through the racing line.
 
-## Phase 1.5 driving
+## Kitchen Drift Lab
 
-See the [driving proposal](DRIVING_PROPOSAL.md) for the next Kitchen playtest.
+Pick **Kitchen → Drift Lab** for three solo practice laps. Precision is the first
+experiment in the [driving proposal](DRIVING_PROPOSAL.md). Race, Time Trial and
+multiplayer keep their regular handling.
+
+1. Hold Drift (Space on a keyboard) into the right bend by the mint arrows.
+2. Wait for blue sparks. Release while steering into the bend for **GRIP**.
+   The kart grips sooner and trades up to a quarter of the drift boost for a tighter exit.
+   The mint section on the charge bar shows that cost.
+3. Ease the steering back to centre before releasing for **BOOST** and keep
+   the full burst. The three spark colours still show charge level.
+4. **Retry** keeps the current handling. **Try Classic** and **Try Precision** start
+   a fresh run with the other handling model.
+
+The clock starts before the fork and stops after the two roads meet. On the same
+kart and route, the split shows your difference from the best attempt with the
+other handling model this session. A negative time means you were quicker.
+The lab never updates Time Trial records. Reloading clears practice comparisons.
+
+## Phase 1.5 driving
 
 Choose **Race!** for the eight-kart grid or **Time Trial** for three solo laps.
 Time Trial keeps the ramps, hazards and boosts. Traffic and item bags are removed.
@@ -152,6 +170,7 @@ Run the lap check after editing, from the repository root:
 ```
 godot --headless --path godot -s res://tests/drive_test.gd
 godot --headless --path godot -s res://tests/refinement_test.gd
+godot --headless --path godot -s res://tests/drift_lab_test.gd
 godot --headless --path godot -s res://tests/lap_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
@@ -187,6 +206,7 @@ triangle continuity and low-speed landings.
 | `scripts/kitchen_art.gd` | Kitchen appliances, crockery, doughnut jumps and animated toast. |
 | `scripts/launch_meter.gd` | Countdown timing and launch feedback. |
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
+| `tests/drift_lab_test.gd` | Compares drift exits at the Kitchen fork, boost cost, and three practice laps with every kart. |
 | `tests/refinement_test.gd` | Exercises launch timing, backflips, steering, impacts and all six karts in Kitchen Time Trial. |
 | `tests/drive_test.gd` | Checks drift payouts, tricks, the toaster, drafting, impacts and remote spins. |
 | `tests/surface_test.gd` | Checks pavement coverage, shortcut texture alignment, open borders and launches at 20 and 60 frames per second. |
