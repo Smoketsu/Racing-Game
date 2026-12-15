@@ -542,8 +542,14 @@ func _mesh() -> void:
 			var sides := [-signf(h.push)] if h.push != 0.0 else [-1.0, 1.0]  # a wind zone's machine stands on the side the wind comes from
 			for side in sides:
 				var s := samples[(h.index + h.length / 2) % n]
+				# The shoulder can also be a shortcut entrance or merge. Reserve the
+				# full footprint of the decorative model before placing it there.
+				var at := point(s, side * (half + C.OFFROAD_MARGIN / 2.0))
+				if branches.any(func(b): return b.samples.any(func(r):
+					return Vector2(r.x-at.x, r.z-at.z).length() < b.width*.5 + b.margin + h.size*.71)):
+					continue
 				var post := Models.fitted("prop-" + h.model, h.size)
-				post.position = point(s, side * (half + C.OFFROAD_MARGIN / 2.0))
+				post.position = at
 				post.rotation.y = atan2(-side * s.nx, -side * s.nz)  # facing the road
 				built.add_child(post)
 
