@@ -18,6 +18,13 @@ func _init() -> void:
 	track = load("res://tracks/kitchen.tscn").instantiate()
 	root.add_child(track)
 	track.build()
+	# Both edges of the banked catch lane must fit inside the gold hoop.
+	for j in track.jumps:
+		var mid: Dictionary = track.samples[j+C.RAMP_SAMPLES+C.RUNWAY_SAMPLES/2]
+		for side in [-1,1]:
+			var x: float = side * (track.width*.5 + C.KART_RADIUS)
+			check(Vector2(x,9+x*mid.slope).length() < track.hoop_radius-1.3,
+				"clear landing edge at ramp %d, side %d" % [j,side])
 	for tier in 3:
 		var k := Kart.new()
 		k.setup(track,"nardy","box",track.samples.size()-7,8,false)

@@ -106,7 +106,8 @@ albedo_color = Color(0.553, 0.431, 0.388, 1)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "kitchen"
-width = 28
+width = 32
+hoop_radius = 22
 accent_color = Color(1, 0.376, 0.267, 1)
 lamp_color = Color(1, 0.773, 0.306, 1)
 road_color = Color(0.172, 0.34, 0.414, 1)
@@ -226,21 +227,21 @@ kind = 1
 [node name="Toast Express" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 22
+width = 25
 treat_strip = false
 skyway = false
 
 [node name="Cupboard Cut" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 17
+width = 20
 treat_strip = true
 skyway = false
 
 [node name="Draining Board" type="Path3D" parent="Branches"]
 curve = SubResource("branch_2")
 script = ExtResource("branch")
-width = 16
+width = 18
 treat_strip = true
 skyway = true
 
