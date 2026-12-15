@@ -62,6 +62,8 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 	set(v): tunnel_color = v; _queue()
 
 var samples: Array[Dictionary] = []  ## see the top of this file
+var toast_props: Array[MeshInstance3D] = []
+var toaster := -1  ## index of the spring plate on Kitchen's first shortcut
 var jumps: Array[int] = []  ## the sample each jump's ramp starts at (from the Jump markers)
 var pads: Array[Dictionary] = []  ## Treat Strips with index, base offset, sweep amplitude and rate
 var tunnels: Array[Dictionary] = []  ## tunnels as { index, length } in samples
@@ -126,6 +128,9 @@ func build() -> void:
 	_bank()
 	_branches()
 	_join_surfaces()
+	toaster = -1
+	if room_id == "kitchen" and not branches.is_empty() and branches[0].samples.size() >= 20:
+		toaster = branches[0].samples.size() / 2 + 6
 	if DisplayServer.get_name() != "headless" or Engine.is_editor_hint():
 		_mesh()
 
@@ -191,6 +196,9 @@ func pad_offset(p: Dictionary, time: float) -> float:
 
 
 func animate_strips(time: float) -> void:
+	for slice in toast_props:
+		var phase := fposmod(time, 1.72)
+		slice.position.y = slice.get_meta("rest") + maxf(0.0, phase*(1.15-phase))*25.0
 	for p in pads:
 		if p.sweep and p.has("material"):
 			p.material.set_shader_parameter("offset", pad_offset(p, time))
@@ -420,7 +428,7 @@ func _mesh() -> void:
 			var s: Dictionary = b.samples[i]
 			if not s.get("high", false) or s.get("air", false):
 				continue
-			if shelf_props.size() > 0 and i % C.SHELF_PROP_EVERY == 3:  # the track's props stand along the wide side of the shelf
+			if room_id != "kitchen" and shelf_props.size() > 0 and i % C.SHELF_PROP_EVERY == 3:  # the track's props stand along the wide side of the shelf
 				var prop := Models.fitted("prop-" + shelf_props[(i / C.SHELF_PROP_EVERY) % shelf_props.size()], C.SHELF_PROP_SIZE)
 				prop.position = point(s, b.side * (b.width / 2.0 + b.margin + C.SHELF_EXTRA / 2.0 + 0.5))
 				prop.rotation.y = atan2(-b.side * s.nx, -b.side * s.nz)  # facing the road
@@ -440,7 +448,11 @@ func _mesh() -> void:
 			leg.rotation.y = atan2(s.tx, s.tz)
 			extras.append(leg)
 	_mask = []
-	preload("res://scripts/room_art.gd").new().build(self,st,extras)
+	toast_props.clear()
+	if room_id == "kitchen" and toaster >= 0:
+		preload("res://scripts/kitchen_art.gd").new().build(self,st,extras)
+	else:
+		preload("res://scripts/room_art.gd").new().build(self,st,extras)
 	# Start / finish: a checkered line two squares deep.
 	var squares := int(round(width / (C.SAMPLE_SPACING / 2.0)))
 	for c in squares:
@@ -491,6 +503,8 @@ func _mesh() -> void:
 	built.name = "_Built"
 	built.mesh = st.commit()
 	built.material_override = look
+	for slice in toast_props:
+		slice.material_override = look
 	add_child(built)  # no owner is set, so the editor does not save it into the scene file
 	Art.deck(self, roads, built)
 	Art.dress(self, built, roads)
@@ -500,6 +514,8 @@ func _mesh() -> void:
 		p.material = Art.strip(self, built, samples, p.index, C.PAD_SAMPLES, C.PAD_WIDTH*.5,
 			Color("26ebfc") if p.sweep else Color("ff9714"))
 		p.material.set_shader_parameter("offset", pad_offset(p, 0.0))
+	if toaster >= 0:
+		Art.strip(self, built, branches[0].samples, toaster, 4, C.TOAST_HALF, Color("ff5232"))
 	for b in branches:
 		if b.pad >= 0:
 			Art.strip(self, built, b.samples, b.pad, C.PAD_SAMPLES, C.PAD_WIDTH*.5, Color("ff9714"))

@@ -52,6 +52,13 @@ func _ready() -> void:
 		"hit": [[600, 70, 0.45, "square", 0], [650, 1050, 0.12, "triangle", 0.15], [1050, 520, 0.3, "triangle", 0.27]],  # spin-out, then an indignant mew
 		"pickup": [[660, 660, 0.08, "triangle", 0], [990, 990, 0.14, "triangle", 0.08]],
 		"use": [[520, 780, 0.12, "triangle", 0]],
+		"blue": [[550, 660, .11, "triangle", 0]],
+		"amber": [[660, 880, .13, "triangle", 0]],
+		"violet": [[880, 1320, .16, "triangle", 0], [1320, 1320, .12, "triangle", .08]],
+		"trick": [[420, 1220, .26, "sine", 0], [630, 1830, .25, "sine", .06]],
+		"draft": [[196, 392, .27, "triangle", 0], [392, 784, .23, "triangle", .11]],
+		"bump": [[150, 44, .145, "triangle", 0], [92, 62, .08, "sine", .01]],
+		"pop": [[180, 1100, .18, "triangle", 0], [740, 1480, .14, "sine", .10]],
 		"jump": [[300, 600, 0.2, "sine", 0]],
 		"land": [[140, 60, 0.18, "sine", 0]],
 		"fall": [[500, 90, 0.5, "saw", 0]],

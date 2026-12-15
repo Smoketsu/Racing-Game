@@ -13,20 +13,27 @@ const TURN_RATE := 1.6  ## heading change at full steering lock (rad/s)
 const TURN_FULL_SPEED := 10.0  ## below this speed steering is scaled down, so a parked kart cannot spin (m/s)
 const TURN_FADE_FROM := 16.0  ## above this speed normal steering starts to weaken (m/s)
 const TURN_AT_TOP_SPEED := 0.5  ## share of TURN_RATE left at MAX_SPEED; drifts are not weakened (0-1)
-const STEER_RESPONSE := 5.0  ## how fast steering moves toward the pressed direction (full lock units per second)
+const STEER_RESPONSE := 6.4  ## how fast steering moves toward the pressed direction (full lock units per second)
 const OFFROAD_SPEED_MULT := 0.55  ## top-speed multiplier while off the road
 const OFFROAD_MARGIN := 16.0  ## how far past the road edge a kart can go before hitting the wall (m)
-const WALL_SPEED_CAP := 13.0  ## speed is cut to this while scraping the wall (m/s)
+const WALL_SPEED_CAP := 13.0  ## low-speed floor for an impact penalty (m/s)
 const GRIP := 7.0  ## how fast the direction of travel catches up with where the kart points (per second)
-const DRIFT_GRIP := 2.2  ## the same while drifting, so the tail swings out
+const DRIFT_GRIP := 2.65  ## the same while drifting, so the tail swings out
 const SLOPE_SPEED := 0.5  ## top speed changes by this share of the road's gradient
 
 # ---- Drift and boosts ----
 const DRIFT_MIN_SPEED := 16.0  ## a drift cannot start, and ends, below this speed (m/s)
-const DRIFT_TURN_MULT := 0.7  ## turn rate at full lock into a drift, as a share of normal full lock
-const DRIFT_BASE := 0.6  ## share of the drift turn that happens with no steering held (0-1)
-const DRIFT_CHARGE_TIMES := [0.8, 1.8]  ## drift time needed for Purr Boost level 1 and level 2 (s)
-const PURR_BOOST_TIME := [0.7, 1.4]  ## boost duration granted by level 1 and level 2 (s)
+const DRIFT_TURN_MULT := 0.81  ## turn rate at full lock into a drift, as a share of normal full lock
+const DRIFT_BASE := 0.52  ## share of the drift turn that happens with no steering held (0-1)
+const DRIFT_CHARGE_TIMES := [0.48, 1.06, 1.75]  ## seconds for blue, amber and violet sparks
+const PURR_BOOST_TIME := [0.54, 0.98, 1.56]
+const SPARK_COLORS := [Color("fff3d7"), Color("4de5ff"), Color("ffab20"), Color("f58cff")]
+const TRICK_SECONDS := .74
+const TRICK_REWARD := .55
+const DRAFT_SECONDS := .86
+const DRAFT_BOOST := .89
+const TOAST_JUMP := 19.0
+const TOAST_HALF := 6.0
 const BOOST_SPEED_MULT := 1.35  ## top-speed multiplier during any boost
 
 # ---- Tracks (track.gd) ----
@@ -170,6 +177,5 @@ const HANDLING_PER_STAT := 0.1  ## turn rate gained or lost per Handling point a
 const ROULETTE_TIME := 0.8  ## how long a collected item's name spins through the items before it settles (s)
 const RESULTS_DELAY := 2.5  ## after the player finishes, the standings wait this long while the camera circles the kart (s)
 const SHAKE := 0.5  ## how far the camera jolts when the player is hit or lands a jump (m)
-const LAND_SQUASH := 0.3  ## how much a kart squashes flat when it lands from a jump (0-1)
 const GANTRY_HEIGHT := 15.0  ## height of the banner over the start / finish line (m)
 const MUSIC_FAST := 1.122462  ## up two semitones on the final lap
