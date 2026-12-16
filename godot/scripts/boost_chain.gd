@@ -18,7 +18,7 @@ var _last_crossing := -INF
 var _braking := 0.0
 
 
-## Speed Lab only. A near miss opens a first link or gives more time
+## A near miss opens a first link or gives more time
 ## to earn the next one. It never fires a boost on its own.
 func close_pass() -> void:
 	if count==0:

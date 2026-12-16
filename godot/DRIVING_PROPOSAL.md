@@ -1,8 +1,8 @@
 # Nardy Racing · Driving proposal
 
 **All twelve courses now use Precision, Slingshot, landing drifts, chained boosts and
-momentum retention.** Time Trial is solo. Kitchen Drive Lab keeps the original
-comparisons and adds **Speed Lab**, an eight-kart comparison of Rush and Normal.
+momentum retention with Rush feedback.** The previous Kitchen comparisons
+remain in the test suite. Kart Lab is the active experiment.
 
 In the automated fork test, a blue drift at full steering put the Cardboard Box
 1.33 m farther inside the bend than Classic after 0.4 seconds at 60 fps. At 20 fps
@@ -84,7 +84,7 @@ chain. The backflip input still works in the air.
 
 The Cardboard Box entered the finish straight at boost speed. The table shows
 speed in km/h 0.60 seconds after the boost ended. These measurements describe
-one exit in a scripted run. The fork splits in Drive Lab compare whole sections.
+one exit in a scripted run. Kart Lab times the entire opening section.
 
 | Frame rate | Baseline straight | Chains straight | Chains full steering |
 |---|---:|---:|---:|
@@ -95,9 +95,9 @@ The soft draft push gives no link. Catnip and Zoomies interrupt the chain, inclu
 on the phone that owns a multiplayer kart. A Box Fort absorbs one item hit without
 dropping the chain. Bumper contact still interrupts a chain.
 
-## 5. Speed Lab in Kitchen
+## 5. Rush on all courses
 
-Choose **Rush** for a closer, lower view on fast straights. The camera rises
+Rush gives you a closer, lower view on fast straights. The camera rises
 for bends and jumps. Each boost link briefly widens the view, then the lens
 follows actual speed through the coast. Peripheral streaks follow distance
 travelled. Pairs of pale inlays pass every two tiles and the tyre rhythm
@@ -105,12 +105,7 @@ matches the tile seams. The chassis responds to steering load and touchdown.
 The wheels stay on the road. Exhaust changes from mint through gold to violet
 with each link. The engine gains a rising harmonic under boost. Tyres sound
 different on the tiles, toast, cupboard wood, draining board and shoulder.
-Sound and extra particle systems are local to the test driver.
-
-**Try Normal** uses the same eight drivers, rolling start, kart stats, boost
-rules and road. Item draws still vary. Use the finish straight to compare
-passing visibility, then the doughnut and Toast Express to judge landing
-compression and the view of the next turn.
+Sound and extra particle systems are local to the driver.
 
 - Clear a kart on the same route by at most 1.65 m beyond the collision
   radius. Start behind and move a full kart length ahead. Contact cancels
@@ -119,7 +114,7 @@ compression and the view of the next turn.
   and clear the exit without touching the heat. Skipping it in the air,
   crossing cold tiles or taking a hit under a shield earns nothing.
 - At speed, a near miss opens a chain or adds 0.35 seconds to the link
-  window. It cannot directly accelerate the kart. This reward stays in Rush.
+  window. It cannot directly accelerate the kart. The same rule applies in ordinary races.
 
 ## How to decide what ships
 
@@ -128,5 +123,19 @@ compression and the view of the next turn.
 3. Repeat at 20 and 60 fps, with touch and keyboard. Preserve every existing launch and trick input. Reject changes that add a button, require a third finger or make one line consistently fastest.
 4. After the Kitchen test, run all six karts and every course, including bot races and multiplayer input checks, before changing the default handling.
 
-**Next decision** — does Rush make a close pass easier to read while keeping
-the next corner in view? Compare the same kart in both modes on a phone.
+## 6. Kitchen Kart Lab
+
+The Box is unchanged. The Sink steers at 72% of the usual response rate.
+It sheds up to 44% less speed during a clean boost coast. The Basket responds
+at 158% with 12% more road grip and 9% more drift grip than its stock version.
+Both prototypes use 32% of their stock top-speed difference from the Box.
+These adjustments live on a private copy of the kart profile for a single run.
+
+| Three-lap Kitchen bot time | Box | Sink | Basket |
+|---|---:|---:|---:|
+| 20 fps | 143.10 s | 142.70 s | 144.60 s |
+| 60 fps | 142.70 s | 142.72 s | 146.63 s |
+
+These runs check for large balance gaps. Human play will tell us whether the
+Basket's faster steering pays off in the tight turns. Use the same start
+timing and take the same route when comparing karts.

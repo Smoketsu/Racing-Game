@@ -1,11 +1,26 @@
 extends RefCounted
-## Kitchen Speed Lab. Only the controlled kart gets extra geometry and audio.
+## Rush. Only the controlled kart gets extra geometry and audio.
 const C = preload("res://scripts/config.gd")
 const COLOURS := [Color.WHITE, Color("5affea"), Color("ffae38"), Color("dc8aff")]
 const MARGIN := 1.65
-enum Surface { AIR, TILE, TOAST, WOOD, METAL, SHOULDER }
-const DUST := [Color.WHITE,Color("b1edff"),Color("ffbb64"),Color("d79658"),Color("c6f6ff"),Color("d3b187")]
+enum Surface { AIR, TILE, TOAST, WOOD, METAL, SHOULDER, FABRIC, GRASS }
+const DUST := [Color.WHITE,Color("b1edff"),Color("ffbb64"),Color("d79658"),Color("c6f6ff"),Color("d3b187"),Color("e3cff8"),Color("bcdf70")]
+const FLOORS := {
+	"kitchen": [Surface.TILE, Surface.TOAST, Surface.WOOD, Surface.METAL],
+	"living": [Surface.FABRIC, Surface.FABRIC, Surface.METAL, Surface.WOOD],
+	"bath": [Surface.TILE, Surface.METAL, Surface.TILE, Surface.TILE],
+	"bedroom": [Surface.FABRIC, Surface.FABRIC, Surface.FABRIC, Surface.WOOD],
+	"cafe": [Surface.WOOD, Surface.METAL, Surface.TILE, Surface.WOOD],
+	"backyard": [Surface.GRASS, Surface.WOOD, Surface.WOOD, Surface.WOOD],
+	"attic": [Surface.WOOD, Surface.WOOD, Surface.WOOD, Surface.WOOD],
+	"laundry": [Surface.FABRIC, Surface.METAL, Surface.WOOD, Surface.FABRIC],
+	"petstore": [Surface.TILE, Surface.TILE, Surface.WOOD, Surface.METAL],
+	"vet": [Surface.TILE, Surface.METAL, Surface.WOOD, Surface.METAL],
+	"salon": [Surface.WOOD, Surface.METAL, Surface.TILE, Surface.WOOD],
+	"alley": [Surface.TILE, Surface.METAL, Surface.METAL, Surface.METAL]
+}
 var road := Surface.TILE
+var voice := 1.0
 var misses := 0
 var pulse := 0.0
 var pull := 0.0
@@ -30,11 +45,9 @@ func surface(k) -> Surface:
 		return Surface.AIR
 	if k.offroad:
 		return Surface.SHOULDER
-	match k.branch:
-		0: return Surface.TOAST
-		1: return Surface.WOOD
-		2: return Surface.METAL
-	return Surface.TILE
+	var surfaces: Array = FLOORS.get(k.track.room_id, [])
+	var route: int = k.branch+1
+	return surfaces[route] if route < surfaces.size() else Surface.TILE
 
 
 func cancel() -> void:
@@ -103,6 +116,7 @@ func _burner(k, id: int, h: Dictionary, time: float) -> bool:
 
 func update(k, grid: Array, time: float, dt: float) -> void:
 	road = surface(k)
+	voice = k.profile.get("voice",1.0)
 	pulse = maxf(0.0,pulse-dt*1.4)
 	_lock = maxf(0.0,_lock-dt)
 	if _branch != k.branch:
@@ -200,7 +214,7 @@ func draw(k, dt: float, landed: bool, descent: float) -> void:
 		k._puff.color = DUST[road]
 	# Keep all four wheels on the ground while the sprung mass rolls.
 	k._body.rotation.z -= k.steer*C.BODY_ROLL
-	k._chassis.rotation.z = lean*.126
+	k._chassis.rotation.z = lean*.126*k.profile.get("roll",1.0)
 	k._chassis.position.y = maxf(-.21,k._chassis.position.y-.055*hit_floor)
 	k._rider.rotation.z = lerpf(k._rider.rotation.z,-lean*.46,1.0-exp(-5*dt))
 	k._flame.visible = false
@@ -212,8 +226,10 @@ func draw(k, dt: float, landed: bool, descent: float) -> void:
 			continue
 		var inner := i%2==1
 		var length := (.84+level*.60+.16*sin(_clock*42.0+floori(i/2.0)*2.3))*(.72 if inner else 1.0)
+		length *= k.profile.get("jet_length",1.0)
+		var width: float = (1.0+level*.12)*k.profile.get("jet_width",1.0)
 		jet.position.z = -1.58-length*.5
-		jet.scale = Vector3(1.0+level*.12,length,1.0+level*.12)
+		jet.scale = Vector3(width,length,width)
 		jet.mesh.material.albedo_color = colour.lightened(.8) if inner else Color(colour,.82)
 	_trail.emitting = level>0
 	_trail.color = colour

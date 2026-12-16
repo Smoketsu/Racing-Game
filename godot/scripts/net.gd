@@ -284,6 +284,8 @@ func cl_nudge(pairs: Array) -> void:
 	if main.race and not main.race.authority:
 		for pair in pairs:
 			if pair[0] == "clear_draft":
+				if main.kart.feedback:
+					main.kart.feedback.cancel()
 				if main.kart.passing:
 					main.kart.passing.clear(main.kart)
 				if main.kart.chain:

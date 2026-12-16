@@ -21,6 +21,7 @@ var bags: Array[Dictionary] = []
 var objects: Array[Dictionary] = []
 var trial := false
 var rolling := false
+var _rush := true  ## Disabled only by the old comparison test.
 var splits: Array[float] = []
 var _lap_start := -1.0
 var start_grade := -1  ## waiting, early, good, perfect
@@ -47,6 +48,28 @@ func setup(on_track, player_cat := "nardy", player_kart := "box", models := true
 func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void:
 	trial = true
 	setup_drivers(on_track, [{"cat": cat, "kart": kart_id, "bot": false, "remote": false, "skill": 1.0}], 0, models)
+
+
+## Prototype handling is confined to one solo practice kart. Never edit
+## the shared roster dictionary or the regular kart selected in the menu.
+func setup_kart_lab(on_track, cat: String, kart_id: String, models := true) -> void:
+	setup_trial(on_track,cat,kart_id,models)
+	if on_track.room_id != "kitchen":
+		return
+	var k = karts[0]
+	k.profile = k.profile.duplicate()
+	# Narrow stock top-speed gaps so three long straights do not
+	# decide the comparison before steering and coast come into play.
+	k.skill = lerpf(1.0, k.skill, .32)
+	match kart_id:
+		"sink":
+			k.profile.merge({"response":.72, "coast":.56, "spring":.70, "roll":.76,
+				"voice":.72, "jet_width":1.38, "jet_length":.82, "lock":.8})
+		"basket":
+			k.profile.merge({"response":1.58, "spring":1.38, "roll":1.32,
+				"voice":1.27, "jet_width":.74, "jet_length":1.32, "lock":1.22})
+			k.profile.grip *= 1.12
+			k.profile.slide *= 1.09
 
 
 ## Kitchen practice uses a flying start. The first rival is three samples
@@ -88,12 +111,8 @@ func setup_passing(on_track, cat: String, kart_id: String, instant: bool, models
 
 ## Both versions share the flying start, rival and handling.
 func setup_speed(on_track, cat: String, kart_id: String, enhanced: bool, models := true) -> void:
+	_rush = enhanced
 	setup_passing(on_track,cat,kart_id,false,models,true)
-	if enhanced and on_track.room_id=="kitchen":
-		var k = karts[0]
-		k.feedback = SpeedFeedback.new()
-		if models:
-			k.feedback.attach(k)
 
 
 ## Tops a driver list up to MAX_PLAYERS with bots in random karts, taking the cats nobody chose.
@@ -139,7 +158,13 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		k.skill = d.skill * (1.0 + (stats.speed - 3) * C.SPEED_PER_STAT)  # the kart's Speed stat folds into the driver's top speed
 		k.accel_mult = 1.0 + (stats.accel - 3) * C.ACCEL_PER_STAT
 		k.turn_mult = 1.0 + (stats.handling - 3) * C.HANDLING_PER_STAT
+		if _rush and i == me and not k.remote and not k.is_bot:
+			k.feedback = SpeedFeedback.new()
+			if models:
+				k.feedback.attach(k)
 		karts.append(k)
+	if models:
+		track.set_rush_inlays(_rush)
 	order = karts.duplicate()
 	if models:
 		_skids = MultiMesh.new()
@@ -273,11 +298,13 @@ func _zones_around(k) -> Array:
 ## Each machine runs the draft for its own drivers only. The existing
 ## snapshots already carry boost time and velocity for the other karts.
 func _passing_step(dt: float) -> void:
-	if trial:
-		return
-	for k in karts:
-		if not k.remote:
-			k.passing.step(k,karts,dt)
+	if not trial:
+		for k in karts:
+			if not k.remote:
+				k.passing.step(k,karts,dt)
+	# The client and solo race both reach this point after local movement.
+	if me >= 0 and karts[me].feedback:
+		karts[me].feedback.update(karts[me],karts,time,dt)
 
 
 ## Advances the whole race by dt seconds. `mine` is the player's input:
@@ -437,8 +464,6 @@ func step(mine: Dictionary, dt: float) -> void:
 				hit(ka, "stun")
 
 	_passing_step(dt)
-	if me>=0 and karts[me].feedback:
-		karts[me].feedback.update(karts[me],karts,time,dt)
 
 	# Positions: finishers by time, then everyone else by distance covered.
 	order = karts.duplicate()

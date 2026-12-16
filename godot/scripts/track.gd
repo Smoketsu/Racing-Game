@@ -301,7 +301,9 @@ func _roads() -> Array[Dictionary]:
 
 
 func set_rush_inlays(enabled: bool) -> void:
-	var asphalt := get_node("_Built/Asphalt") as MeshInstance3D
+	var asphalt := get_node_or_null("_Built/Asphalt") as MeshInstance3D
+	if not asphalt:  # headless multiplayer runs the race without a rendered road
+		return
 	asphalt.material_override.set_shader_parameter("rush_inlays", enabled)
 
 
