@@ -234,6 +234,11 @@ static func hit(k, effect: String) -> void:
 			k.laser_dir = -1.0 if randf() < 0.5 else 1.0
 
 
+## Keep source attribution for the Kitchen item timing experiment.
+func item_hit(_source, recipient, effect: String, _object: Dictionary = {}) -> void:
+	hit(recipient,effect)
+
+
 ## Uses the kart's held item, if it has one.
 func use_item(k) -> void:
 	var item: String = k.item
@@ -249,11 +254,11 @@ func use_item(k) -> void:
 		"cucumber": _drop(k, "cucumber", -1.0, 0.0, C.TRAP_LIFE)
 		"laser":
 			if k.place > 1:
-				hit(order[k.place - 2], "laser")  # the kart one place ahead
+				item_hit(k,order[k.place - 2], "laser")  # the kart one place ahead
 		"spray":
 			for o in karts:
 				if o.place < k.place and Vector2(o.x - k.x, o.z - k.z).length() < C.SPRAY_RANGE:
-					hit(o, "slow")
+					item_hit(k,o, "slow")
 
 
 ## Puts a loose item on the track in front of (side 1) or behind (side -1) a kart.
@@ -422,7 +427,7 @@ func step(mine: Dictionary, dt: float) -> void:
 		for k in karts:
 			# A yarn ball cannot hit the kart that threw it for its first half second.
 			if k.y < 1.0 and elevated == _on_shelf(k) and not (k == o.owner and o.age < 0.5) and Vector2(k.x - o.x, k.z - o.z).length() < C.HAZARD_RADIUS:
-				hit(k, "startle" if o.type == "cucumber" else "stun")
+				item_hit(o.owner,k, "startle" if o.type == "cucumber" else "stun",o)
 				o.life = 0.0
 				break
 	for o in objects:
