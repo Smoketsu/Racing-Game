@@ -14,10 +14,10 @@ extends Node3D
 ##   --auto         the computer drives the player's kart (for screenshots of a race under way)
 ##   --nettest=create|join --code=<file> --out=<file>   multiplayer self-test: create a room (writing its code to the
 ##                  file) or join the room in the file, race for a few seconds, write what this machine sees, and quit
+##                  Add --kitchen to exercise the Kitchen bot roster instead of Laundry.
 ##   --server       run as the multiplayer server (use with --headless): see net.gd
 
 const C = preload("res://scripts/config.gd")
-const Lab = preload("res://scripts/kart_lab.gd")
 const Race = preload("res://scripts/race.gd")
 const Kart = preload("res://scripts/kart.gd")
 const Sound = preload("res://scripts/sound.gd")
@@ -35,11 +35,15 @@ var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree wh
 var _icons: Array = []  ## the held item's picture: one by the HUD text and one on the Item button
 var _lines: ColorRect  ## the anime speed-line overlay
 var _map  ## the minimap (a minimap.gd control), top right during a race
+var _rival_card: PanelContainer
+var _rival_name: Label
+var _rival_style: Label
+var _rival
 var _route_map  ## course thumbnail in the track picker
 var _route_title: Label
 var _route_tip: Label
 const COURSES := {
-	"kitchen": ["Countertop Circuit", "Tap Trick in the air. Hit the red plate for another jump."],
+	"kitchen": ["Countertop Circuit", "Race the new rivals. Watch for passes on the inside!"],
 	"living": ["Sofa Slalom", "Duck under the sofa cushions to dodge the vacuums."],
 	"bath": ["Bubble Bend", "Dive into the Drainpipe, then hop the Soap Slide."],
 	"backyard": ["Sprinkler Sprint", "Slip through the Dog Door before the garden trellis."],
@@ -74,13 +78,7 @@ var _big: Label  ## countdown numbers, GO! and announcements
 var _touch_ui: Control  ## the on-screen slider and buttons, shown on touch screens during a race
 var _meter
 var _launch_meter
-var _lab := Lab.new()
-var _lab_button: Button
-var _lab_picker: ColorRect
 var _lab_guide
-var _lab_choices := {}
-var _switch_mode: Button
-var _switch_results: Button
 var _trial_button: Button
 var _trial_actions: HBoxContainer
 var _kart_header: Label
@@ -291,16 +289,10 @@ func _build_ui() -> void:
 		action.add_theme_font_size_override("font_size",22)
 		action.pressed.connect(func() -> void:
 			if label=="Retry":
-				start_race(true, _lab.id)
+				start_race(true)
 			else:
 				show_menu())
 		_trial_actions.add_child(action)
-	_switch_mode = _button("", Color("9ce6da"))
-	_switch_mode.custom_minimum_size = Vector2(176, 54)
-	_switch_mode.add_theme_font_size_override("font_size", 21)
-	_switch_mode.pressed.connect(_switch_lab)
-	_trial_actions.add_child(_switch_mode)
-
 	_lab_guide = preload("res://scripts/lab_guide.gd").new()
 	_lab_guide.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lab_guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -312,6 +304,25 @@ func _build_ui() -> void:
 	_map.size = Vector2(130, 130)
 	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_map)
+	_rival_card = PanelContainer.new()
+	_rival_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_rival_card.position = Vector2(-241,148)
+	_rival_card.custom_minimum_size.x = 226
+	_rival_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card_style := _box(Color("282338ed"),14)
+	card_style.set_border_width_all(0)
+	_rival_card.add_theme_stylebox_override("panel",card_style)
+	var text := VBoxContainer.new()
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_theme_constant_override("separation",0)
+	_rival_name = _label(22,0)
+	_rival_style = _label(19,0)
+	for label in [_rival_name,_rival_style]:
+		text.add_child(label)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rival_card.add_child(text)
+	_rival_card.hide()
+	layer.add_child(_rival_card)
 	# Touch controls: a steering slider bottom left, Brake and Item bottom right. Holding anywhere else on the right half drifts.
 	_touch_ui = Control.new()
 	_touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -396,10 +407,6 @@ func _build_ui() -> void:
 	_trial_button.add_theme_font_size_override("font_size",22)
 	_trial_button.pressed.connect(func() -> void: start_race(true))
 	top.add_child(_trial_button)
-	_lab_button = _button("Kart Lab", Color("cbbaff"))
-	_lab_button.add_theme_font_size_override("font_size",22)
-	_lab_button.pressed.connect(_open_lab)
-	top.add_child(_lab_button)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
 	_choice_row(column, "Kart  (km/h / acceleration / handling)", "kart", C.KARTS,
 		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, roundi(C.MAX_SPEED*C.speed_factor(C.KART_INFO[id])*3.6), C.KART_INFO[id].accel, C.KART_INFO[id].handling])
@@ -518,22 +525,13 @@ func _build_ui() -> void:
 	var again := _button("Race again", Color("ffb347"))
 	again.pressed.connect(func() -> void:
 		if net.room.size() == 0:
-			start_race(race.trial, _lab.id)
+			start_race(race.trial)
 		else:
 			show_menu())  # in a room, the host starts the next race from the menu
 	row.add_child(again)
-	_switch_results = _button("", Color("9ce6da"))
-	_switch_results.pressed.connect(_switch_lab)
-	row.add_child(_switch_results)
 	var back := _button("Menu")
 	back.pressed.connect(show_menu)
 	row.add_child(back)
-	_lab_picker = _lab.build(self,layer)
-
-
-func _open_lab() -> void:
-	_lab_picker.show()
-	_lab.refresh(choice.cat)
 
 
 func _button(text: String, color := Color("ffffff")) -> Button:
@@ -616,7 +614,7 @@ func _net_selftest() -> void:
 				_nettest_step = 2
 		2:
 			if _nettest == "create" and net.room.size() > 0 and net.room.players.size() == 2 and race == null:
-				net.srv_start.rpc_id(1, "laundry")
+				net.srv_start.rpc_id(1, "kitchen" if "--kitchen" in OS.get_cmdline_user_args() else "laundry")
 			if race and race.time > 6.0:
 				var lines := ["players %s seat %d authority %s" % [net.room.players, race.me, race.authority]]
 				for k in race.karts:
@@ -646,9 +644,7 @@ func _enter_room(code: String) -> void:
 
 ## The room changed (or was left): show who is in it and what the main button does.
 func net_room() -> void:
-	_lab_picker.hide()
 	_trial_button.visible = net.room.is_empty()
-	_lab_button.visible = net.room.is_empty() and choice.track == "kitchen"
 	if net.room.size() == 0:
 		_status.text = ""
 		_go.text = "Race!"
@@ -677,6 +673,7 @@ func net_start(track_id: String, drivers: Array, seat: int) -> void:
 	race.setup_drivers(track, drivers, seat)
 	race.authority = false
 	kart = race.karts[seat]
+	_sound.select_engine(kart.profile.get("engine",""))
 	_map.race = race
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 	_menu.visible = false
@@ -718,6 +715,8 @@ func _clear_race(keep_preview := false) -> void:
 		_sound.stop_music()
 		_sound.select_music(choice.track)
 	_map.race = null
+	_rival = null
+	_rival_card.hide()
 	for icon in _icons:
 		icon.item = ""
 	for param in ["strength", "rush", "flash", "flow"]:
@@ -731,10 +730,7 @@ func _clear_race(keep_preview := false) -> void:
 	_meter.reset()
 	_launch_meter.hide()
 	_trial_actions.hide()
-	_lab.begin("")
-	_lab_picker.hide()
 	_lab_guide.hide()
-	_switch_results.hide()
 	_buttons.item.visible = true
 	_previous_speed = 0.0
 	_surge = 0.0
@@ -751,7 +747,6 @@ func show_menu() -> void:
 	_show_track()
 	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
 	_kart_header.text = "Kart  (km/h / acceleration / handling)    •    " + C.KART_INFO[choice.kart].style
-	_lab_button.visible = net.room.is_empty() and choice.track == "kitchen"
 	_route_map.preview = track
 	_route_map.queue_redraw()
 	_route_title.text = "%s   •   %.2f km   •   %d laps" % [detail[0], track.samples.size() * C.SAMPLE_SPACING / 1000.0, C.LAPS]
@@ -779,48 +774,29 @@ func _save_split() -> void:
 	if _best <= 0 or elapsed < _best:
 		_best = elapsed
 		_new_best = true
-		if _lab.id == "":
-			_records.set_value(choice.track,choice.kart,_best)
-			_records.save("user://trial_records.cfg")
-		_meter.flash("NEW BEST" if _lab.id == "" else "BEST LAP")
+		_records.set_value(choice.track,choice.kart,_best)
+		_records.save("user://trial_records.cfg")
+		_meter.flash("NEW BEST")
 	else:
 		_meter.flash("+%.2f s" % (elapsed-_best))
 
 
-func _switch_lab() -> void:
-	if not _lab.id.is_empty():
-		show_menu()
-		_open_lab()
-
-
-## A prototype is local to this run. A retry uses the same test kart.
-func start_race(trial := false, prototype := "") -> void:
+func start_race(trial := false) -> void:
 	_clear_race()
 	_show_track()
 	race = Node3D.new()
 	race.set_script(Race)
 	add_child(race)
-	var lab: bool = prototype in Lab.OPTIONS and choice.track == "kitchen" and net.room.is_empty()
-	if lab:
-		_lab.begin(prototype)
-		_sound.select_engine(prototype)
-		race.setup_kart_lab(track,choice.cat,prototype)
-	elif trial:
+	if trial:
 		race.setup_trial(track,choice.cat,choice.kart)
 	else:
 		race.setup(track, choice.cat, choice.kart, true, _start_at)
 	if race.trial:
 		_buttons.item.hide()
-		_best = 0.0 if lab else _records.get_value(choice.track,choice.kart,0.0)
-		_switch_mode.visible = lab
-		_switch_results.visible = lab
-		_switch_mode.text = "Swap kart"
-		_switch_results.text = _switch_mode.text
-		# Offsets stay relative to the top-centre anchor at every phone aspect ratio.
-		_trial_actions.offset_left = -205.0 if lab else -112.0
-		_trial_actions.offset_right = -_trial_actions.offset_left
+		_best = _records.get_value(choice.track,choice.kart,0.0)
 		_trial_actions.show()
 	kart = race.karts[0]
+	_sound.select_engine(kart.profile.get("engine",""))
 	_map.race = race
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 	_menu.visible = false
@@ -872,6 +848,35 @@ func _when(name: String, now, then: Callable) -> void:
 	_was[name] = now
 
 
+## Keep a nearby cat in focus through a pass. Ignore karts on other decks.
+func _show_rival() -> void:
+	if race.trial or track.room_id != "kitchen" or race.time < 1 or kart.finish_time >= 0:
+		_rival_card.hide()
+		return
+	var closest = null
+	var best := 34.0
+	var gap := 0.0
+	for other in race.karts:
+		if not other.brain or other.branch != kart.branch or other.finish_time >= 0:
+			continue
+		var delta := Vector2(other.x-kart.x,other.z-kart.z)
+		var dist := delta.length() - (5.0 if other == _rival else 0.0)
+		if dist < best:
+			closest = other
+			best = dist
+			gap = delta.dot(Vector2(sin(kart.travel),cos(kart.travel)))
+	_rival = closest
+	_rival_card.visible = closest != null
+	if closest:
+		var where := "alongside" if absf(gap)<C.KART_LENGTH else ("ahead" if gap>0 else "behind")
+		var caption: String = closest.cat_id.capitalize()+"   •   "+where
+		if caption == _rival_name.text:
+			return
+		_rival_name.text = caption
+		_rival_name.add_theme_color_override("font_color",Color("87f5dc") if where=="behind" else Color("ffca62"))
+		_rival_style.text = closest.brain.style
+
+
 func _race_frame(dt: float) -> void:
 	var n: int = track.samples.size()
 	var keys := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
@@ -893,6 +898,7 @@ func _race_frame(dt: float) -> void:
 	}, dt)
 	_tap_pending = false
 	race.draw(dt)
+	_show_rival()
 	var counting: bool = race.countdown > 0.0
 	var finished: bool = kart.finish_time >= 0.0
 	var since: float = race.time - kart.finish_time if finished else 0.0  # seconds since the player crossed the line
@@ -1014,15 +1020,6 @@ func _race_frame(dt: float) -> void:
 		_hud.text = "Lap %d/%d  ·  %s" % [lap,C.LAPS,lap_stamp(race.splits[-1] if finished and not race.splits.is_empty() else race.lap_elapsed())]
 		_place.text = "Best  " + (lap_stamp(_best) if _best>0 else "–:––.–––")
 		_trial_actions.visible = not finished
-		if _lab.id != "":
-			_place.add_theme_font_size_override("font_size", 26)
-			_place.text = "Kart Lab   /   "+C.KART_INFO[_lab.id].name
-			if _lab.split.is_empty():
-				_hud.text = "First split   "+lap_stamp(race.time)
-			var split := _lab.observe(kart, race.time)
-			if not split.is_empty():
-				_banner = split
-				_banner_time = 2.15
 
 	_buttons.item.get_child(0).text = "" if shown != "" else "ITEM"
 	for icon in _icons:
@@ -1051,9 +1048,7 @@ func _race_frame(dt: float) -> void:
 	if race.trial and not finished and not _was.has("trial_tip") and race.time>1.45:
 		_was.trial_tip = true
 		_banner = "Pull down + Trick to backflip" if _touch else "Down + Space to backflip"
-		if _lab.id != "":
-			_banner = Lab.OPTIONS[_lab.id][1] + "   •   Split after Toast Express"
-		_banner_time = 2.3 if _lab.id != "" else 1.7
+		_banner_time = 1.7
 	_banner_time = maxf(0.0, _banner_time - dt)
 	# Leave the driver's silhouette and trial controls unobstructed.
 	var start_prompt: bool = counting or (race.time < 1.0)
@@ -1079,13 +1074,7 @@ func _race_frame(dt: float) -> void:
 			lines = ["Time Trial   •   "+C.KART_INFO[choice.kart].name]
 			for i in race.splits.size():
 				lines.append("Lap %d    %s" % [i+1,lap_stamp(race.splits[i])])
-			if _lab.id == "":
-				lines.append(("New best    " if _new_best else "Best    ")+lap_stamp(_best))
-			else:
-				lines[0] = "Kart Lab   •   "+C.KART_INFO[_lab.id].name
-				lines.append("")
-				lines.append(_lab.split)
-				lines.append("Practice only   •   Records unchanged")
+			lines.append(("New best    " if _new_best else "Best    ")+lap_stamp(_best))
 		_standings.text = "\n".join(lines)
 
 	# Sounds and announcements, each fired once when something changes.

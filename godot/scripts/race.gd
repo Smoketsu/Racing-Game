@@ -6,6 +6,7 @@ const C = preload("res://scripts/config.gd")
 const Kart = preload("res://scripts/kart.gd")
 const SpeedFeedback = preload("res://scripts/speed_feedback.gd")
 const BoostChain = preload("res://scripts/boost_chain.gd")
+const Racecraft = preload("res://scripts/racecraft.gd")
 const Passing = preload("res://scripts/passing.gd")
 const Models = preload("res://scripts/models.gd")
 
@@ -48,29 +49,6 @@ func setup(on_track, player_cat := "nardy", player_kart := "box", models := true
 func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void:
 	trial = true
 	setup_drivers(on_track, [{"cat": cat, "kart": kart_id, "bot": false, "remote": false, "skill": 1.0}], 0, models)
-
-
-## Kart Lab only. Never change the shared roster or a player's saved kart.
-func setup_kart_lab(on_track, cat: String, kart_id: String, models := true) -> void:
-	setup_trial(on_track,cat,kart_id,models)
-	if on_track.room_id != "kitchen":
-		return
-	var k = karts[0]
-	k.profile = k.profile.duplicate()
-	match kart_id:
-		"can":
-			k.profile.merge({"slide":.69, "counter_response":.72, "exit_bonus":.12,
-				"spring":.80, "roll":1.26, "voice":.86, "jet_width":1.28, "jet_length":1.14,
-				"lock":1.12, "speed_scale":.80},true)
-		"scratcher":
-			k.profile.merge({"air":1.52, "trick_rate":1.24, "landing_window":.27,
-				"trick_bonus":.24, "spring":.68, "roll":1.10, "voice":1.34,
-				"jet_width":.82, "jet_length":1.50, "lock":1.10, "speed_scale":.32},true)
-		"litter":
-			k.profile.merge({"charge":1.43, "boost_pickup":1.29, "spring":1.36,
-				"roll":.81, "voice":1.09, "jet_width":1.46, "jet_length":.81, "lock":.94},true)
-			k.chain.window += .19
-	k.skill = C.speed_factor(k.profile)
 
 
 ## Kitchen practice uses a flying start. The first rival is three samples
@@ -128,6 +106,13 @@ static func fill_with_bots(drivers: Array) -> Array:
 	return all
 
 
+## The server also hands a departing player's kart to a bot mid-race.
+func assign_bot(k) -> void:
+	k.is_bot = true
+	if not trial and not rolling and track.room_id == "kitchen":
+		k.brain = Racecraft.new(k.cat_id)
+
+
 ## Builds a race from a driver list.
 ##   drivers  - one per kart: { cat, kart, bot, remote, skill }. bot = the computer drives it; remote = another
 ##              machine simulates it (in multiplayer: on a phone, everyone but you; on the server, the humans)
@@ -149,12 +134,13 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		k.setup(track, d.cat, d.kart, posmod(int(start_at * n) - back, n), (1.0 if row % 2 else -1.0) * C.GRID_SIDE_OFFSET, models)
 		k.progress = -float(back)
 		k.place = row + 1
-		k.is_bot = d.bot
 		k.remote = d.remote
 		k.chain = BoostChain.new()
+		k.chain.window += stats.get("link_extra",0.0)
 		if not trial:
 			k.passing = Passing.new()
 		if d.bot:
+			assign_bot(k)
 			k.lane = (float((i * 3) % count) / maxi(1, count - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
 		k.skill = d.skill * C.speed_factor(stats)
 		k.accel_mult = 1.0 + (stats.accel - 3) * C.ACCEL_PER_STAT
@@ -326,6 +312,10 @@ func step(mine: Dictionary, dt: float) -> void:
 	var item_pressed: bool = mine.get("item", false) and not _item_was_down
 	_item_was_down = mine.get("item", false)
 
+	# Everyone plans from the same grid, including on a dedicated server.
+	for k in karts:
+		if k.brain and not k.remote and k.finish_time < 0:
+			k.brain.plan(k,karts,time)
 	for k in karts:
 		for timer in ["stun_time", "slow_time", "slip_time", "safe_time", "shield_time", "laser_time", "zoomies_time"]:
 			k.set(timer, maxf(0.0, k.get(timer) - dt))
@@ -533,9 +523,12 @@ func apply_snapshot(snap: Dictionary) -> void:
 	time = snap.time
 	var fields := PHYSICS + RULES
 	for i in mini(karts.size(), snap.karts.size()):
+		var was_bot: bool = karts[i].is_bot
 		for j in fields.size():
 			if i != me or j >= PHYSICS.size():
 				karts[i].set(fields[j], snap.karts[i][j])
+		if not was_bot and karts[i].is_bot:
+			assign_bot(karts[i])
 		if karts[i].remote:
 			karts[i].sync_lane()
 	for i in mini(bags.size(), snap.bags.size()):

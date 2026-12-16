@@ -2,7 +2,6 @@ extends SceneTree
 const C = preload("res://scripts/config.gd")
 const Race = preload("res://scripts/race.gd")
 const Main = preload("res://scripts/main.gd")
-const Lab = preload("res://scripts/kart_lab.gd")
 const IDLE := {"steer":0.0,"brake":false,"drift":false}
 var failures := 0
 
@@ -36,10 +35,9 @@ func _init() -> void:
 			for fps in [20,60]:
 				compare(track,fps)
 				specialists(track,fps)
-			splits(track)
 			client(track)
 		track.free()
-	print(failures," Kart Lab failures")
+	print(failures," kart profile failures")
 	quit(int(failures>0))
 
 
@@ -76,15 +74,15 @@ func compare(track, fps: int) -> void:
 func specialists(track, fps: int) -> void:
 	var original: Dictionary = C.KART_INFO.duplicate(true)
 	var dt := 1.0/fps
-	for id in Lab.OPTIONS:
+	for id in ["can","scratcher","litter"]:
 		var stock := Race.new()
-		var proto := Race.new()
-		stock.setup_trial(track,"nardy",id,false)
-		proto.setup_kart_lab(track,"nardy",id,false)
+		var specialist := Race.new()
+		stock.setup_trial(track,"nardy","box",false)
+		specialist.setup_trial(track,"nardy",id,false)
 		var base = stock.karts[0]
-		var k = proto.karts[0]
-		check(proto.trial and proto.bags.is_empty() and k.feedback!=null,id+" solo practice")
-		check(base.profile==original[id] and base.chain.window==1.05,id+" standard unchanged")
+		var k = specialist.karts[0]
+		check(specialist.trial and specialist.bags.is_empty() and k.feedback!=null,id+" solo practice")
+		check(k.profile==original[id] and base.chain.window==1.05,id+" production profile")
 		for driver in [k,base]:
 			driver.speed = 49.0
 			driver.speed_mult = driver.skill
@@ -99,7 +97,7 @@ func specialists(track, fps: int) -> void:
 				check(is_equal_approx(k.boost_time-base.boost_time,.12),"blue drift bonus")
 			"scratcher":
 				check(k.profile.air>base.profile.air,"air control")
-				base.setup(track,"nardy",id,track.jumps[0]-5,0,false)
+				base.setup(track,"nardy","box",track.jumps[0]-5,0,false)
 				for key in ["x","z","heading","travel","track_index","lateral","speed","speed_mult"]:
 					k.set(key,base.get(key))
 				var late := false
@@ -135,28 +133,8 @@ func specialists(track, fps: int) -> void:
 				k.step(IDLE,dt)
 				check(k.chain.count==0 and is_equal_approx(k.speed,40.+C.BOOST_ACCEL*dt),"item unaffected")
 		stock.free()
-		proto.free()
-	check(C.KART_INFO==original,"no prototype changes to roster")
-
-
-func splits(track) -> void:
-	var lab := Lab.new()
-	var k := {"track":track,"branch":-1,"progress":track.branches[0].to+8}
-	lab.begin("can")
-	check(not lab.observe(k,13.0).contains("vs"),"initial run")
-	check(lab.observe(k,14.0).is_empty(),"one split per start")
-	lab.begin("scratcher")
-	k.branch = 0
-	k.progress = track.branches[0].from+20
-	lab.observe(k,9.0)
-	k.branch = -1
-	k.progress = track.branches[0].to+8
-	check(not lab.observe(k,12.0).contains("vs"),"separate routes")
-	lab.begin("litter")
-	check(lab.observe(k,12.5).contains("-0.50 vs Sardine Can"),"same route comparison")
-	lab.begin("can")
-	lab.observe(k,15.0)
-	check(lab.best["Main road"].can==13.0,"slower retry keeps best")
+		specialist.free()
+	check(C.KART_INFO==original,"shared roster unchanged")
 
 
 func client(track) -> void:

@@ -169,24 +169,24 @@ func play(name: String) -> void:
 	p.play()
 
 
-## Bake each Kart Lab loop on first selection. Whole Hz components
+## Bake each kart loop on first selection. Whole Hz components
 ## keep the one-second loop continuous. Reuse the normal engine player.
-func select_engine(prototype: String) -> void:
-	if not _engine_loops.has(prototype):
+func select_engine(engine_id: String) -> void:
+	if not _engine_loops.has(engine_id):
 		var pcm := PackedFloat32Array()
 		pcm.resize(RATE)
 		for i in RATE:
 			var t := TAU*i/RATE
-			match prototype:
+			match engine_id:
 				"can": # Metallic buzz over an uneven low chug.
 					pcm[i] = (.065*sin(55*t)+.047*sin(110*t)+.024*sin(275*t))*(.82+.18*sin(17*t))
 				"scratcher": # Lighter motor with a smooth rising whistle.
 					pcm[i] = .061*sin(66*t)+.040*sin(132*t+.34*sin(11*t))+.017*sin(330*t)
 				"litter": # Short, paired pulses through a low exhaust note.
 					pcm[i] = (.084*sin(49*t)+.050*sin(147*t)+.024*sin(196*t))*(.72+.20*cos(16*t)+.08*cos(32*t))
-		_engine_loops[prototype] = _wav(pcm,true)
-	if _engine.stream != _engine_loops[prototype]:
-		_engine.stream = _engine_loops[prototype]
+		_engine_loops[engine_id] = _wav(pcm,true)
+	if _engine.stream != _engine_loops[engine_id]:
+		_engine.stream = _engine_loops[engine_id]
 		_engine.play()
 
 
