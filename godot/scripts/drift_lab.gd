@@ -1,9 +1,9 @@
 extends RefCounted
 ## Session-only Kitchen comparisons. Use the same timing gates for both
 ## routes, but only compare runs on the same line in the same kart.
-enum Mode { OFF, PRECISION, CLASSIC, SLINGSHOT, INSTANT, LANDING, STANDARD, CHAINS, BASELINE }
-const TITLES := ["", "Precision", "Classic", "Slingshot", "Instant", "Landing", "Basic", "Chains", "Baseline"]
-const PAIR := [Mode.OFF, Mode.CLASSIC, Mode.PRECISION, Mode.INSTANT, Mode.SLINGSHOT, Mode.STANDARD, Mode.LANDING, Mode.BASELINE, Mode.CHAINS]
+enum Mode { OFF, PRECISION, CLASSIC, SLINGSHOT, INSTANT, LANDING, STANDARD, CHAINS, BASELINE, RUSH, NORMAL }
+const TITLES := ["", "Precision", "Classic", "Slingshot", "Instant", "Landing", "Basic", "Chains", "Baseline", "Rush", "Normal"]
+const PAIR := [Mode.OFF, Mode.CLASSIC, Mode.PRECISION, Mode.INSTANT, Mode.SLINGSHOT, Mode.STANDARD, Mode.LANDING, Mode.BASELINE, Mode.CHAINS, Mode.NORMAL, Mode.RUSH]
 var mode := Mode.OFF
 var _best := {}
 var _start := -1.0

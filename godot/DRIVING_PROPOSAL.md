@@ -1,10 +1,8 @@
 # Nardy Racing · Driving proposal
 
-**Precision, Slingshot and landing drifts are standard across all twelve courses.**
-The original Kitchen tuning is unchanged. Solo time trials have no rival to draft.
-The Kitchen Drive Lab keeps the earlier comparisons and adds a solo **Boost chains**
-test with momentum management. Use **Try Baseline** to run the same line with
-standard boost duration and coasting. Both modes keep Precision and landing drifts.
+**All twelve courses now use Precision, Slingshot, landing drifts, chained boosts and
+momentum retention.** Time Trial is solo. Kitchen Drive Lab keeps the original
+comparisons and adds **Speed Lab**, an eight-kart comparison of Rush and Normal.
 
 In the automated fork test, a blue drift at full steering put the Cardboard Box
 1.33 m farther inside the bend than Classic after 0.4 seconds at 60 fps. At 20 fps
@@ -69,7 +67,7 @@ the button, then steer right and hold Drift on mint. Release on blue sparks.
 Charge another drift through the bend and release to fill the third segment.
 A double and a triple each have a distinct sound and a visible cue.
 
-A good launch, a jump landing, a charged drift exit or a Treat Strip can each
+A good launch, a full Slingshot, a landing, a charged drift exit or a Treat Strip can each
 start or extend a chain. A perfect trick landing counts once. Crossing a strip
 over multiple frames also counts once. A second boost adds 0.18 seconds to
 the longer of the new boost and the time remaining. A third adds up to 0.30
@@ -93,6 +91,33 @@ one exit in a scripted run. The fork splits in Drive Lab compare whole sections.
 | 20 fps | 244.2 | 264.3 | 246.1 |
 | 60 fps | 244.2 | 264.3 | 246.6 |
 
+The soft draft push gives no link. Catnip and Zoomies interrupt the chain, including
+on the phone that owns a multiplayer kart. A Box Fort absorbs one item hit without
+dropping the chain. Bumper contact still interrupts a chain.
+
+## 5. Speed Lab in Kitchen
+
+Choose **Rush** for a chase camera that looks into turns, extra pullback under
+acceleration and chassis movement that follows steering load and touchdown.
+The wheels stay on the road. Exhaust changes from mint through gold to violet
+with each link. The engine gains a rising harmonic under boost. Tyres sound
+different on the tiles, toast, cupboard wood, draining board and shoulder.
+Sound and extra particle systems are local to the test driver.
+
+**Try Normal** uses the same eight drivers, rolling start, kart stats, boost
+rules and road. Item draws still vary. Use the finish straight to compare
+passing visibility, then the doughnut and Toast Express to judge landing
+compression and the view of the next turn.
+
+- Clear a kart on the same route by at most 1.65 m beyond the collision
+  radius. Start behind and move a full kart length ahead. Contact cancels
+  the attempt, even if the two positions fall between simulation ticks.
+- Enter the burner's moving safe lane, pass within 0.85 m of an active edge
+  and clear the exit without touching the heat. Skipping it in the air,
+  crossing cold tiles or taking a hit under a shield earns nothing.
+- At speed, a near miss opens a chain or adds 0.35 seconds to the link
+  window. It cannot directly accelerate the kart. This reward stays in Rush.
+
 ## How to decide what ships
 
 1. Test one change at a time behind a Kitchen playtest option. Keep the current version available for comparison and keep experimental times out of personal records.
@@ -100,6 +125,5 @@ one exit in a scripted run. The fork splits in Drive Lab compare whole sections.
 3. Repeat at 20 and 60 fps, with touch and keyboard. Preserve every existing launch and trick input. Reject changes that add a button, require a third finger or make one line consistently fastest.
 4. After the Kitchen test, run all six karts and every course, including bot races and multiplayer input checks, before changing the default handling.
 
-**Next decision** — can you carry a triple boost around the first bend and still
-choose either route? Compare a pair of early blue releases with one longer drift.
-Watch whether the extra speed makes it harder to line up the toaster.
+**Next decision** — does Rush make a close pass easier to read while keeping
+the next corner in view? Compare the same kart in both modes on a phone.

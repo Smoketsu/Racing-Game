@@ -54,7 +54,7 @@ func opening(id: String, fps: int) -> void:
 	r.setup_trial(track,"nardy",id,false)
 	r.countdown = 0
 	var k = r.karts[0]
-	k.chain = Chain.new()
+	check(k.chain!=null,"trial uses standard chains")
 	var first := -1.0
 	var started := false
 	for i in range(12*fps):

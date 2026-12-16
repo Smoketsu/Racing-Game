@@ -4,6 +4,8 @@ extends Node3D
 
 const C = preload("res://scripts/config.gd")
 const Kart = preload("res://scripts/kart.gd")
+const SpeedFeedback = preload("res://scripts/speed_feedback.gd")
+const BoostChain = preload("res://scripts/boost_chain.gd")
 const Passing = preload("res://scripts/passing.gd")
 const Models = preload("res://scripts/models.gd")
 
@@ -49,9 +51,18 @@ func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void
 
 ## Kitchen practice uses a flying start. The first rival is three samples
 ## ahead on the same line, with six other karts racing up from behind.
-func setup_passing(on_track, cat: String, kart_id: String, instant: bool, models := true) -> void:
+func setup_passing(on_track, cat: String, kart_id: String, instant: bool, models := true, fixed_grid := false) -> void:
 	rolling = true
-	setup(on_track,cat,kart_id,models)
+	if fixed_grid:
+		var drivers := [{"cat":cat,"kart":kart_id,"bot":false,"remote":false,"skill":1.0}]
+		for rival in C.CATS:
+			if rival==cat or drivers.size()>=C.MAX_PLAYERS:
+				continue
+			var i := drivers.size()-1
+			drivers.append({"cat":rival,"kart":C.KARTS[i%C.KARTS.size()],"bot":true,"remote":false,"skill":C.BOT_SKILLS[i]})
+		setup_drivers(on_track,drivers,0,models)
+	else:
+		setup(on_track,cat,kart_id,models)
 	for i in karts.size():
 		var k = karts[i]
 		k.passing.instant = instant
@@ -73,6 +84,16 @@ func setup_passing(on_track, cat: String, kart_id: String, instant: bool, models
 		if models:
 			k.draw(0.0)
 	order.sort_custom(func(a,b): return a.place < b.place)
+
+
+## Both versions share the flying start, rival and handling.
+func setup_speed(on_track, cat: String, kart_id: String, enhanced: bool, models := true) -> void:
+	setup_passing(on_track,cat,kart_id,false,models,true)
+	if enhanced and on_track.room_id=="kitchen":
+		var k = karts[0]
+		k.feedback = SpeedFeedback.new()
+		if models:
+			k.feedback.attach(k)
 
 
 ## Tops a driver list up to MAX_PLAYERS with bots in random karts, taking the cats nobody chose.
@@ -110,6 +131,7 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		k.place = row + 1
 		k.is_bot = d.bot
 		k.remote = d.remote
+		k.chain = BoostChain.new()
 		if not trial:
 			k.passing = Passing.new()
 		if d.bot:
@@ -160,7 +182,10 @@ static func roll_item(place: int, kart_count: int) -> String:
 ## Changes a physics value on a kart. If another machine simulates that kart, the change is also queued
 ## in its nudges so the network code can deliver it there.
 static func _nudge(k, field: String, value) -> void:
-	k.set(field, value)
+	if field=="boost_time":
+		k.item_boost(value)
+	else:
+		k.set(field, value)
 	if k.remote:
 		k.nudges.append([field, value])
 
@@ -173,6 +198,8 @@ static func hit(k, effect: String) -> void:
 	if k.shield_time > 0.0:
 		k.shield_time = 0.0  # the shield absorbs one hit
 		return
+	if k.feedback:
+		k.feedback.cancel()
 	if k.chain:
 		k.chain.clear()
 	if k.remote:
@@ -395,6 +422,10 @@ func step(mine: Dictionary, dt: float) -> void:
 			if dist >= 2.0*C.KART_RADIUS or absf(ka.y-kb.y)>1.5 or _on_shelf(ka)!=_on_shelf(kb):
 				continue
 			for k in [ka,kb]:
+				if k.feedback:
+					k.feedback.cancel()
+				if k.chain:
+					k.chain.clear()
 				if k.remote:
 					k.nudges.append(["clear_draft", true])
 				else:
@@ -406,6 +437,8 @@ func step(mine: Dictionary, dt: float) -> void:
 				hit(ka, "stun")
 
 	_passing_step(dt)
+	if me>=0 and karts[me].feedback:
+		karts[me].feedback.update(karts[me],karts,time,dt)
 
 	# Positions: finishers by time, then everyone else by distance covered.
 	order = karts.duplicate()

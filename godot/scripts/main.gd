@@ -17,7 +17,6 @@ extends Node3D
 ##   --server       run as the multiplayer server (use with --headless): see net.gd
 
 const C = preload("res://scripts/config.gd")
-const BoostChain = preload("res://scripts/boost_chain.gd")
 const Lab = preload("res://scripts/drift_lab.gd")
 const Race = preload("res://scripts/race.gd")
 const Kart = preload("res://scripts/kart.gd")
@@ -545,7 +544,7 @@ func _build_lab_picker(layer: CanvasLayer) -> void:
 	panel.add_theme_stylebox_override("panel", _box(Color("27213e"),22))
 	centre.add_child(panel)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation",14)
+	list.add_theme_constant_override("separation",9)
 	panel.add_child(list)
 	var heading := _label(34,0)
 	heading.text = "Kitchen   /   Drive Lab"
@@ -553,13 +552,14 @@ func _build_lab_picker(layer: CanvasLayer) -> void:
 	list.add_child(heading)
 	var key := "Drift" if _touch else "Space"
 	for spec in [
+		[Lab.Mode.RUSH,"Speed Lab", "8 karts   •   Pass close for extra time to chain your next boost.", "ffae91"],
 		[Lab.Mode.CHAINS,"Boost chains", "Solo   •   Land a trick, then release a charged drift to link boosts.", "8ce0ff"],
 		[Lab.Mode.SLINGSHOT,"Slingshot", "8 karts   •   Follow the leader. Steer out when the trails appear.", "88f3db"],
 		[Lab.Mode.LANDING,"Landing drifts", "Solo   •   Trick, release, then turn and hold "+key+" on mint.", "ffd27c"],
 		[Lab.Mode.PRECISION,"Drift exits", "Solo   •   Compare Precision and Classic at Toast Express.", "cbbaff"]]:
 		var mode: Lab.Mode = spec[0]
 		var button := _button("",Color(spec[3]))
-		button.custom_minimum_size = Vector2(874,97)
+		button.custom_minimum_size = Vector2(874,84)
 		button.pressed.connect(func() -> void: start_race(true,mode))
 		list.add_child(button)
 		_lab_choices[mode] = button
@@ -567,7 +567,7 @@ func _build_lab_picker(layer: CanvasLayer) -> void:
 			var label := _label(30 if line==1 else 23,0)
 			label.add_theme_color_override("font_color",Color("282134"))
 			label.text = spec[line]
-			label.position = Vector2(28,6 if line==1 else 49)
+			label.position = Vector2(28,3 if line==1 else 41)
 			button.add_child(label)
 	var back := _button("Back to menu")
 	back.custom_minimum_size.y = 62
@@ -754,6 +754,7 @@ func _clear_race(keep_preview := false) -> void:
 		_preview.queue_free()
 		_preview = null
 	_sound.set_engine(-1.0)
+	_sound.speed_sound(null,0.0)
 	_sound.set_screech(0.0)
 	if not keep_preview:
 		_listening = false
@@ -841,14 +842,16 @@ func start_race(trial := false, mode := Lab.Mode.OFF) -> void:
 	var lab: bool = mode != Lab.Mode.OFF and choice.track == "kitchen" and net.room.is_empty()
 	if lab:
 		_lab.begin(mode, choice.kart)
-	if lab and mode in [Lab.Mode.SLINGSHOT,Lab.Mode.INSTANT]:
+	if lab and mode in [Lab.Mode.RUSH,Lab.Mode.NORMAL]:
+		race.setup_speed(track,choice.cat,choice.kart,mode==Lab.Mode.RUSH)
+	elif lab and mode in [Lab.Mode.SLINGSHOT,Lab.Mode.INSTANT]:
 		race.setup_passing(track,choice.cat,choice.kart,mode == Lab.Mode.INSTANT)
 	elif trial or lab:
 		race.setup_trial(track,choice.cat,choice.kart)
 		race.karts[0].precision_exits = _lab.mode != Lab.Mode.CLASSIC
 		race.karts[0].landing_drifts = _lab.mode != Lab.Mode.STANDARD
-		if _lab.mode == Lab.Mode.CHAINS:
-			race.karts[0].chain = BoostChain.new()
+		if _lab.mode == Lab.Mode.BASELINE:
+			race.karts[0].chain = null
 		_buttons.item.hide()
 	else:
 		race.setup(track, choice.cat, choice.kart, true, _start_at)
@@ -951,12 +954,18 @@ func _race_frame(dt: float) -> void:
 	_previous_speed = absf(kart.speed)
 	_surge = lerpf(_surge, smoothstep(12.0,49.0,accel), 1.0-exp(-9*dt))
 	var desired := (.56*pace + 1.18*float(boosting) + .66*_surge + 1.65*air) if not finished else 0.0
+	var fx = kart.feedback
+	var rush: float = fx.pull if fx and not finished else 0.0
+	if fx and not finished:
+		desired += rush*1.1+_surge*.40
 	_pullback = lerpf(_pullback, desired, 1.0-exp(-5.5*dt))
 	var distance := C.CAM_DISTANCE + _pullback
 	var want: Vector3 = base - forward * distance + Vector3.UP * (C.CAM_HEIGHT + air*1.15)
 	# Look over the player’s head at the rival on the opening straight.
 	if race.rolling:
 		want.y += 3.6 * (1.0 - smoothstep(1.75, 3.25, race.time))
+	if fx:
+		want.y += .38*rush-.23*fx.hit_floor
 	if finished:
 		var turn: float = kart.heading + PI + since * 0.5
 		want = base + Vector3(sin(turn), 0.0, cos(turn)) * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT * 0.8
@@ -982,10 +991,12 @@ func _race_frame(dt: float) -> void:
 	var side := Vector3(forward.z, 0.0, -forward.x)
 	var turn: float = clampf(kart.steer*.58 + kart.drift_dir*.42, -1.0, 1.0)
 	look -= side * turn * 1.42
+	if fx:
+		look += forward*rush*1.4 - side*fx.lean*.94
 	look.y += clampf(kart.vy*.032, -.76, .6) - air*.48
 	_cam.look_at(base + Vector3.UP * 1.5 + (Vector3.ZERO if finished else look))
 	_lean = lerpf(_lean, 0.0 if finished else -turn*.057*(1.0-air), 1.0-exp(-6.4*dt))
-	_cam.rotate_object_local(Vector3.BACK, _lean)
+	_cam.rotate_object_local(Vector3.BACK, _lean - (fx.lean*.026 if fx and not finished else 0.0))
 	if _top.size() == 3:
 		_cam.position = Vector3(_top[1], _top[0], _top[2])
 		_cam.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
@@ -994,7 +1005,10 @@ func _race_frame(dt: float) -> void:
 		_cam.look_at(Vector3(_top[3], _top[4], _top[5]))
 	# Speed lines fade in near top speed and are strongest while boosting.
 	var speedy := .24*smoothstep(C.SPEED_LINES_FROM,1.22,absf(kart.speed)/C.MAX_SPEED) + .33*_surge + .25*float(boosting)
-	_lines.material.set_shader_parameter("strength", 0.0 if kart.finish_time >= 0.0 else speedy)
+	var pulse: float = fx.pulse if fx and not finished else 0.0
+	_lines.material.set_shader_parameter("rush",rush)
+	_lines.material.set_shader_parameter("flash",pulse)
+	_lines.material.set_shader_parameter("strength",0.0 if finished else minf(1.0,speedy+.36*rush+.35*pulse))
 	for k in race.karts:  # a kart the camera is all but inside is hidden, so it never fills the screen
 		var relative: Vector3 = k.position - kart.position
 		var behind := relative.dot(forward) < -1.0
@@ -1003,7 +1017,7 @@ func _race_frame(dt: float) -> void:
 	var fov := lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace)
 	if boosting:
 		fov = lerpf(fov, C.CAM_BOOST_FOV, .37+.48*pace)
-	_cam.fov = lerpf(_cam.fov, fov + 2.0*_surge, 1.0 - exp(-5.5*dt))
+	_cam.fov = lerpf(_cam.fov, fov + 2.0*_surge + rush*2.35, 1.0 - exp(-5.5*dt))
 
 	# HUD.
 	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
@@ -1039,7 +1053,7 @@ func _race_frame(dt: float) -> void:
 			_place.text = "Drive Lab  ·  " + _lab.title(_lab.mode)
 			if _lab.mode == Lab.Mode.LANDING:
 				_place.text = "Landing drifts   %d / %d" % [kart.landing_count,kart.tricks_landed]
-			if kart.chain:
+			if _lab.mode == Lab.Mode.CHAINS:
 				_place.text = "Boost chains   •   Best %d / 3" % kart.chain.best
 			var split := _lab.observe(kart, race.time)
 			if not split.is_empty():
@@ -1075,7 +1089,7 @@ func _race_frame(dt: float) -> void:
 		_banner = "Pull down + Trick to backflip" if _touch else "Down + Space to backflip"
 		if _lab.mode == Lab.Mode.LANDING:
 			_banner = "Trick, then release   •   Turn and hold on mint"
-		elif kart.chain:
+		elif _lab.mode == Lab.Mode.CHAINS:
 			_banner = "Trick, land, then drift to blue and release"
 		elif _lab.mode == Lab.Mode.BASELINE:
 			_banner = "Same controls   •   Regular boost and coasting"
@@ -1108,7 +1122,9 @@ func _race_frame(dt: float) -> void:
 			lines.append("")
 			lines.append("%s    •    %d charges    •    %d clean passes" % [_lab.title(_lab.mode),p.charges,p.passes])
 			lines.append("%d rear contacts" % p.rear_hits)
-			if not p.instant:
+			if fx:
+				lines.append("%d near misses    •    Best chain %d / 3" % [fx.misses,kart.chain.best])
+			elif not p.instant:
 				lines.append("%d slingshots    •    %d soft boosts" % [p.shots,p.assists])
 		if race.trial:
 			lines = ["Time Trial   •   "+C.KART_INFO[choice.kart].name]
@@ -1120,7 +1136,7 @@ func _race_frame(dt: float) -> void:
 				lines[0] = "Drive Lab   •   "+_lab.title(_lab.mode)+"   •   "+C.KART_INFO[choice.kart].name
 				if _lab.mode == Lab.Mode.LANDING:
 					lines.append("Landing drifts   %d   /   %d tricks landed" % [kart.landing_count,kart.tricks_landed])
-				elif kart.chain:
+				elif _lab.mode == Lab.Mode.CHAINS:
 					lines.append("Best chain   %d / 3      Links   %d      Extra boost   %.2f s" % [kart.chain.best,kart.chain.links,kart.chain.bonus_time])
 				elif kart.precision_exits:
 					lines.append("Tight exits   %d      Full boosts   %d" % [kart.tight_exits, kart.long_exits])
@@ -1136,6 +1152,7 @@ func _race_frame(dt: float) -> void:
 	_when("timing",race.start_grade,func(_b, grade) -> void:
 		if grade>0:
 			_sound.play("ready" if grade==1 else "perfect"))
+	_sound.speed_sound(kart if fx and not counting and not finished else null,dt)
 	_sound.set_screech(0.5 + 0.5 * minf(1.0, kart.drift_time) if kart.drift_dir != 0 and kart.y == 0.0 and not finished else 0.0)
 	_when("count", int(ceil(race.countdown)) if counting else 0, func(_b, now) -> void:
 		_sound.play("count" if now > 0 else "go"))
@@ -1204,6 +1221,12 @@ func _race_frame(dt: float) -> void:
 			_banner = "TRIPLE BOOST!" if kart.chain.count==3 else "DOUBLE BOOST!"
 			_banner_time = .83
 			_sound.play("triple" if kart.chain.count==3 else "double"))
+	if fx:
+		_when("close",fx.misses,func(_b,_now) -> void:
+			_meter.flash("NEAR MISS")
+			_banner = "NEAR MISS   +0.35 s"
+			_banner_time = .85
+			_sound.play("skim"))
 	_was.paid = kart.tricks_landed
 	_when("lap", lap, func(_b, now) -> void:
 		if finished:
