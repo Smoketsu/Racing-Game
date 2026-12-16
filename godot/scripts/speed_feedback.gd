@@ -9,6 +9,11 @@ var road := Surface.TILE
 var misses := 0
 var pulse := 0.0
 var pull := 0.0
+var flow := 0.0
+var overdrive := 0.0
+var travel_phase := 0.0
+var kick := 0.0
+var _level := 0
 var lean := 0.0
 var hit_floor := 0.0
 var _watch := {}
@@ -166,10 +171,24 @@ func attach(k) -> void:
 	k.add_child(_grit)
 
 
+## Travel distance drives the peripheral streaks. Keep speed above the
+## normal limit visible even after a boost ends and the kart is coasting.
+func motion(speed: float, level: int, dt: float) -> void:
+	var ratio := maxf(0.0, speed / C.MAX_SPEED)
+	flow = smoothstep(.42, 1.36, ratio)
+	overdrive = smoothstep(.98, 1.39, ratio)
+	travel_phase = fposmod(travel_phase + maxf(0.0, speed)*dt/20.0, 1.0)
+	kick *= exp(-6.0*dt)
+	if level > _level:
+		kick = 1.0
+	_level = level
+
+
 func draw(k, dt: float, landed: bool, descent: float) -> void:
 	_clock += dt
 	var grounded := road!=Surface.AIR
 	var level := maxi(1,k.chain.count) if k.boost_time>0 else 0
+	motion(k.speed, level, dt)
 	var pace := clampf(k.speed/C.MAX_SPEED,0,1)
 	var slip := clampf(wrapf(k.heading-k.travel,-PI,PI)*2.0,-.8,.8)
 	var weight := clampf(k.steer*.70-slip*.50,-1,1)*pace if grounded else 0.0

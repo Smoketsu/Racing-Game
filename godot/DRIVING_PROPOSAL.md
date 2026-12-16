@@ -97,8 +97,11 @@ dropping the chain. Bumper contact still interrupts a chain.
 
 ## 5. Speed Lab in Kitchen
 
-Choose **Rush** for a chase camera that looks into turns, extra pullback under
-acceleration and chassis movement that follows steering load and touchdown.
+Choose **Rush** for a closer, lower view on fast straights. The camera rises
+for bends and jumps. Each boost link briefly widens the view, then the lens
+follows actual speed through the coast. Peripheral streaks follow distance
+travelled. Pairs of pale inlays pass every two tiles and the tyre rhythm
+matches the tile seams. The chassis responds to steering load and touchdown.
 The wheels stay on the road. Exhaust changes from mint through gold to violet
 with each link. The engine gains a rising harmonic under boost. Tyres sound
 different on the tiles, toast, cupboard wood, draining board and shoulder.

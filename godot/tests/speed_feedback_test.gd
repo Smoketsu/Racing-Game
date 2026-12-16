@@ -23,6 +23,7 @@ func _init() -> void:
 			run_pass(fps,side,false)
 		run_pass(fps,0,true)
 		items(fps)
+		motion(fps)
 		for distance in [.3,1.4,-.2]:
 			burner(fps,distance)
 	clearance()
@@ -30,6 +31,28 @@ func _init() -> void:
 	track.free()
 	print(errors," speed feedback failures")
 	quit(int(errors>0))
+
+
+func motion(fps: int) -> void:
+	var fx := FX.new()
+	var dt := 1.0/fps
+	fx.motion(0.0,0,dt)
+	check(fx.flow==0 and fx.travel_phase==0,"no streaks at rest")
+	fx.motion(C.MAX_SPEED,0,0.0)
+	var cruise := fx.flow
+	fx.motion(75.0,1,0.0)
+	check(fx.flow>cruise and cruise>0 and fx.kick==1.0,"boost onset")
+	for i in fps:
+		fx.motion(75.0,1,dt)
+	check(is_equal_approx(fx.travel_phase,.75),"streak phase after 75 metres")
+	check(fx.kick<.01,"sustained boost does not repeat the camera kick")
+	fx.motion(75.0,2,dt)
+	check(fx.kick==1.0,"second link kicks again")
+	var held := fx.overdrive
+	fx.motion(75.0,0,dt)
+	check(held>.85 and fx.overdrive==held,"speed cues survive the end of boost")
+	fx.motion(C.MAX_SPEED,0,dt)
+	check(fx.overdrive==0 and fx.flow==cruise,"return to cruise")
 
 
 func run_pass(fps: int, side: int, enhanced: bool) -> void:

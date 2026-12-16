@@ -763,7 +763,10 @@ func _clear_race(keep_preview := false) -> void:
 	_map.race = null
 	for icon in _icons:
 		icon.item = ""
-	_lines.material.set_shader_parameter("strength", 0.0)
+	for param in ["strength", "rush", "flash", "flow"]:
+		_lines.material.set_shader_parameter(param, 0.0)
+	if track and _lab.mode == Lab.Mode.RUSH:
+		track.set_rush_inlays(false)
 	_was.clear()
 	_shake = 0.0
 	_banner_time = 0.0
@@ -844,6 +847,8 @@ func start_race(trial := false, mode := Lab.Mode.OFF) -> void:
 		_lab.begin(mode, choice.kart)
 	if lab and mode in [Lab.Mode.RUSH,Lab.Mode.NORMAL]:
 		race.setup_speed(track,choice.cat,choice.kart,mode==Lab.Mode.RUSH)
+		if mode == Lab.Mode.RUSH:
+			track.set_rush_inlays(true)
 	elif lab and mode in [Lab.Mode.SLINGSHOT,Lab.Mode.INSTANT]:
 		race.setup_passing(track,choice.cat,choice.kart,mode == Lab.Mode.INSTANT)
 	elif trial or lab:
@@ -938,6 +943,7 @@ func _race_frame(dt: float) -> void:
 	}, dt)
 	_tap_pending = false
 	race.draw(dt)
+	var counting: bool = race.countdown > 0.0
 	var finished: bool = kart.finish_time >= 0.0
 	var since: float = race.time - kart.finish_time if finished else 0.0  # seconds since the player crossed the line
 
@@ -956,8 +962,10 @@ func _race_frame(dt: float) -> void:
 	var desired := (.56*pace + 1.18*float(boosting) + .66*_surge + 1.65*air) if not finished else 0.0
 	var fx = kart.feedback
 	var rush: float = fx.pull if fx and not finished else 0.0
+	var flow: float = fx.flow if fx and not finished and not counting else 0.0
 	if fx and not finished:
-		desired += rush*1.1+_surge*.40
+		# Keep the kart large as the lens opens. A short tug marks each link.
+		desired = 1.65*air - 1.35*flow + .52*fx.kick + .35*rush
 	_pullback = lerpf(_pullback, desired, 1.0-exp(-5.5*dt))
 	var distance := C.CAM_DISTANCE + _pullback
 	var want: Vector3 = base - forward * distance + Vector3.UP * (C.CAM_HEIGHT + air*1.15)
@@ -965,7 +973,11 @@ func _race_frame(dt: float) -> void:
 	if race.rolling:
 		want.y += 3.6 * (1.0 - smoothstep(1.75, 3.25, race.time))
 	if fx:
-		want.y += .38*rush-.23*fx.hit_floor
+		# Drop towards the tiles on straights. Restore clearance in corners,
+		# on steep ramps, in flight and while following the starting rival.
+		var clear := (1.0-air)*(1.0-smoothstep(.05,.23,absf(kart.grade)))
+		clear *= (1.0-.82*absf(fx.lean))*smoothstep(1.8,3.3,race.time)
+		want.y -= .95*flow*clear + .23*fx.hit_floor
 	if finished:
 		var turn: float = kart.heading + PI + since * 0.5
 		want = base + Vector3(sin(turn), 0.0, cos(turn)) * C.CAM_DISTANCE + Vector3.UP * C.CAM_HEIGHT * 0.8
@@ -1006,6 +1018,10 @@ func _race_frame(dt: float) -> void:
 	# Speed lines fade in near top speed and are strongest while boosting.
 	var speedy := .24*smoothstep(C.SPEED_LINES_FROM,1.22,absf(kart.speed)/C.MAX_SPEED) + .33*_surge + .25*float(boosting)
 	var pulse: float = fx.pulse if fx and not finished else 0.0
+	_lines.material.set_shader_parameter("flow",flow)
+	if fx:
+		_lines.material.set_shader_parameter("travel_phase", fx.travel_phase)
+		speedy += flow*.36 + fx.kick*.15
 	_lines.material.set_shader_parameter("rush",rush)
 	_lines.material.set_shader_parameter("flash",pulse)
 	_lines.material.set_shader_parameter("strength",0.0 if finished else minf(1.0,speedy+.36*rush+.35*pulse))
@@ -1017,7 +1033,14 @@ func _race_frame(dt: float) -> void:
 	var fov := lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace)
 	if boosting:
 		fov = lerpf(fov, C.CAM_BOOST_FOV, .37+.48*pace)
-	_cam.fov = lerpf(_cam.fov, fov + 2.0*_surge + rush*2.35, 1.0 - exp(-5.5*dt))
+	var lens := fov + 2.0*_surge
+	var response := 5.5
+	if fx and not finished and not counting:
+		# Don't snap back to cruise FOV while still carrying boost speed.
+		lens = lerpf(C.CAM_FOV, C.CAM_SPEED_FOV, pace) + 6.0*flow + 5.0*fx.overdrive
+		lens += 3.0*rush + 5.0*fx.kick + 1.5*_surge
+		response = 12.0 if lens > _cam.fov else 5.0
+	_cam.fov = lerpf(_cam.fov, lens, 1.0 - exp(-response*dt))
 
 	# HUD.
 	var lap := clampi(int(floor(kart.progress / n)) + 1, 1, C.LAPS)
@@ -1099,7 +1122,6 @@ func _race_frame(dt: float) -> void:
 			_banner = "Classic gives full boost on every charged exit"
 		_banner_time = 2.3 if _lab.mode != Lab.Mode.OFF else 1.7
 	_banner_time = maxf(0.0, _banner_time - dt)
-	var counting: bool = race.countdown > 0.0
 	# Leave the driver's silhouette and trial controls unobstructed.
 	var start_prompt: bool = counting or (not race.rolling and race.time < 1.0)
 	_big.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -1148,11 +1170,12 @@ func _race_frame(dt: float) -> void:
 
 	# Sounds and announcements, each fired once when something changes.
 	var rev: float = .12 if race.start_grade <= 0 else .31 * race.start_grade
-	_sound.set_engine(rev if counting else absf(kart.speed) / C.MAX_SPEED, _surge, air)
+	var audio_fx = fx if not counting and not finished else null
+	_sound.set_engine(rev if counting else absf(kart.speed) / C.MAX_SPEED, _surge, air, audio_fx)
 	_when("timing",race.start_grade,func(_b, grade) -> void:
 		if grade>0:
 			_sound.play("ready" if grade==1 else "perfect"))
-	_sound.speed_sound(kart if fx and not counting and not finished else null,dt)
+	_sound.speed_sound(kart if audio_fx else null,dt)
 	_sound.set_screech(0.5 + 0.5 * minf(1.0, kart.drift_time) if kart.drift_dir != 0 and kart.y == 0.0 and not finished else 0.0)
 	_when("count", int(ceil(race.countdown)) if counting else 0, func(_b, now) -> void:
 		_sound.play("count" if now > 0 else "go"))
