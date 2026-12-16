@@ -294,6 +294,12 @@ func _passing_step(dt: float) -> void:
 		karts[me].feedback.update(karts[me],karts,time,dt)
 
 
+## The live race keeps its placement rule. Only the offline Kitchen test
+## overrides this method, leaving the rest of the physics step unchanged.
+func catchup(k) -> float:
+	return C.CATCHUP_MAX * (k.place - 1) / maxf(1.0, karts.size() - 1)
+
+
 ## Advances the whole race by dt seconds. `mine` is the player's input:
 ## { steer, brake, drift, item } (item: the Item button is held).
 func step(mine: Dictionary, dt: float) -> void:
@@ -338,7 +344,7 @@ func step(mine: Dictionary, dt: float) -> void:
 			else:
 				item_requested = true  # the server owns items; ask it
 		# Top speed: driver skill, plus catch-up for karts further back, minus any item effects.
-		k.speed_mult = (k.skill + C.CATCHUP_MAX * (k.place - 1) / maxf(1.0, karts.size() - 1)) \
+		k.speed_mult = (k.skill + catchup(k)) \
 			* (C.STUN_SPEED_MULT if k.stun_time > 0.0 else 1.0) * (C.SLOW_SPEED_MULT if k.slow_time > 0.0 else 1.0)
 		if k.zoomies_time > 0.0:
 			k.offroad = false  # Zoomies ignores off-road
