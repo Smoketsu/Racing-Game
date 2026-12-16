@@ -180,12 +180,13 @@ func set_engine(pace: float, surge := 0.0, airborne := 0.0, feedback = null) -> 
 	_wind.volume_db = linear_to_db(maxf(.0001,rush*.32))
 	_wind.pitch_scale = .65+.58*rush
 	if feedback:
+		_engine.pitch_scale *= feedback.voice
 		_wind.pitch_scale += .18*feedback.flow + .16*feedback.kick
 		_wind.volume_db += 2.8*feedback.flow + 2.0*feedback.kick
 
 
 ## Layer the tyre rhythm and boost harmonics over the existing engine.
-## Build these two loops only when the player enters Speed Lab.
+## Build these two loops only when the player starts a race.
 func speed_sound(k, dt: float) -> void:
 	if not k:
 		if _road and _road.playing:
@@ -210,12 +211,12 @@ func speed_sound(k, dt: float) -> void:
 	var pace := clampf(k.speed/C.MAX_SPEED,0.0,1.4)
 	var road: int = k.feedback.road
 	var ease := 1.0-exp(-14*dt)
-	var intensity: float = [0.0,.105,.25,.20,.16,.36][road]
-	var pitch: float = [1.0,C.MAX_SPEED/48.0,.66,.81,1.55,.48][road]
+	var intensity: float = [0.0,.105,.25,.20,.16,.36,.075,.17][road]
+	var pitch: float = [1.0,C.MAX_SPEED/48.0,.66,.81,1.55,.48,.51,.39][road]
 	# Eight tyre strikes per loop, one for each six-metre tile seam.
 	_road.pitch_scale = maxf(.2,pitch*pace)
 	_road.volume_linear = lerpf(_road.volume_linear,pace*intensity,ease)
-	_jet.pitch_scale = lerpf(_jet.pitch_scale,.92+pace*.33+.70*k.feedback.pull,ease)
+	_jet.pitch_scale = lerpf(_jet.pitch_scale,(.92+pace*.33+.70*k.feedback.pull)*k.feedback.voice,ease)
 	_jet.volume_linear = lerpf(_jet.volume_linear,k.feedback.pull*.38,ease)
 
 

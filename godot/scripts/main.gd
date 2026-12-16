@@ -17,7 +17,7 @@ extends Node3D
 ##   --server       run as the multiplayer server (use with --headless): see net.gd
 
 const C = preload("res://scripts/config.gd")
-const Lab = preload("res://scripts/drift_lab.gd")
+const Lab = preload("res://scripts/kart_lab.gd")
 const Race = preload("res://scripts/race.gd")
 const Kart = preload("res://scripts/kart.gd")
 const Sound = preload("res://scripts/sound.gd")
@@ -291,7 +291,7 @@ func _build_ui() -> void:
 		action.add_theme_font_size_override("font_size",22)
 		action.pressed.connect(func() -> void:
 			if label=="Retry":
-				start_race(true, _lab.mode)
+				start_race(true, _lab.id)
 			else:
 				show_menu())
 		_trial_actions.add_child(action)
@@ -396,9 +396,9 @@ func _build_ui() -> void:
 	_trial_button.add_theme_font_size_override("font_size",22)
 	_trial_button.pressed.connect(func() -> void: start_race(true))
 	top.add_child(_trial_button)
-	_lab_button = _button("Drive Lab", Color("cbbaff"))
+	_lab_button = _button("Kart Lab", Color("cbbaff"))
 	_lab_button.add_theme_font_size_override("font_size",22)
-	_lab_button.pressed.connect(func() -> void: _lab_picker.show())
+	_lab_button.pressed.connect(_open_lab)
 	top.add_child(_lab_button)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
 	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
@@ -518,7 +518,7 @@ func _build_ui() -> void:
 	var again := _button("Race again", Color("ffb347"))
 	again.pressed.connect(func() -> void:
 		if net.room.size() == 0:
-			start_race(race.trial, _lab.mode)
+			start_race(race.trial, _lab.id)
 		else:
 			show_menu())  # in a room, the host starts the next race from the menu
 	row.add_child(again)
@@ -528,56 +528,12 @@ func _build_ui() -> void:
 	var back := _button("Menu")
 	back.pressed.connect(show_menu)
 	row.add_child(back)
-	_build_lab_picker(layer)
+	_lab_picker = _lab.build(self,layer)
 
 
-func _build_lab_picker(layer: CanvasLayer) -> void:
-	_lab_picker = ColorRect.new()
-	_lab_picker.color = Color("17132bdc")
-	_lab_picker.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(_lab_picker)
-	_lab_picker.hide()
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_lab_picker.add_child(centre)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _box(Color("27213e"),22))
-	centre.add_child(panel)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation",9)
-	panel.add_child(list)
-	var heading := _label(34,0)
-	heading.text = "Kitchen   /   Drive Lab"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	list.add_child(heading)
-	var key := "Drift" if _touch else "Space"
-	for spec in [
-		[Lab.Mode.RUSH,"Speed Lab", "8 karts   •   Pass close for extra time to chain your next boost.", "ffae91"],
-		[Lab.Mode.CHAINS,"Boost chains", "Solo   •   Land a trick, then release a charged drift to link boosts.", "8ce0ff"],
-		[Lab.Mode.SLINGSHOT,"Slingshot", "8 karts   •   Follow the leader. Steer out when the trails appear.", "88f3db"],
-		[Lab.Mode.LANDING,"Landing drifts", "Solo   •   Trick, release, then turn and hold "+key+" on mint.", "ffd27c"],
-		[Lab.Mode.PRECISION,"Drift exits", "Solo   •   Compare Precision and Classic at Toast Express.", "cbbaff"]]:
-		var mode: Lab.Mode = spec[0]
-		var button := _button("",Color(spec[3]))
-		button.custom_minimum_size = Vector2(874,84)
-		button.pressed.connect(func() -> void: start_race(true,mode))
-		list.add_child(button)
-		_lab_choices[mode] = button
-		for line in [1,2]:
-			var label := _label(30 if line==1 else 23,0)
-			label.add_theme_color_override("font_color",Color("282134"))
-			label.text = spec[line]
-			label.position = Vector2(28,3 if line==1 else 41)
-			button.add_child(label)
-	var back := _button("Back to menu")
-	back.custom_minimum_size.y = 62
-	back.add_theme_font_size_override("font_size",23)
-	back.pressed.connect(_lab_picker.hide)
-	list.add_child(back)
-	var note := _label(19,0)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.text = "Practice runs leave your Time Trial records unchanged."
-	list.add_child(note)
+func _open_lab() -> void:
+	_lab_picker.show()
+	_lab.refresh(choice.cat)
 
 
 func _button(text: String, color := Color("ffffff")) -> Button:
@@ -765,7 +721,7 @@ func _clear_race(keep_preview := false) -> void:
 		icon.item = ""
 	for param in ["strength", "rush", "flash", "flow"]:
 		_lines.material.set_shader_parameter(param, 0.0)
-	if track and _lab.mode == Lab.Mode.RUSH:
+	if track:
 		track.set_rush_inlays(false)
 	_was.clear()
 	_shake = 0.0
@@ -774,7 +730,7 @@ func _clear_race(keep_preview := false) -> void:
 	_meter.reset()
 	_launch_meter.hide()
 	_trial_actions.hide()
-	_lab.begin(Lab.Mode.OFF, "")
+	_lab.begin("")
 	_lab_picker.hide()
 	_lab_guide.hide()
 	_switch_results.hide()
@@ -822,49 +778,41 @@ func _save_split() -> void:
 	if _best <= 0 or elapsed < _best:
 		_best = elapsed
 		_new_best = true
-		if _lab.mode == Lab.Mode.OFF:
+		if _lab.id == "":
 			_records.set_value(choice.track,choice.kart,_best)
 			_records.save("user://trial_records.cfg")
-		_meter.flash("NEW BEST" if _lab.mode == Lab.Mode.OFF else "BEST LAP")
+		_meter.flash("NEW BEST" if _lab.id == "" else "BEST LAP")
 	else:
 		_meter.flash("+%.2f s" % (elapsed-_best))
 
 
 func _switch_lab() -> void:
-	if _lab.mode != Lab.Mode.OFF:
-		start_race(true, _lab.other())
+	if not _lab.id.is_empty():
+		show_menu()
+		_open_lab()
 
 
-## Retry preserves the chosen experiment. Network races never enter this path.
-func start_race(trial := false, mode := Lab.Mode.OFF) -> void:
+## A prototype is local to this run. A retry uses the same test kart.
+func start_race(trial := false, prototype := "") -> void:
 	_clear_race()
 	_show_track()
 	race = Node3D.new()
 	race.set_script(Race)
 	add_child(race)
-	var lab: bool = mode != Lab.Mode.OFF and choice.track == "kitchen" and net.room.is_empty()
+	var lab: bool = prototype in Lab.OPTIONS and choice.track == "kitchen" and net.room.is_empty()
 	if lab:
-		_lab.begin(mode, choice.kart)
-	if lab and mode in [Lab.Mode.RUSH,Lab.Mode.NORMAL]:
-		race.setup_speed(track,choice.cat,choice.kart,mode==Lab.Mode.RUSH)
-		if mode == Lab.Mode.RUSH:
-			track.set_rush_inlays(true)
-	elif lab and mode in [Lab.Mode.SLINGSHOT,Lab.Mode.INSTANT]:
-		race.setup_passing(track,choice.cat,choice.kart,mode == Lab.Mode.INSTANT)
-	elif trial or lab:
+		_lab.begin(prototype)
+		race.setup_kart_lab(track,choice.cat,prototype)
+	elif trial:
 		race.setup_trial(track,choice.cat,choice.kart)
-		race.karts[0].precision_exits = _lab.mode != Lab.Mode.CLASSIC
-		race.karts[0].landing_drifts = _lab.mode != Lab.Mode.STANDARD
-		if _lab.mode == Lab.Mode.BASELINE:
-			race.karts[0].chain = null
-		_buttons.item.hide()
 	else:
 		race.setup(track, choice.cat, choice.kart, true, _start_at)
-	if race.trial or lab:
+	if race.trial:
+		_buttons.item.hide()
 		_best = 0.0 if lab else _records.get_value(choice.track,choice.kart,0.0)
 		_switch_mode.visible = lab
 		_switch_results.visible = lab
-		_switch_mode.text = "Try " + _lab.title(_lab.other())
+		_switch_mode.text = "Swap kart"
 		_switch_results.text = _switch_mode.text
 		# Offsets stay relative to the top-centre anchor at every phone aspect ratio.
 		_trial_actions.offset_left = -205.0 if lab else -112.0
@@ -969,9 +917,6 @@ func _race_frame(dt: float) -> void:
 	_pullback = lerpf(_pullback, desired, 1.0-exp(-5.5*dt))
 	var distance := C.CAM_DISTANCE + _pullback
 	var want: Vector3 = base - forward * distance + Vector3.UP * (C.CAM_HEIGHT + air*1.15)
-	# Look over the player’s head at the rival on the opening straight.
-	if race.rolling:
-		want.y += 3.6 * (1.0 - smoothstep(1.75, 3.25, race.time))
 	if fx:
 		# Drop towards the tiles on straights. Restore clearance in corners,
 		# on steep ramps, in flight and while following the starting rival.
@@ -1057,10 +1002,6 @@ func _race_frame(dt: float) -> void:
 	var sector: String = track.branches[kart.branch].label if kart.branch >= 0 else "%.1fs" % race.time
 	_hud.text = "Lap %d/%d · %s" % [lap, C.LAPS, sector]
 	_launch_meter.update_start(race,_touch)
-	if race.rolling:
-		_launch_meter.hide()
-		_trial_actions.visible = not finished
-		_hud.text = "Lap %d/%d  ·  %s" % [lap,C.LAPS,_lab.title(_lab.mode)]
 	if kart.passing or kart.landing_drifts:
 		_lab_guide.update_guide(kart,race,_buttons.drift,_touch)
 	_place.add_theme_font_size_override("font_size", 36 if race.trial else 64)
@@ -1071,13 +1012,11 @@ func _race_frame(dt: float) -> void:
 		_hud.text = "Lap %d/%d  ·  %s" % [lap,C.LAPS,lap_stamp(race.splits[-1] if finished and not race.splits.is_empty() else race.lap_elapsed())]
 		_place.text = "Best  " + (lap_stamp(_best) if _best>0 else "–:––.–––")
 		_trial_actions.visible = not finished
-		if _lab.mode != Lab.Mode.OFF:
+		if _lab.id != "":
 			_place.add_theme_font_size_override("font_size", 26)
-			_place.text = "Drive Lab  ·  " + _lab.title(_lab.mode)
-			if _lab.mode == Lab.Mode.LANDING:
-				_place.text = "Landing drifts   %d / %d" % [kart.landing_count,kart.tricks_landed]
-			if _lab.mode == Lab.Mode.CHAINS:
-				_place.text = "Boost chains   •   Best %d / 3" % kart.chain.best
+			_place.text = "Kart Lab   /   "+C.KART_INFO[_lab.id].name
+			if _lab.split.is_empty():
+				_hud.text = "First split   "+lap_stamp(race.time)
 			var split := _lab.observe(kart, race.time)
 			if not split.is_empty():
 				_banner = split
@@ -1089,7 +1028,7 @@ func _race_frame(dt: float) -> void:
 	_knob.position = Vector2(4.0 + C.STEER_REACH * (1.0 + _touch_steer), 4.0)
 	var drive_label := "DRIFT"
 	if race.countdown>0:
-		drive_label = "DRIFT" if race.rolling else "LAUNCH"
+		drive_label = "LAUNCH"
 	elif kart.landing_side != 0:
 		drive_label = "HOLD"
 	elif kart.landing_ready():
@@ -1099,7 +1038,7 @@ func _race_frame(dt: float) -> void:
 	elif kart.precision_exits and kart.drift_dir != 0 and kart.charge_level(kart.drift_time)>0:
 		drive_label = "GRIP" if kart.exit_preview > 0.0 else "BOOST"
 	_buttons.drift.get_child(0).text = drive_label
-	var lit: bool = kart.can_trick() or kart.landing_ready() or (not race.rolling and race.countdown>0 and race.countdown<=C.START_WINDOW and race.start_grade<0)
+	var lit: bool = kart.can_trick() or kart.landing_ready() or (race.countdown>0 and race.countdown<=C.START_WINDOW and race.start_grade<0)
 	_buttons.drift.modulate = Color(1.0,1.27,1.35) if lit else Color.WHITE
 	for action in ["brake", "drift"]:
 		_buttons[action].modulate.a = 1.0 if _held.values().has(action) else .77
@@ -1110,22 +1049,14 @@ func _race_frame(dt: float) -> void:
 	if race.trial and not finished and not _was.has("trial_tip") and race.time>1.45:
 		_was.trial_tip = true
 		_banner = "Pull down + Trick to backflip" if _touch else "Down + Space to backflip"
-		if _lab.mode == Lab.Mode.LANDING:
-			_banner = "Trick, then release   •   Turn and hold on mint"
-		elif _lab.mode == Lab.Mode.CHAINS:
-			_banner = "Trick, land, then drift to blue and release"
-		elif _lab.mode == Lab.Mode.BASELINE:
-			_banner = "Same controls   •   Regular boost and coasting"
-		elif _lab.mode == Lab.Mode.PRECISION:
-			_banner = "Release on sparks   •   Turn for grip, centre for boost"
-		elif _lab.mode == Lab.Mode.CLASSIC:
-			_banner = "Classic gives full boost on every charged exit"
-		_banner_time = 2.3 if _lab.mode != Lab.Mode.OFF else 1.7
+		if _lab.id != "":
+			_banner = Lab.OPTIONS[_lab.id][1] + "   •   Split after Toast Express"
+		_banner_time = 2.3 if _lab.id != "" else 1.7
 	_banner_time = maxf(0.0, _banner_time - dt)
 	# Leave the driver's silhouette and trial controls unobstructed.
-	var start_prompt: bool = counting or (not race.rolling and race.time < 1.0)
+	var start_prompt: bool = counting or (race.time < 1.0)
 	_big.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_big.offset_top = 179.0 if start_prompt else (76.0 if race.trial or race.rolling else 0.0)
+	_big.offset_top = 179.0 if start_prompt else (76.0 if race.trial else 0.0)
 	_big.add_theme_font_size_override("font_size", 94 if start_prompt else (33 if _banner.length()>19 else 54))
 	_big.text = str(int(ceil(race.countdown))) if counting else ("GO!" if start_prompt else (_banner if _banner_time > 0.0 else ""))
 
@@ -1139,32 +1070,19 @@ func _race_frame(dt: float) -> void:
 		var lines := ["Finish!", ""]
 		for k in race.order:
 			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else "..."])
-		if race.rolling:
-			var p = kart.passing
+		if fx and not race.trial:
 			lines.append("")
-			lines.append("%s    •    %d charges    •    %d clean passes" % [_lab.title(_lab.mode),p.charges,p.passes])
-			lines.append("%d rear contacts" % p.rear_hits)
-			if fx:
-				lines.append("%d near misses    •    Best chain %d / 3" % [fx.misses,kart.chain.best])
-			elif not p.instant:
-				lines.append("%d slingshots    •    %d soft boosts" % [p.shots,p.assists])
+			lines.append("%d near misses    •    Best chain %d / 3" % [fx.misses,kart.chain.best])
 		if race.trial:
 			lines = ["Time Trial   •   "+C.KART_INFO[choice.kart].name]
 			for i in race.splits.size():
 				lines.append("Lap %d    %s" % [i+1,lap_stamp(race.splits[i])])
-			if _lab.mode == Lab.Mode.OFF:
+			if _lab.id == "":
 				lines.append(("New best    " if _new_best else "Best    ")+lap_stamp(_best))
 			else:
-				lines[0] = "Drive Lab   •   "+_lab.title(_lab.mode)+"   •   "+C.KART_INFO[choice.kart].name
-				if _lab.mode == Lab.Mode.LANDING:
-					lines.append("Landing drifts   %d   /   %d tricks landed" % [kart.landing_count,kart.tricks_landed])
-				elif _lab.mode == Lab.Mode.CHAINS:
-					lines.append("Best chain   %d / 3      Links   %d      Extra boost   %.2f s" % [kart.chain.best,kart.chain.links,kart.chain.bonus_time])
-				elif kart.precision_exits:
-					lines.append("Tight exits   %d      Full boosts   %d" % [kart.tight_exits, kart.long_exits])
+				lines[0] = "Kart Lab   •   "+C.KART_INFO[_lab.id].name
 				lines.append("")
-				for i in _lab.sectors.size():
-					lines.append("Lap %d    %s" % [i+1,_lab.sectors[i]])
+				lines.append(_lab.split)
 				lines.append("Practice only   •   Records unchanged")
 		_standings.text = "\n".join(lines)
 

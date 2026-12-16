@@ -20,7 +20,7 @@ var profile: Dictionary
 var recoil := Vector2.ZERO  ## short-lived velocity from a bumper contact, in world XZ
 var _recovery := 0.0
 var precision_exits := true  ## Classic comparison is the only opt-out
-var feedback  ## Optional local Kitchen speed cues
+var feedback  ## Local driver speed cues
 var chain  ## All race drivers except the Kitchen baseline comparison.
 var passing  ## Each driver tracks the rival in front locally.
 var landing_drifts := true
@@ -215,7 +215,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	# Faster response when unwinding a turn, with progressive input near centre.
 	var reversing: bool = input.steer * steer < 0.0
 	var response := C.STEER_RESPONSE * (1.55 if reversing else (1.32 if absf(input.steer)<.05 else 1.0))
-	steer = move_toward(steer, input.steer, response * dt)
+	steer = move_toward(steer, input.steer, response * dt * profile.get("response",1.0))
 	_recovery = maxf(0, _recovery - dt)
 
 	impact = maxf(0.0, impact - dt * 3.7)
@@ -326,6 +326,10 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		speed = minf(speed + accel * dt, top)
 	else:
 		var drag: float = chain.drag() if chain else 1.0
+		# The Sink rewards a straight, clean boost exit. Brakes, rough
+		# ground, steering scrub and slow zones retain their full effect.
+		if chain and chain.carrying and not offroad and speed_mult >= skill:
+			drag *= lerpf(1.0,profile.get("coast",1.0),chain.grip)
 		speed = maxf(speed - C.DRAG_DECEL * drag * dt, top)
 	boost_time = maxf(0.0, boost_time - dt)
 
@@ -607,7 +611,7 @@ func draw(dt: float) -> void:
 	var remaining := minf(dt, .1)
 	while remaining > 0.0:
 		var h := minf(remaining, 1.0/120.0)
-		_spring_v -= (360.0*_spring_y + 17.0*_spring_v) * h
+		_spring_v -= (360.0*profile.get("spring",1.0)*_spring_y + 17.0*_spring_v) * h
 		_spring_y += _spring_v*h
 		remaining -= h
 	var catch_phase := 1.0 - exit_time / C.EXIT_SECONDS
@@ -647,7 +651,7 @@ func draw(dt: float) -> void:
 	for w in _wheels:
 		w[1].rotation.x += speed / C.WHEEL_RADIUS * dt
 		if w[2]:
-			w[0].rotation.y = -steer * C.WHEEL_STEER
+			w[0].rotation.y = -steer * C.WHEEL_STEER * profile.get("lock",1.0)
 
 
 ## Builds the model: kart body, the cat sitting in it, and four wheels that spin and steer.
