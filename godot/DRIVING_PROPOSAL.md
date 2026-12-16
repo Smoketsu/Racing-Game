@@ -123,19 +123,44 @@ Sound and extra particle systems are local to the driver.
 3. Repeat at 20 and 60 fps, with touch and keyboard. Preserve every existing launch and trick input. Reject changes that add a button, require a third finger or make one line consistently fastest.
 4. After the Kitchen test, run all six karts and every course, including bot races and multiplayer input checks, before changing the default handling.
 
-## 6. Kitchen Kart Lab
+## 6. Approved handling on all tracks
 
 The Box is unchanged. The Sink steers at 72% of the usual response rate.
 It sheds up to 44% less speed during a clean boost coast. The Basket responds
 at 158% with 12% more road grip and 9% more drift grip than its stock version.
-Both prototypes use 32% of their stock top-speed difference from the Box.
-These adjustments live on a private copy of the kart profile for a single run.
+Both use 32% of their original top-speed difference from the Box. The tuning
+is shared by local drivers, network players and bots across all courses.
 
 | Three-lap Kitchen bot time | Box | Sink | Basket |
 |---|---:|---:|---:|
 | 20 fps | 143.10 s | 142.70 s | 144.60 s |
 | 60 fps | 142.70 s | 142.72 s | 146.63 s |
 
-These runs check for large balance gaps. Human play will tell us whether the
-Basket's faster steering pays off in the tight turns. Use the same start
-timing and take the same route when comparing karts.
+## 7. Kitchen Kart Lab specialists
+
+Use the same launch timing and route when switching karts. Each of these
+profiles is private to the solo run. The session tracks the main road and
+Toast Express separately. Try another lap to see how each kart handles
+the other jumps and the final stretch.
+
+- **Sardine Can** takes longer to regain grip during a drift. Countersteering
+  responds at 72% of the normal rate during the slide. Blue, amber and
+  violet releases grant 0.66, 1.22 and 1.92 seconds before the precision
+  grip adjustment. The usual chain cap still applies.
+- **Scratcher Ramp** has more air control and can finish a rotation in
+  about 0.60 seconds. Initiate a landing drift in the last 0.27 seconds
+  of flight. A completed trick adds 0.79 seconds to the landing boost.
+- **Litter Box** builds drift charge about 21% faster than its standard
+  version. The link window grows from 1.05 to 1.24 seconds. A skill boost
+  accelerates 29% harder without raising the boost speed limit. Catnip
+  and Zoomies retain their standard acceleration and timing.
+
+| Three-lap Kitchen bot time | Sardine Can | Scratcher Ramp | Litter Box |
+|---|---:|---:|---:|
+| 20 fps | 146.00 s | 142.45 s | 142.25 s |
+| 60 fps | 142.83 s | 142.10 s | 142.52 s |
+
+These runs check for large balance gaps. Test the Can on long slides at
+lower frame rates, where the bot took longer to finish. Compare whether
+the Scratcher's extra time makes late tricks easier to land and whether
+the Litter Box can chain too easily on short turns.

@@ -4,6 +4,7 @@ extends RefCounted
 const WINDOW := 1.05
 const BONUS := [0.0, 0.0, .18, .30]
 const CAP := 2.15
+var window := WINDOW
 var grace := 0.0
 var item_left := 0.0
 var count := 0
@@ -24,7 +25,7 @@ func close_pass() -> void:
 	if count==0:
 		count = 1
 		best = maxi(best,1)
-		left = WINDOW
+		left = window
 	left += .35-grace
 	grace = .35
 
@@ -52,7 +53,7 @@ func award(k, duration: float) -> void:
 			var extra := minf(BONUS[count], maxf(0.0, CAP-base))
 			k.boost_time += extra
 			bonus_time += extra
-	left = WINDOW
+	left = window
 	carrying = false
 
 
@@ -76,7 +77,7 @@ func advance(k, brake: bool, top: float, dt: float) -> void:
 	if count == 0:
 		return
 	if k.boost_time > 0:
-		left = WINDOW+grace
+		left = window+grace
 		carrying = false
 		return
 	# A smooth exit coasts longer. The steering itself is unchanged.

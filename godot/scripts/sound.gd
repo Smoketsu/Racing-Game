@@ -25,6 +25,7 @@ var _effects := {}  ## effect name -> its AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []  ## a few players shared by the effects, used in turn
 var _next := 0  ## which of them plays the next effect
 var _engine: AudioStreamPlayer
+var _engine_loops := {}
 var _road: AudioStreamPlayer
 var _jet: AudioStreamPlayer
 var _wind: AudioStreamPlayer
@@ -94,6 +95,7 @@ func _ready() -> void:
 		var t := float(i) / RATE
 		purr[i] = (fmod(t * 55.0, 1.0) - 0.5) * 0.25 * (0.8 + 0.2 * sin(t * TAU * 24.0))
 	_engine = _loop(_wav(purr, true), -80.0)
+	_engine_loops[""] = _engine.stream
 	# Screech: looped hiss, turned up while drifting.
 	var hiss := PackedFloat32Array()
 	hiss.resize(RATE)
@@ -165,6 +167,27 @@ func play(name: String) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = _effects[name]
 	p.play()
+
+
+## Bake each Kart Lab loop on first selection. Whole Hz components
+## keep the one-second loop continuous. Reuse the normal engine player.
+func select_engine(prototype: String) -> void:
+	if not _engine_loops.has(prototype):
+		var pcm := PackedFloat32Array()
+		pcm.resize(RATE)
+		for i in RATE:
+			var t := TAU*i/RATE
+			match prototype:
+				"can": # Metallic buzz over an uneven low chug.
+					pcm[i] = (.065*sin(55*t)+.047*sin(110*t)+.024*sin(275*t))*(.82+.18*sin(17*t))
+				"scratcher": # Lighter motor with a smooth rising whistle.
+					pcm[i] = .061*sin(66*t)+.040*sin(132*t+.34*sin(11*t))+.017*sin(330*t)
+				"litter": # Short, paired pulses through a low exhaust note.
+					pcm[i] = (.084*sin(49*t)+.050*sin(147*t)+.024*sin(196*t))*(.72+.20*cos(16*t)+.08*cos(32*t))
+		_engine_loops[prototype] = _wav(pcm,true)
+	if _engine.stream != _engine_loops[prototype]:
+		_engine.stream = _engine_loops[prototype]
+		_engine.play()
 
 
 ## Sets the purr from the kart's pace: 0 = stopped, 1 = top speed, above 1 = boosting. Pass -1 for silence.

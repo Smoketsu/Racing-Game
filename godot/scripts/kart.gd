@@ -142,7 +142,7 @@ static func charge_level(time: float) -> int:
 func can_trick() -> bool:
 	if not ramped or trick != 0 or stun_time > 0.0:
 		return false
-	return air_remaining() >= C.TRICK_SECONDS + .12
+	return air_remaining() >= C.TRICK_SECONDS / profile.get("trick_rate",1.0) + .12
 
 
 func air_remaining() -> float:
@@ -153,7 +153,7 @@ func landing_ready() -> bool:
 	return landing_drifts and ramped and vy < 0.0 and trick != 0 and trick_time >= C.TRICK_SECONDS \
 		and stun_time <= 0.0 and speed > C.DRIFT_MIN_SPEED and not offroad and finish_time < 0.0 \
 		and absf(lateral) <= .5 * (track.width if branch < 0 else track.branches[branch].width) \
-		and air_remaining() <= C.LANDING_WINDOW
+		and air_remaining() <= profile.get("landing_window",C.LANDING_WINDOW)
 
 
 func _begin_drift(side: int) -> void:
@@ -198,7 +198,9 @@ func _strip_boost(id: int) -> void:
 
 func _release(level: int, wheel: float) -> void:
 	var strength := exit_intent(wheel)
-	var duration: float = C.PURR_BOOST_TIME[level-1] * (1.0 - strength * C.EXIT_COST)
+	# Reward a held slide at release. A precision exit still trades duration for grip.
+	var bonus: float = profile.get("exit_bonus",0.0) * level
+	var duration: float = (C.PURR_BOOST_TIME[level-1] + bonus) * (1.0 - strength * C.EXIT_COST)
 	earn_boost(duration)
 	if precision_exits and finish_time < 0.0 and y == 0.0 and vy == 0.0:
 		exit_strength = strength
@@ -215,6 +217,8 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 	# Faster response when unwinding a turn, with progressive input near centre.
 	var reversing: bool = input.steer * steer < 0.0
 	var response := C.STEER_RESPONSE * (1.55 if reversing else (1.32 if absf(input.steer)<.05 else 1.0))
+	if drift_dir != 0 and input.steer * drift_dir < 0.0 and y == 0.0:
+		response *= profile.get("counter_response",1.0)
 	steer = move_toward(steer, input.steer, response * dt * profile.get("response",1.0))
 	_recovery = maxf(0, _recovery - dt)
 
@@ -241,7 +245,8 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 				trick = int(signf(input.steer)) if absf(input.steer) > .33 else 2
 			_tap = 0.0
 		if trick != 0:
-			trick_time = minf(trick_time + dt, C.TRICK_SECONDS)
+			# Keep animation and meter on the same clock. Still require a full rotation.
+			trick_time = minf(trick_time + dt * profile.get("trick_rate",1.0), C.TRICK_SECONDS)
 	elif stun_time > 0.0:
 		trick = 0
 		trick_time = 0.0
@@ -323,6 +328,8 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 		speed = maxf(speed - C.BRAKE_DECEL * dt, -C.REVERSE_SPEED)
 	elif speed < top:
 		var accel := C.BOOST_ACCEL if boosting else C.ACCEL * accel_mult * maxf(C.ACCEL_MIN_SHARE, 1.0 - speed / top)
+		if boosting and chain and chain.count > 0 and chain.item_left <= 0.0:
+			accel *= profile.get("boost_pickup",1.0)
 		speed = minf(speed + accel * dt, top)
 	else:
 		var drag: float = chain.drag() if chain else 1.0
@@ -451,7 +458,7 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 				_recovery = .12
 				var payout: float = C.PERFECT_BOOST if perfect else C.LAND_BOOST_TIME
 				if trick != 0 and trick_time >= C.TRICK_SECONDS and absf(lateral) <= half and impact <= 0.0:
-					payout += C.TRICK_REWARD
+					payout += C.TRICK_REWARD + profile.get("trick_bonus",0.0)
 					tricks_landed += 1
 					if landing_side != 0 and can_slide and not no_road:
 						_begin_drift(landing_side)

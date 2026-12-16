@@ -44,7 +44,7 @@ func fork(id: String, fps: int, enabled: bool, wheel: float) -> float:
 	k.precision_exits = enabled
 	k.speed = 55.0
 	k.turn_mult = 1.0 + (k.profile.handling-3)*C.HANDLING_PER_STAT
-	k.speed_mult = 1.0 + (k.profile.speed-3)*C.SPEED_PER_STAT
+	k.speed_mult = C.speed_factor(k.profile)
 	for i in roundi(.55*fps):
 		k.step({"steer":1., "drift":true, "brake":false}, 1.0/fps)
 	var start := Vector2(k.x,k.z)

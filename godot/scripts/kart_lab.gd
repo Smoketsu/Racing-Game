@@ -3,9 +3,9 @@ extends RefCounted
 const C = preload("res://scripts/config.gd")
 const Kart = preload("res://scripts/kart.gd")
 const OPTIONS := {
-	"box": ["Balanced", "The familiar ride", "ffc369"],
-	"sink": ["Heavyweight", "Straighten up to coast", "a6d9ff"],
-	"basket": ["Agile", "Flick through turns", "8fe4cb"]
+	"can": ["Drift specialist", "Hold a long drift", "8ce0ff"],
+	"scratcher": ["Acrobat", "Land tricks for extra boost", "ffbc74"],
+	"litter": ["Boost specialist", "Link boosts back to back", "d3b6ff"]
 }
 const ROUTES := ["Main road", "Toast Express"]
 var id := ""
@@ -42,7 +42,7 @@ func observe(k, time: float) -> String:
 	best[route] = record
 	split = "%s   %.2f s" % [route,time]
 	if not other.is_empty():
-		split += "   %+.2f vs %s" % [time-record[other],other.capitalize()]
+		split += "   %+.2f vs %s" % [time-record[other],C.KART_INFO[other].name]
 	return split
 
 

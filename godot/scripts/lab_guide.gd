@@ -46,7 +46,7 @@ func update_guide(k, race, button: Control, touch: bool) -> void:
 			caption = "Get ready to drift right" if k.branch==0 and k.track.toaster>=0 else "Get ready to drift"
 			if k._drift_down:
 				caption = "Release, then hold on mint"
-			fill = clampf(1.0-(remaining-C.LANDING_WINDOW)/.6,0,1)
+			fill = clampf(1.0-(remaining-k.profile.get("landing_window",C.LANDING_WINDOW))/.6,0,1)
 	visible = not caption.is_empty()
 	if visible:
 		queue_redraw()
