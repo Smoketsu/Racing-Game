@@ -283,7 +283,12 @@ func cl_snapshot(snap: Dictionary) -> void:
 func cl_nudge(pairs: Array) -> void:
 	if main.race and not main.race.authority:
 		for pair in pairs:
-			if pair[0] == "clear_draft" and main.kart.passing:
-				main.kart.passing.clear(main.kart)
-			elif pair[0] in ["boost_time", "vy", "impact", "recoil"]:
+			if pair[0] == "clear_draft":
+				if main.kart.passing:
+					main.kart.passing.clear(main.kart)
+				if main.kart.chain:
+					main.kart.chain.clear()
+			elif pair[0] == "boost_time":
+				main.kart.item_boost(pair[1])
+			elif pair[0] in ["vy", "impact", "recoil"]:
 				main.kart.set(pair[0], pair[1])

@@ -25,7 +25,7 @@ func _init() -> void:
 			else:
 				race.setup(track, "nardy", "box", false)
 			for k in race.karts:
-				check(k.precision_exits and (k.passing==null)==trial and k.landing_drifts, id+" defaults")
+				check(k.precision_exits and (k.passing==null)==trial and k.landing_drifts and k.chain!=null, id+" defaults")
 			race.free()
 		track.free()
 	kitchen = load("res://tracks/kitchen.tscn").instantiate()

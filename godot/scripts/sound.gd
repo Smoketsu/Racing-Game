@@ -25,6 +25,8 @@ var _effects := {}  ## effect name -> its AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []  ## a few players shared by the effects, used in turn
 var _next := 0  ## which of them plays the next effect
 var _engine: AudioStreamPlayer
+var _road: AudioStreamPlayer
+var _jet: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _screech: AudioStreamPlayer
 var _music: AudioStreamPlayer
@@ -49,6 +51,7 @@ func _ready() -> void:
 	var recipes := {
 		"double": [[659,659,.11,"triangle",0],[988,988,.18,"sine",.09]],
 		"triple": [[659,659,.10,"triangle",0],[988,988,.12,"triangle",.08],[1318,1318,.25,"sine",.16]],
+		"skim": [[1200,340,.18,"triangle",0],[880,1320,.22,"sine",.07]],
 		"ready": [[390,580,.11,"triangle",0]],
 		"perfect": [[540,830,.1,"triangle",0],[820,1210,.15,"sine",.06]],
 		"touchdown": [[96,45,.14,"sine",0],[830,830,.12,"sine",.02],[1244,1244,.18,"triangle",.09]],
@@ -176,6 +179,40 @@ func set_engine(pace: float, surge := 0.0, airborne := 0.0) -> void:
 	var rush := clampf(smoothstep(.46,1.32,rpm)+.37*surge+.34*airborne,0.0,1.0)
 	_wind.volume_db = linear_to_db(maxf(.0001,rush*.32))
 	_wind.pitch_scale = .65+.58*rush
+
+
+## Layer the tyre rhythm and boost harmonics over the existing engine.
+## Build these two loops only when the player enters Speed Lab.
+func speed_sound(k, dt: float) -> void:
+	if not k:
+		if _road and _road.playing:
+			_road.stop()
+			_jet.stop()
+		return
+	if not _road:
+		var tyre := PackedFloat32Array()
+		var turbine := PackedFloat32Array()
+		tyre.resize(RATE)
+		turbine.resize(RATE)
+		for i in RATE:
+			var t := float(i)/RATE
+			var strike := fmod(8.0*t,1.0)
+			tyre[i] = exp(-9*strike)*(.36*sin(TAU*176*t)+.12*sin(TAU*424*t))
+			turbine[i] = .24*sin(TAU*164*t)+.14*sin(TAU*246*t)+.06*sin(TAU*492*t)
+		_road = _loop(_wav(tyre,true),-80.0)
+		_jet = _loop(_wav(turbine,true),-80.0)
+	if not _road.playing:
+		_road.play()
+		_jet.play()
+	var pace := clampf(k.speed/C.MAX_SPEED,0.0,1.4)
+	var road: int = k.feedback.road
+	var ease := 1.0-exp(-14*dt)
+	var intensity: float = [0.0,.105,.25,.20,.16,.36][road]
+	var pitch: float = [1.0,.94,.66,.81,1.55,.48][road]
+	_road.pitch_scale = maxf(.2,pitch*pace)
+	_road.volume_linear = lerpf(_road.volume_linear,pace*intensity,ease)
+	_jet.pitch_scale = lerpf(_jet.pitch_scale,.92+pace*.33+.70*k.feedback.pull,ease)
+	_jet.volume_linear = lerpf(_jet.volume_linear,k.feedback.pull*.38,ease)
 
 
 ## Turns the drift screech up (0-1) or off (0).

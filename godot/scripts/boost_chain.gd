@@ -1,9 +1,11 @@
 extends RefCounted
-## Kitchen solo experiment. One launch, strip, touchdown or charged
+## Skill boosts for local drivers and bots. One launch, strip, touchdown or charged
 ## drift release is one event. Never multiply speed or acceleration.
 const WINDOW := 1.05
 const BONUS := [0.0, 0.0, .18, .30]
 const CAP := 2.15
+var grace := 0.0
+var item_left := 0.0
 var count := 0
 var best := 0
 var links := 0
@@ -16,7 +18,19 @@ var _last_crossing := -INF
 var _braking := 0.0
 
 
+## Speed Lab only. A near miss opens a first link or gives more time
+## to earn the next one. It never fires a boost on its own.
+func close_pass() -> void:
+	if count==0:
+		count = 1
+		best = maxi(best,1)
+		left = WINDOW
+	left += .35-grace
+	grace = .35
+
+
 func clear() -> void:
+	grace = 0.0
 	count = 0
 	left = 0.0
 	carrying = false
@@ -26,9 +40,10 @@ func clear() -> void:
 func award(k, duration: float) -> void:
 	var base := maxf(k.boost_time, duration)
 	k.boost_time = base
-	if k.finish_time >= 0 or k.stun_time > 0 or k.offroad or k.impact > 0 or _braking >= .15:
+	if item_left > 0 or k.finish_time >= 0 or k.stun_time > 0 or k.offroad or k.impact > 0 or _braking >= .15:
 		clear()
 		return
+	grace = 0.0
 	if count < 3:
 		count += 1
 		best = maxi(best, count)
@@ -53,6 +68,7 @@ func strip(k, id: int, duration: float) -> void:
 
 
 func advance(k, brake: bool, top: float, dt: float) -> void:
+	item_left = maxf(0.0,item_left-dt)
 	_braking = _braking+dt if brake else 0.0
 	if k.offroad or k.impact > 0 or k.stun_time > 0 or _braking >= .15 or k.finish_time >= 0:
 		clear()
@@ -60,7 +76,7 @@ func advance(k, brake: bool, top: float, dt: float) -> void:
 	if count == 0:
 		return
 	if k.boost_time > 0:
-		left = WINDOW
+		left = WINDOW+grace
 		carrying = false
 		return
 	# A smooth exit coasts longer. The steering itself is unchanged.

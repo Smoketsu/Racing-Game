@@ -20,7 +20,8 @@ var profile: Dictionary
 var recoil := Vector2.ZERO  ## short-lived velocity from a bumper contact, in world XZ
 var _recovery := 0.0
 var precision_exits := true  ## Classic comparison is the only opt-out
-var chain  ## Kitchen boost-chain practice only
+var feedback  ## Optional local Kitchen speed cues
+var chain  ## All race drivers except the Kitchen baseline comparison.
 var passing  ## Each driver tracks the rival in front locally.
 var landing_drifts := true
 var landing_side := 0
@@ -169,6 +170,16 @@ func exit_intent(wheel: float) -> float:
 	if not precision_exits or finish_time >= 0.0 or drift_dir == 0 or y != 0.0 or vy != 0.0:
 		return 0.0
 	return smoothstep(.50, .85, minf(wheel * drift_dir, _exit_pressure))
+
+
+## Catnip and Zoomies have their own duration. Never turn them into links.
+func item_boost(duration: float) -> void:
+	boost_time = maxf(duration,boost_time)
+	if passing:
+		passing.clear(self)
+	if chain:
+		chain.clear()
+		chain.item_left = duration
 
 
 func earn_boost(duration: float) -> void:
@@ -581,6 +592,7 @@ func draw(dt: float) -> void:
 		_pivot.rotation = Vector3(TAU*phase*(1 if trick==2 else -1), 0, 0)
 	else:
 		_pivot.rotation = Vector3(0, -trick*TAU*phase, -.32*trick*sin(PI*phase))
+	var descent := _last_vy
 	var landed := _was_air and y == 0.0
 	if landed:
 		_spring_v = clampf(_last_vy * .38, -9.0, -2.0)
@@ -627,6 +639,8 @@ func draw(dt: float) -> void:
 	_shadow.scale = Vector3.ONE * (1.0 / (1.0 + maxf(y, 0.0) * 0.08))
 	_flame.visible = boost_time > 0.0
 	_flame.scale = Vector3.ONE * (0.8 + 0.4 * randf())  # flicker
+	if feedback:
+		feedback.draw(self,dt,landed,descent)
 	_shield.visible = shield_time > 0.0
 	_dot.visible = laser_time > 0.0
 	_confetti.emitting = finish_time >= 0.0 and place <= 3

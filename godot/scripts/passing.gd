@@ -39,7 +39,10 @@ func contact(k, other) -> void:
 func _fire(k, full: bool) -> void:
 	window = 0.0
 	k.draft_lock = 2.25
-	k.boost_time = C.DRAFT_BOOST if full else SOFT_BOOST
+	if full and not instant:
+		k.earn_boost(C.DRAFT_BOOST)
+	else:
+		k.boost_time = C.DRAFT_BOOST if full else SOFT_BOOST
 	k.draft_boosts += 1
 	_chasing = true
 	if not full:
