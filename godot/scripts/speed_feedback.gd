@@ -176,7 +176,7 @@ func attach(k) -> void:
 func motion(speed: float, level: int, dt: float) -> void:
 	var ratio := maxf(0.0, speed / C.MAX_SPEED)
 	flow = smoothstep(.42, 1.36, ratio)
-	overdrive = smoothstep(.98, 1.39, ratio)
+	overdrive = smoothstep(1.0, 1.39, ratio)
 	travel_phase = fposmod(travel_phase + maxf(0.0, speed)*dt/20.0, 1.0)
 	kick *= exp(-6.0*dt)
 	if level > _level:
