@@ -16,7 +16,7 @@ When moving a fork, start and finish the ground route inside the main road. Run
 `surface_test.gd` and inspect both directions from kart height. Check for crossing
 stripes, doubled patterns, cracks and visible shoulder strips through the racing line.
 
-## Driving and Kitchen Kart Lab
+## Driving and kart handling
 
 Rush is standard on all twelve courses in Race, Time Trial and multiplayer.
 The camera comes closer on fast straights and opens up while carrying a boost.
@@ -32,11 +32,8 @@ Every race starts from the grid.
   drifting at touchdown. Keep steering into a charged drift on release for
   extra grip, or centre the steering for the full boost.
 
-The Cardboard Box, Bathroom Sink and Laundry Basket now use their approved
-Kitchen handling in Race, Time Trial and multiplayer on every course.
-
-Select **Kitchen → Kart Lab** to compare three new solo prototypes. The regular
-versions of these three karts still have their original tuning.
+All six approved kart profiles are standard in Race, Time Trial and multiplayer
+on every course. Kart Lab has retired. Existing Time Trial bests remain saved.
 
 | Kart | What to try |
 |---|---|
@@ -44,15 +41,24 @@ versions of these three karts still have their original tuning.
 | Scratcher Ramp | Try a later flip at the doughnut. A clean trick adds another 0.24 seconds of boost. Turn and hold Drift on mint. |
 | Litter Box | Release on blue and start another drift. You have up to 1.24 seconds between boosts and a faster pickup on each link. |
 
-The first split runs from GO until just beyond the Toast Express merge.
-**Retry** repeats the start. **Swap kart** opens the comparison after abandoning
-the current run. The cards show session bests for each kart with the main road
-and Toast Express timed separately. A negative split beats the fastest other
-kart on that route. You can keep driving for all three laps. Reloading resets
-these comparisons. Your selected race kart and Time Trial records stay unchanged.
+## Kitchen opponents
 
-The other lab comparisons now run as regression tests. See the
-[driving proposal](DRIVING_PROPOSAL.md) for tuning and test conditions.
+Select **Kitchen → Race!**. The card below the map identifies a nearby opponent
+and shows whether they are ahead, alongside or behind. Pick a different cat
+to race against your usual driver. Other courses keep their existing bot logic.
+
+| Cat | What to watch for |
+|---|---|
+| Nardy | Takes the open line and alternates routes by lap |
+| Oreo | Pulls out early when closing fast and holds the passing line longer |
+| Patches | Turns in early, skims the apex and uses tight drift exits |
+| Smokey | Covers an open inside line when a rival closes before a bend |
+| Miso | Holds the middle of the main road and saves drifts for sharper turns |
+| Biscuit | Aims for every shortcut, including the elevated route |
+| Mochi | Releases short charges, tricks over jumps and sets up landing drifts |
+| Void | Stays in the wake longer and tries more shortcuts on the last lap |
+
+The [driving proposal](DRIVING_PROPOSAL.md) covers tuning and test conditions.
 
 ## Boost timing
 
@@ -207,7 +213,10 @@ godot --headless --path godot -s res://tests/drift_lab_test.gd
 godot --headless --path godot -s res://tests/kitchen_moves_test.gd
 godot --headless --path godot -s res://tests/boost_chain_test.gd
 godot --headless --path godot -s res://tests/speed_feedback_test.gd
-godot --headless --path godot -s res://tests/kart_lab_test.gd
+godot --headless --path godot -s res://tests/kart_profiles_test.gd
+godot --headless --path godot -s res://tests/racecraft_test.gd
+godot --headless --path godot -s res://tests/kitchen_grid.gd -- --baseline
+godot --headless --path godot -s res://tests/kitchen_grid.gd
 godot --headless --path godot -s res://tests/lap_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
@@ -245,8 +254,10 @@ triangle continuity and low-speed landings.
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
 | `scripts/passing.gd` | Drafting, lane changes and clean passes for players and bots. |
 | `scripts/boost_chain.gd` | Boost links, timing, rewards and coasting on every course. |
-| `scripts/kart_lab.gd` | Kitchen kart picker, previews and route comparisons. |
-| `tests/kart_lab_test.gd` | Checks Rush defaults, steering, momentum, network seat and timing isolation. |
+| `scripts/racecraft.gd` | Kitchen personalities and traffic decisions. |
+| `tests/racecraft_test.gd` | Verifies passing, yielding, defense and isolation. |
+| `tests/kitchen_grid.gd` | Compares three seeded Kitchen races with and without the planner. |
+| `tests/kart_profiles_test.gd` | Checks Rush defaults, specialist handling, boost timing and network seat. |
 | `scripts/speed_feedback.gd` | Rush camera inputs, near misses, surfaces, and exhaust effects. |
 | `tests/speed_feedback_test.gd` | Tests passing clearance, burners, items and network effects. |
 | `tests/boost_chain_test.gd` | Checks coasting, bonus limits, all six karts on the opening bend and local drafting in a simulated friend room. |

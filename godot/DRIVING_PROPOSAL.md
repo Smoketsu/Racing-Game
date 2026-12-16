@@ -2,7 +2,7 @@
 
 **All twelve courses now use Precision, Slingshot, landing drifts, chained boosts and
 momentum retention with Rush feedback.** The previous Kitchen comparisons
-remain in the test suite. Kart Lab is the active experiment.
+remain in the test suite. Kitchen Race is the benchmark for opponent behavior.
 
 In the automated fork test, a blue drift at full steering put the Cardboard Box
 1.33 m farther inside the bend than Classic after 0.4 seconds at 60 fps. At 20 fps
@@ -84,7 +84,7 @@ chain. The backflip input still works in the air.
 
 The Cardboard Box entered the finish straight at boost speed. The table shows
 speed in km/h 0.60 seconds after the boost ended. These measurements describe
-one exit in a scripted run. Kart Lab times the entire opening section.
+one exit in a scripted run.
 
 | Frame rate | Baseline straight | Chains straight | Chains full steering |
 |---|---:|---:|---:|
@@ -136,12 +136,10 @@ is shared by local drivers, network players and bots across all courses.
 | 20 fps | 143.10 s | 142.70 s | 144.60 s |
 | 60 fps | 142.70 s | 142.72 s | 146.63 s |
 
-## 7. Kitchen Kart Lab specialists
+## 7. Production specialists
 
-Use the same launch timing and route when switching karts. Each of these
-profiles is private to the solo run. The session tracks the main road and
-Toast Express separately. Try another lap to see how each kart handles
-the other jumps and the final stretch.
+All three profiles graduated from Kart Lab. Compare the same launch timing and
+route in Time Trial. Each course and kart combination has its own saved best.
 
 - **Sardine Can** takes longer to regain grip during a drift. Countersteering
   responds at 72% of the normal rate during the slide. Blue, amber and
@@ -150,7 +148,7 @@ the other jumps and the final stretch.
 - **Scratcher Ramp** has more air control and can finish a rotation in
   about 0.60 seconds. Initiate a landing drift in the last 0.27 seconds
   of flight. A completed trick adds 0.79 seconds to the landing boost.
-- **Litter Box** builds drift charge about 21% faster than its standard
+- **Litter Box** builds drift charge about 21% faster than its original
   version. The link window grows from 1.05 to 1.24 seconds. A skill boost
   accelerates 29% harder without raising the boost speed limit. Catnip
   and Zoomies retain their standard acceleration and timing.
@@ -164,3 +162,26 @@ These runs check for large balance gaps. Test the Can on long slides at
 lower frame rates, where the bot took longer to finish. Compare whether
 the Scratcher's extra time makes late tricks easier to land and whether
 the Litter Box can chain too easily on short turns.
+
+## 8. Kitchen racecraft
+
+The solo game and room server plan for locally controlled bots against the
+same pre-movement grid. A bot looks roughly 38 and 80 metres ahead to judge
+the next bend. It projects nearby traffic half a second ahead, checks the
+space to either side and commits to a line while it remains clear. A spin
+or slow exit can trigger an early pass. When boxed in, a bot can brake.
+
+The driver still has to steer out of the wake to earn a full Slingshot.
+Driver skill, catch-up and item rules stay at their previous values.
+The first phone test should check whether Smokey leaves room, whether
+Oreo commits soon enough and whether Void gets a clean run past the player.
+
+Run `tests/kitchen_grid.gd` with and without `-- --baseline` for the same
+eight-driver grids and seeds. Append `--shuffle` after the separator for
+three more seeds with different grid orders. The control keeps all approved
+kart tuning. Clean passes measure a full kart length ahead reversing to
+a full kart length behind within 30 m, on the same road, without a touch.
+Draft passes count only when the driver clears the tracked rival by a kart
+length after a draft release, including the soft assist. Contact estimates
+group touches of the same pair within 0.5 seconds. Offroad ticks count
+each kart at 30 Hz. Use these diagnostics alongside phone playtests.

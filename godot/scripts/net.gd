@@ -176,7 +176,7 @@ func _leave(id: int) -> void:
 		return
 	var kart = _kart_of(id)
 	if kart:
-		kart.is_bot = true
+		_rooms[code].race.assign_bot(kart)
 		kart.remote = false
 	var r: Dictionary = _rooms[code]
 	# Seats are positions in `peers`, so during a race a leaver's place is kept (as 0) to hold everyone else's seat.

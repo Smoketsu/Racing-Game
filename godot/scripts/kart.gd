@@ -22,6 +22,7 @@ var _recovery := 0.0
 var precision_exits := true  ## Classic comparison is the only opt-out
 var feedback  ## Local driver speed cues
 var chain  ## All race drivers except the Kitchen baseline comparison.
+var brain  ## Kitchen race opponents only
 var passing  ## Each driver tracks the rival in front locally.
 var landing_drifts := true
 var landing_side := 0
@@ -531,6 +532,8 @@ func bot_input(time := -1.0) -> Dictionary:
 			var b: Dictionary = track.branches[i]
 			# Bots take about half the branches, differently each lap: decided from the lane, the lap and the branch number.
 			var takes: bool = (absi(roundi(lane * 10.0)) + lap + i) % 2 == 0
+			if brain:
+				takes = brain.takes(lap,i)
 			if takes and track_index < b.from and track_index + (C.BOT_PAD_AHEAD if b.lift > 0.0 else ahead) >= b.from:
 				next = b
 				break
@@ -542,8 +545,10 @@ func bot_input(time := -1.0) -> Dictionary:
 			aim = next.samples[1]  # a skyway is entered by its spring pad, off to one side: drive straight at it
 	var wide: float = next.width if next else track.width
 	var my_lane: float = 0.0 if next and next.lift > 0.0 else lane * wide / track.width  # squeezed in on narrow roads; dead centre on a skyway
+	if brain and next:
+		my_lane *= .5
 	if passing and not next:
-		my_lane = passing.bot_lane(my_lane)
+		my_lane = brain.line if brain else passing.bot_lane(my_lane)
 	var diff := wrapf(atan2(aim.x + aim.nx * my_lane - x, aim.z + aim.nz * my_lane - z) - heading, -PI, PI)
 	var off: float = (lateral - my_lane) / (wide / 2.0)  # how far from its lane, as a share of half the road
 	var away := signf(off) * maxf(0.0, absf(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN
@@ -559,8 +564,15 @@ func bot_input(time := -1.0) -> Dictionary:
 			var right_by := -to.x * forward.y + to.y * forward.x
 			if ahead_by > 0.0 and ahead_by < C.BOT_DODGE_AHEAD and absf(right_by) < h.size / 2.0 + C.KART_RADIUS + 1.0:
 				dodge = -C.BOT_DODGE if right_by >= 0.0 else C.BOT_DODGE  # steer to the side it is not on
+	if brain and y == 0 and not ramped and (not next or on and on.lift <= 0.0):
+		# Start countersteering before a fast slide reaches the edge.
+		var road: Dictionary = on.samples[branch_at] if on else track.samples[track_index]
+		var across: float = speed*(sin(travel)*road.nx + cos(travel)*road.nz)
+		var projected := lateral + across*.55
+		if absf(projected)>wide*.36 and absf(projected)>absf(lateral):
+			away += signf(projected)*minf(.85,(absf(projected)-wide*.36)*.13)
 	var wheel := clampf(-diff * C.BOT_STEER_GAIN + away + dodge, -1.0, 1.0)
-	var drift: bool = signf(wheel) == drift_dir if drift_dir != 0 else absf(diff) > C.BOT_DRIFT_ANGLE
+	var drift: bool = signf(wheel) == drift_dir if drift_dir != 0 else absf(diff) > (brain.drift_angle if brain else C.BOT_DRIFT_ANGLE)
 	# Brake into hairpins, then accelerate through the exit. Never brake into a jump.
 	var brake := false
 	if not next and y == 0.0 and speed > 34.0:
@@ -575,6 +587,18 @@ func bot_input(time := -1.0) -> Dictionary:
 	if absf(off) > 0.85 and y == 0.0 and speed > 48.0 and not track.jumps.any(func(j): return posmod(j - track_index, n) < 24):
 		brake = true
 		drift = false
+	if brain:
+		if ramped:
+			drift = brain.cat in ["patches","mochi"] and landing_ready() and absf(wheel) > .14
+		elif not next and y == 0.0:
+			if brain.brake and not track.jumps.any(func(j): return posmod(j-track_index,n) < 24):
+				brake = true
+				drift = false
+			elif brain.cat == "mochi" and drift_dir and charge_level(drift_time)>0 and absf(wheel)<.75:
+				drift = false
+			elif brain.cat == "patches" and drift_dir and exit_preview>.65 and charge_level(drift_time)>0:
+				drift = false
+		return { "steer": wheel, "brake": brake, "drift": drift, "trick": can_trick() and (brain.cat in ["mochi","patches"] or profile.air > 1.3) }
 	return { "steer": wheel, "brake": brake, "drift": drift }
 
 
