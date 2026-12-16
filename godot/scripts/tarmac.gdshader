@@ -9,6 +9,7 @@ uniform vec4 lamps : source_color;
 // Room materials stay quieter than playable strips and warning paint.
 // All coordinates are in metres, so the pattern carries onto narrow cuts.
 uniform int room = -1;
+uniform bool rush_inlays = false;
 
 float seam(float x, float period, float width) {
 	float d = abs(fract(x / period + .5) - .5) * period;
@@ -83,6 +84,14 @@ vec3 finish(float lateral, float y, float half_width, float trim, float shade, f
 	float tread = abs(fract((y - m * .45) / 7.6) - .5);
 	asphalt *= 1.0 - fade * 0.1 * smoothstep(.44,.49,tread) * border;
 	asphalt = mix(asphalt, floor_finish(asphalt, lateral, y), fade);
+	// Paired glazed inlays every two tiles. The existing junction and
+	// distance masks keep the accents off split mouths and distant bends.
+	if (rush_inlays) {
+		float band = smoothstep(.45,.48,x) * (1.0-smoothstep(.63,.69,x));
+		float stroke = abs(mod(y + m*.54, 12.0) - 6.0);
+		float pair = 1.0 - smoothstep(.22,.43,abs(stroke-.70));
+		asphalt = mix(asphalt, vec3(.62,.91,.94), band*pair*fade*trim*.56);
+	}
 	if (edge < 1.9) asphalt = mix(asphalt, accent.rgb, .32 * trim);
 	if (edge < 1.49 && edge > 1.23) asphalt = mix(asphalt, vec3(.97,.94,.87), trim);
 	if (abs(x-.42)<.008 && fract(y / 11.4)<.36) asphalt = mix(asphalt, vec3(1.), .55*fade*trim);

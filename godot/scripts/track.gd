@@ -300,6 +300,11 @@ func _roads() -> Array[Dictionary]:
 	return roads
 
 
+func set_rush_inlays(enabled: bool) -> void:
+	var asphalt := get_node("_Built/Asphalt") as MeshInstance3D
+	asphalt.material_override.set_shader_parameter("rush_inlays", enabled)
+
+
 ## Builds the road, kerbs, run-off, walls, start line and floor into a child node that is not saved with the scene.
 func _mesh() -> void:
 	var half := width / 2.0
