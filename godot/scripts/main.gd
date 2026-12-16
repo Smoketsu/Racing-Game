@@ -401,8 +401,8 @@ func _build_ui() -> void:
 	_lab_button.pressed.connect(_open_lab)
 	top.add_child(_lab_button)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
-	_choice_row(column, "Kart  (speed / acceleration / handling)", "kart", C.KARTS,
-		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, C.KART_INFO[id].speed, C.KART_INFO[id].accel, C.KART_INFO[id].handling])
+	_choice_row(column, "Kart  (km/h / acceleration / handling)", "kart", C.KARTS,
+		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, roundi(C.MAX_SPEED*C.speed_factor(C.KART_INFO[id])*3.6), C.KART_INFO[id].accel, C.KART_INFO[id].handling])
 	_choice_row(column, "Track", "track", track_ids(), func(id): return id.capitalize())
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _box(Color("282338"), 14))
@@ -710,6 +710,7 @@ func _clear_race(keep_preview := false) -> void:
 		_preview.queue_free()
 		_preview = null
 	_sound.set_engine(-1.0)
+	_sound.select_engine("")
 	_sound.speed_sound(null,0.0)
 	_sound.set_screech(0.0)
 	if not keep_preview:
@@ -749,7 +750,7 @@ func show_menu() -> void:
 	_update_music()
 	_show_track()
 	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
-	_kart_header.text = "Kart  (speed / acceleration / handling)    •    " + C.KART_INFO[choice.kart].style
+	_kart_header.text = "Kart  (km/h / acceleration / handling)    •    " + C.KART_INFO[choice.kart].style
 	_lab_button.visible = net.room.is_empty() and choice.track == "kitchen"
 	_route_map.preview = track
 	_route_map.queue_redraw()
@@ -802,6 +803,7 @@ func start_race(trial := false, prototype := "") -> void:
 	var lab: bool = prototype in Lab.OPTIONS and choice.track == "kitchen" and net.room.is_empty()
 	if lab:
 		_lab.begin(prototype)
+		_sound.select_engine(prototype)
 		race.setup_kart_lab(track,choice.cat,prototype)
 	elif trial:
 		race.setup_trial(track,choice.cat,choice.kart)

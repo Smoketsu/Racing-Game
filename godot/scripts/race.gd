@@ -50,26 +50,27 @@ func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void
 	setup_drivers(on_track, [{"cat": cat, "kart": kart_id, "bot": false, "remote": false, "skill": 1.0}], 0, models)
 
 
-## Prototype handling is confined to one solo practice kart. Never edit
-## the shared roster dictionary or the regular kart selected in the menu.
+## Kart Lab only. Never change the shared roster or a player's saved kart.
 func setup_kart_lab(on_track, cat: String, kart_id: String, models := true) -> void:
 	setup_trial(on_track,cat,kart_id,models)
 	if on_track.room_id != "kitchen":
 		return
 	var k = karts[0]
 	k.profile = k.profile.duplicate()
-	# Narrow stock top-speed gaps so three long straights do not
-	# decide the comparison before steering and coast come into play.
-	k.skill = lerpf(1.0, k.skill, .32)
 	match kart_id:
-		"sink":
-			k.profile.merge({"response":.72, "coast":.56, "spring":.70, "roll":.76,
-				"voice":.72, "jet_width":1.38, "jet_length":.82, "lock":.8})
-		"basket":
-			k.profile.merge({"response":1.58, "spring":1.38, "roll":1.32,
-				"voice":1.27, "jet_width":.74, "jet_length":1.32, "lock":1.22})
-			k.profile.grip *= 1.12
-			k.profile.slide *= 1.09
+		"can":
+			k.profile.merge({"slide":.69, "counter_response":.72, "exit_bonus":.12,
+				"spring":.80, "roll":1.26, "voice":.86, "jet_width":1.28, "jet_length":1.14,
+				"lock":1.12, "speed_scale":.80},true)
+		"scratcher":
+			k.profile.merge({"air":1.52, "trick_rate":1.24, "landing_window":.27,
+				"trick_bonus":.24, "spring":.68, "roll":1.10, "voice":1.34,
+				"jet_width":.82, "jet_length":1.50, "lock":1.10, "speed_scale":.32},true)
+		"litter":
+			k.profile.merge({"charge":1.43, "boost_pickup":1.29, "spring":1.36,
+				"roll":.81, "voice":1.09, "jet_width":1.46, "jet_length":.81, "lock":.94},true)
+			k.chain.window += .19
+	k.skill = C.speed_factor(k.profile)
 
 
 ## Kitchen practice uses a flying start. The first rival is three samples
@@ -155,7 +156,7 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 			k.passing = Passing.new()
 		if d.bot:
 			k.lane = (float((i * 3) % count) / maxi(1, count - 1) - 0.5) * 2.0 * C.BOT_LANE_SPREAD
-		k.skill = d.skill * (1.0 + (stats.speed - 3) * C.SPEED_PER_STAT)  # the kart's Speed stat folds into the driver's top speed
+		k.skill = d.skill * C.speed_factor(stats)
 		k.accel_mult = 1.0 + (stats.accel - 3) * C.ACCEL_PER_STAT
 		k.turn_mult = 1.0 + (stats.handling - 3) * C.HANDLING_PER_STAT
 		if _rush and i == me and not k.remote and not k.is_bot:

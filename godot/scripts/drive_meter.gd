@@ -116,4 +116,4 @@ func _draw() -> void:
 			draw_string(font,Vector2(x+13,87),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,16,20,INK if filled else Color.WHITE)
 		draw_string(font,Vector2(142,87),_chain_text,HORIZONTAL_ALIGNMENT_CENTER,128,19,colour)
 		draw_rect(Rect2(9,102,258,6),Color("544c69"))
-		draw_rect(Rect2(9,102,258*_chain.left/(_chain.WINDOW+_chain.grace),6),colour)
+		draw_rect(Rect2(9,102,258*_chain.left/(_chain.window+_chain.grace),6),colour)

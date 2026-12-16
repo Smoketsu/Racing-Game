@@ -179,11 +179,15 @@ const KART_INFO := {
 	"can": { "name": "Sardine Can", "speed": 4, "accel": 2, "handling": 3,
 		"style": "Long slides", "mass": 0.91, "grip": 0.97, "slide": 0.82, "air": 1.02, "charge": 1.04 },
 	"sink": { "name": "Bathroom Sink", "speed": 5, "accel": 1, "handling": 3,
-		"style": "Heavyweight", "mass": 1.43, "grip": 1.12, "slide": 0.95, "air": 0.91, "charge": 1.00 },
+		"style": "Heavyweight", "mass": 1.43, "grip": 1.12, "slide": 0.95, "air": 0.91, "charge": 1.00,
+		"speed_scale": .32, "response": .72, "coast": .56, "spring": .70, "roll": .76,
+		"voice": .72, "jet_width": 1.38, "jet_length": .82, "lock": .8 },
 	"scratcher": { "name": "Scratcher Ramp", "speed": 2, "accel": 4, "handling": 3,
 		"style": "Air control", "mass": 0.87, "grip": 1.06, "slide": 1.04, "air": 1.25, "charge": 1.00 },
 	"basket": { "name": "Laundry Basket", "speed": 2, "accel": 3, "handling": 4,
-		"style": "Quick turns", "mass": 0.82, "grip": 1.18, "slide": 1.19, "air": 1.05, "charge": 0.98 },
+		"style": "Quick turns", "mass": 0.82, "grip": 1.18*1.12, "slide": 1.19*1.09, "air": 1.05, "charge": 0.98,
+		"speed_scale": .32, "response": 1.58, "spring": 1.38, "roll": 1.32,
+		"voice": 1.27, "jet_width": .74, "jet_length": 1.32, "lock": 1.22 },
 	"litter": { "name": "Litter Box", "speed": 3, "accel": 4, "handling": 2,
 		"style": "Fast charge", "mass": 1.13, "grip": 0.99, "slide": 0.94, "air": 0.96, "charge": 1.18 },
 }
@@ -195,3 +199,8 @@ const RESULTS_DELAY := 2.5  ## after the player finishes, the standings wait thi
 const SHAKE := 0.5  ## how far the camera jolts when the player is hit or lands a jump (m)
 const GANTRY_HEIGHT := 15.0  ## height of the banner over the start / finish line (m)
 const MUSIC_FAST := 1.122462  ## up two semitones on the final lap
+
+
+## Apply kart tuning to the speed rating before bot skill or catch-up.
+static func speed_factor(stats: Dictionary) -> float:
+	return 1.0 + (stats.speed - 3) * SPEED_PER_STAT * stats.get("speed_scale",1.0)

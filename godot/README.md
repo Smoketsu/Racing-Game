@@ -32,13 +32,17 @@ Every race starts from the grid.
   drifting at touchdown. Keep steering into a charged drift on release for
   extra grip, or centre the steering for the full boost.
 
-Select **Kitchen → Kart Lab** to compare three solo practice karts.
+The Cardboard Box, Bathroom Sink and Laundry Basket now use their approved
+Kitchen handling in Race, Time Trial and multiplayer on every course.
+
+Select **Kitchen → Kart Lab** to compare three new solo prototypes. The regular
+versions of these three karts still have their original tuning.
 
 | Kart | What to try |
 |---|---|
-| Cardboard Box | Establish a reference time with the standard handling. |
-| Bathroom Sink | Turn in early, then straighten the wheels to hold speed after a boost. |
-| Laundry Basket | Change direction quickly and catch a tight drift exit. |
+| Sardine Can | Hold a long slide. Each spark tier adds 0.12 seconds of boost before the grip trade. |
+| Scratcher Ramp | Try a later flip at the doughnut. A clean trick adds another 0.24 seconds of boost. Turn and hold Drift on mint. |
+| Litter Box | Release on blue and start another drift. You have up to 1.24 seconds between boosts and a faster pickup on each link. |
 
 The first split runs from GO until just beyond the Toast Express merge.
 **Retry** repeats the start. **Swap kart** opens the comparison after abandoning
@@ -86,13 +90,16 @@ to the landing boost, including on a perfect ring jump.
 
 ### Choosing a kart
 
+The first number is the flat-road top speed in km/h without boosts, catch-up or
+hazards. The second and third numbers are acceleration and handling ratings.
+
 | Kart | Handling |
 |---|---|
 | Cardboard Box | Balanced baseline for comparing laps |
 | Sardine Can | Carries a longer slide and charges slightly faster |
-| Bathroom Sink | Holds its line in contact, slower to steer in flight |
+| Bathroom Sink | Turn in early and straighten out to carry boost speed |
 | Scratcher Ramp | Most responsive in the air |
-| Laundry Basket | Light and quick to grip through a bend |
+| Laundry Basket | Quick steering reversals and a tight grip through bends |
 | Litter Box | Builds drift charge fastest, wider turning circle |
 
 ### Kitchen benchmark
