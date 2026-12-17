@@ -80,6 +80,10 @@ var _meter
 var _launch_meter
 var _lab_guide
 var _trial_button: Button
+var _catchup_row: HBoxContainer
+var _catchup_buttons := {}
+var _catchup := 8  ## Session only. A normal launch keeps the original rule.
+var _compare_again: Button
 var _trial_actions: HBoxContainer
 var _kart_header: Label
 var _records := ConfigFile.new()
@@ -169,6 +173,10 @@ func _ready() -> void:
 		_sound.muted = saved.get_value("audio", "muted", false)
 	if not track_ids().has(choice.track):
 		choice.track = track_ids()[0]
+	if OS.has_feature("web"):
+		var location = JavaScriptBridge.get_interface("location")
+		if location:
+			_read_catchup_link(str(location.search))
 	_build_ui()
 
 	var straight_in := ""
@@ -238,6 +246,14 @@ func _box(color := Color("fff4e0"), radius := 18) -> StyleBoxFlat:
 	style.set_corner_radius_all(radius)
 	style.set_content_margin_all(8)
 	return style
+
+
+func _read_catchup_link(search: String) -> void:
+	for field in search.trim_prefix("?").split("&"):
+		if field in ["catchup=8","catchup=12","catchup=16"]:
+			choice.track = "kitchen"
+			_catchup = int(field.trim_prefix("catchup="))
+			return
 
 
 func _build_ui() -> void:
@@ -411,6 +427,25 @@ func _build_ui() -> void:
 	_choice_row(column, "Kart  (km/h / acceleration / handling)", "kart", C.KARTS,
 		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, roundi(C.MAX_SPEED*C.speed_factor(C.KART_INFO[id])*3.6), C.KART_INFO[id].accel, C.KART_INFO[id].handling])
 	_choice_row(column, "Track", "track", track_ids(), func(id): return id.capitalize())
+	_catchup_row = HBoxContainer.new()
+	_catchup_row.add_theme_constant_override("separation",8)
+	column.add_child(_catchup_row)
+	var heading := _label(19,0)
+	heading.text = "Catch-up"
+	heading.add_theme_color_override("font_color", Color("3a2a1a"))
+	_catchup_row.add_child(heading)
+	var group := ButtonGroup.new()
+	var modes := {8:"Classic", 12:"Moderate", 16:"Competitive"}
+	for percent in modes:
+		var option := _button("%s  %d%%" % [modes[percent],percent], Color("d7f6ed"))
+		option.toggle_mode = true
+		option.button_group = group
+		option.custom_minimum_size.y = 54
+		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option.add_theme_font_size_override("font_size",18)
+		option.pressed.connect(func() -> void: _catchup = percent)
+		_catchup_buttons[percent] = option
+		_catchup_row.add_child(option)
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _box(Color("282338"), 14))
 	column.add_child(card)
@@ -529,6 +564,11 @@ func _build_ui() -> void:
 		else:
 			show_menu())  # in a room, the host starts the next race from the menu
 	row.add_child(again)
+	_compare_again = _button("", Color("9ce6da"))
+	_compare_again.pressed.connect(func() -> void:
+		_catchup = 16 if race.catchup_percent==12 else 12
+		start_race(false,race.kitchen_grid))
+	row.add_child(_compare_again)
 	var back := _button("Menu")
 	back.pressed.connect(show_menu)
 	row.add_child(back)
@@ -645,6 +685,7 @@ func _enter_room(code: String) -> void:
 ## The room changed (or was left): show who is in it and what the main button does.
 func net_room() -> void:
 	_trial_button.visible = net.room.is_empty()
+	_catchup_row.visible = choice.track=="kitchen" and net.room.is_empty()
 	if net.room.size() == 0:
 		_status.text = ""
 		_go.text = "Race!"
@@ -747,6 +788,8 @@ func show_menu() -> void:
 	_show_track()
 	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
 	_kart_header.text = "Kart  (km/h / acceleration / handling)    •    " + C.KART_INFO[choice.kart].style
+	_catchup_row.visible = choice.track=="kitchen" and net.room.is_empty()
+	_catchup_buttons[_catchup].button_pressed = true
 	_route_map.preview = track
 	_route_map.queue_redraw()
 	_route_title.text = "%s   •   %.2f km   •   %d laps" % [detail[0], track.samples.size() * C.SAMPLE_SPACING / 1000.0, C.LAPS]
@@ -781,7 +824,7 @@ func _save_split() -> void:
 		_meter.flash("+%.2f s" % (elapsed-_best))
 
 
-func start_race(trial := false) -> void:
+func start_race(trial := false, rematch: Array = []) -> void:
 	_clear_race()
 	_show_track()
 	race = Node3D.new()
@@ -790,7 +833,7 @@ func start_race(trial := false) -> void:
 	if trial:
 		race.setup_trial(track,choice.cat,choice.kart)
 	else:
-		race.setup(track, choice.cat, choice.kart, true, _start_at)
+		race.setup(track, choice.cat, choice.kart, true, _start_at, _catchup, rematch)
 	if race.trial:
 		_buttons.item.hide()
 		_best = _records.get_value(choice.track,choice.kart,0.0)
@@ -1009,6 +1052,8 @@ func _race_frame(dt: float) -> void:
 	var shown: String = "" if kart.item == "" else (names[int(race.time * 14.0) % names.size()] if _roulette > 0.0 else kart.item)
 	var sector: String = track.branches[kart.branch].label if kart.branch >= 0 else "%.1fs" % race.time
 	_hud.text = "Lap %d/%d · %s" % [lap, C.LAPS, sector]
+	if not race.kitchen_grid.is_empty():
+		_hud.text += "  ·  %d%% catch-up" % race.catchup_percent
 	_launch_meter.update_start(race,_touch)
 	if kart.passing or kart.landing_drifts:
 		_lab_guide.update_guide(kart,race,_buttons.drift,_touch)
@@ -1065,6 +1110,11 @@ func _race_frame(dt: float) -> void:
 	_touch_ui.visible = _touch and not _results.visible
 	if _results.visible:
 		var lines := ["Finish!", ""]
+		_compare_again.visible = not race.kitchen_grid.is_empty()
+		if _compare_again.visible:
+			lines[0] = "Finish!   •   %d%% catch-up" % race.catchup_percent
+			lines[1] = "Try the same grid with different catch-up"
+			_compare_again.text = "Try 16%" if race.catchup_percent==12 else "Try 12%"
 		for k in race.order:
 			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else "..."])
 		if fx and not race.trial:
