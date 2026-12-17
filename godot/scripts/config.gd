@@ -74,7 +74,11 @@ const START_WINDOW := 1.0
 const PERFECT_WINDOW := .42
 const START_BOOST := [.0, .52, .92]
 const COUNTDOWN_TIME := 3.0  ## seconds of countdown before the start
-const CATCHUP_MAX := 0.08  ## extra top speed for the kart in last place, scaled down to nothing for first
+## Solo races give players and bots the same assistance based on distance to first.
+const SOLO_CATCHUP_MAX := 0.12
+const CATCHUP_START_M := 10.0
+const CATCHUP_FULL_M := 150.0
+const PLACE_CATCHUP_MAX := 0.08  ## Multiplayer and flying starts use position.
 const KART_RADIUS := 1.5  ## karts closer than twice this bump each other apart (m)
 const GRID_FIRST_ROW := 4  ## how far behind the start line the front grid row sits, in track samples
 const GRID_ROW_GAP := 3  ## gap between grid rows, in track samples
