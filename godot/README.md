@@ -108,14 +108,12 @@ hazards. The second and third numbers are acceleration and handling ratings.
 | Laundry Basket | Quick steering reversals and a tight grip through bends |
 | Litter Box | Builds drift charge fastest, wider turning circle |
 
-### Kitchen catch-up playtest
+### Solo race catch-up
 
-In a solo Kitchen race, **Classic 8%** scales speed assistance by position.
-**Moderate 12%** and **Competitive 16%** give every kart the same distance rule.
-Assistance starts beyond 10 m behind the leader and reaches its cap at 150 m.
-Use **Try 16%** or **Try 12%** at the finish to keep the same grid, karts and skills.
-Item rolls can vary. Web links accept `?catchup=8`, `?catchup=12` or `?catchup=16`.
-A fresh session without a selection starts on Classic.
+On every course, each kart receives a top speed bonus based on the gap to the leader.
+The bonus starts beyond 10 m, reaches 6% at 80 m and caps at 12% from 150 m back.
+The rule applies equally to players and bots. Time Trial has no assistance.
+Multiplayer and flying-start practice retain their position-based 8% cap.
 
 ### Kitchen benchmark
 

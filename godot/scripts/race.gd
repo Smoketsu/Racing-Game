@@ -22,8 +22,7 @@ var bags: Array[Dictionary] = []
 var objects: Array[Dictionary] = []
 var trial := false
 var rolling := false
-var kitchen_grid := []  ## Retain the solo lineup for a same-grid comparison.
-var catchup_percent := 8
+var _distance_catchup := false
 var _leader_progress := 0.0
 var _rush := true  ## Disabled only by the old comparison test.
 var splits: Array[float] = []
@@ -44,16 +43,9 @@ var _models := true  ## false in tests: nothing is drawn
 
 ## Builds a solo race on a track: the player (first driver) at the back of the grid, seven bots ahead.
 ##   start_at - lap fraction the grid is placed at (0 = the start line; other values are for testing)
-func setup(on_track, player_cat := "nardy", player_kart := "box", models := true, start_at := 0.0,
-		percent := 8, rematch: Array = []) -> void:
-	var compare: bool = on_track.room_id == "kitchen" and not rolling and not trial
-	var drivers: Array = rematch if compare else []
-	if drivers.is_empty():
-		drivers = fill_with_bots([{ "cat": player_cat, "kart": player_kart, "bot": false, "remote": false, "skill": 1.0 }])
-	if compare:
-		kitchen_grid = drivers
-		if percent in [12,16]:
-			catchup_percent = percent
+func setup(on_track, player_cat := "nardy", player_kart := "box", models := true, start_at := 0.0) -> void:
+	_distance_catchup = not rolling and not trial
+	var drivers := fill_with_bots([{ "cat": player_cat, "kart": player_kart, "bot": false, "remote": false, "skill": 1.0 }])
 	setup_drivers(on_track, drivers, 0, models, start_at)
 
 
@@ -306,13 +298,12 @@ func _passing_step(dt: float) -> void:
 		karts[me].feedback.update(karts[me],karts,time,dt)
 
 
-## Only the two opt-in Kitchen solo settings use distance. Lap progress
-## keeps shortcuts comparable and counts through the start line.
+## Lap progress keeps shortcuts comparable and counts through the start line.
 func catchup(k) -> float:
-	if catchup_percent != 8:
+	if _distance_catchup:
 		var metres: float = (_leader_progress-k.progress)*C.SAMPLE_SPACING
-		return (float(catchup_percent)/100.0)*smoothstep(10.0,150.0,metres)
-	return C.CATCHUP_MAX * (k.place - 1) / maxf(1.0, karts.size() - 1)
+		return C.SOLO_CATCHUP_MAX * smoothstep(C.CATCHUP_START_M, C.CATCHUP_FULL_M, metres)
+	return C.PLACE_CATCHUP_MAX * (k.place - 1) / maxf(1.0, karts.size() - 1)
 
 
 ## Advances the whole race by dt seconds. `mine` is the player's input:
@@ -333,7 +324,7 @@ func step(mine: Dictionary, dt: float) -> void:
 	var item_pressed: bool = mine.get("item", false) and not _item_was_down
 	_item_was_down = mine.get("item", false)
 
-	if catchup_percent != 8:
+	if _distance_catchup:
 		# One pre-movement reference for every kart. A finished kart's
 		# autopilot must never pull the reference past the finish.
 		_leader_progress = -INF
