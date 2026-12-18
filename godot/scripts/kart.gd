@@ -534,24 +534,59 @@ func bot_input(time := -1.0) -> Dictionary:
 			var takes: bool = (absi(roundi(lane * 10.0)) + lap + i) % 2 == 0
 			if brain:
 				takes = brain.takes(lap,i)
-			if takes and track_index < b.from and track_index + (C.BOT_PAD_AHEAD if b.lift > 0.0 else ahead) >= b.from:
+			var approach: bool = track_index < b.from and track_index + (C.BOT_PAD_AHEAD if b.lift > 0.0 else ahead) >= b.from
+			if brain and brain.route_enabled(b):
+				approach = track_index >= b.from-(24 if b.label=="Cupboard Cut" else ahead) and track_index <= b.from+8
+			if takes and approach:
 				next = b
 				break
+	var assisted: bool = brain != null and next != null and brain.route_enabled(next)
+	var local_at := -1
+	if assisted:
+		ahead = clampi(roundi(speed*.23),8,16)
+		local_at = branch_at if on else track_index-next.from
+		if not on and local_at >= 0:
+			# Once past the split, use the actual branch projection, not main-equivalent progress.
+			var distance := INF
+			for m in mini(20,next.samples.size()):
+				var q: Dictionary = next.samples[m]
+				var d: float = Vector2(x-q.x,z-q.z).length_squared()
+				if d < distance:
+					distance = d
+					local_at = m
 	var aim: Dictionary = track.samples[(track_index + ahead) % n]  # the sample being aimed at: on the main loop...
 	if next:
-		var j: int = branch_at + ahead if on else track_index + ahead - next.from  # ...or this far along the branch...
+		var j: int = local_at + ahead if assisted else (branch_at + ahead if on else track_index + ahead - next.from)  # ...or this far along the branch...
 		aim = next.samples[j] if j < next.samples.size() and j >= 0 else track.samples[(next.to + maxi(0, j - next.samples.size())) % n]  # ...or back on the main loop past its end
+		if assisted and j < 0:
+			aim = track.samples[(track_index+ahead)%n]
+		if assisted and next.label=="Cupboard Cut" and not on:
+			if local_at < -9:
+				aim = track.samples[mini(next.from-1,track_index+ahead)]
+			else:
+				aim = next.samples[clampi(j,3,9)]
 		if next.lift > 0.0 and on == null:
 			aim = next.samples[1]  # a skyway is entered by its spring pad, off to one side: drive straight at it
 	var wide: float = next.width if next else track.width
 	var my_lane: float = 0.0 if next and next.lift > 0.0 else lane * wide / track.width  # squeezed in on narrow roads; dead centre on a skyway
 	if brain and next:
 		my_lane *= .5
+	if assisted:
+		my_lane *= .7
+		if next.label=="Cupboard Cut" and not on and local_at < -9:
+			my_lane = -6.0
 	if passing and not next:
 		my_lane = brain.line if brain else passing.bot_lane(my_lane)
 	var diff := wrapf(atan2(aim.x + aim.nx * my_lane - x, aim.z + aim.nz * my_lane - z) - heading, -PI, PI)
-	var off: float = (lateral - my_lane) / (wide / 2.0)  # how far from its lane, as a share of half the road
+	var local_lateral := lateral
+	if assisted and not on:
+		wide = track.width
+		if local_at >= 0:
+			local_lateral = lateral
+	var off: float = (local_lateral - my_lane) / (wide / 2.0)  # how far from its lane, as a share of half the road
 	var away := signf(off) * maxf(0.0, absf(off) - C.BOT_EDGE_FROM) * C.BOT_EDGE_GAIN
+	if assisted and next.label=="Cupboard Cut" and not on and local_at>=-5:
+		away = 0.0
 	# Swerve round a moving hazard that is close ahead and in the way (only when told the time, which says where they are).
 	var dodge := 0.0
 	if time >= 0.0 and branch < 0:
@@ -584,10 +619,36 @@ func bot_input(time := -1.0) -> Dictionary:
 		brake = speed > safe and not track.jumps.any(func(j): return posmod(j - track_index, n) < 24)
 		if brake:
 			drift = false
+	if assisted and y == 0.0 and speed > 34.0:
+		# Estimate curvature on the branch from tangent changes. Do not alter physics.
+		var safe := INF
+		for d in [3,6,10,15]:
+			var j: int = local_at+d
+			if j < 1 or j+1 >= next.samples.size():
+				continue
+			var a: Dictionary = next.samples[j-1]
+			var b: Dictionary = next.samples[j+1]
+			var curv: float = absf(atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz))/(2*C.SAMPLE_SPACING)
+			var bend_speed := 1.12*turn_mult/maxf(.001,curv)
+			safe = minf(safe,sqrt(bend_speed*bend_speed+2*C.BRAKE_DECEL*C.SAMPLE_SPACING*(d-2)))
+		if speed > safe or (next.label == "Cupboard Cut" and local_at < 5 and absf(diff)>.28 and speed>59.0):
+			brake = true
+			drift = false
+	if assisted and next.label=="Cupboard Cut" and local_at < 11 and y == 0.0:
+		drift = false
+		if speed > sqrt(pow(40.0*turn_mult,2)+2.0*C.BRAKE_DECEL*maxf(0.,-local_at*C.SAMPLE_SPACING-12.)):
+			brake = true
+	if assisted and next.label=="Cupboard Cut" and on and next.samples.size()-local_at <= 10 and y == 0.0:
+		drift = false
+		if speed > 44.0*turn_mult:
+			brake = true
 	if absf(off) > 0.85 and y == 0.0 and speed > 48.0 and not track.jumps.any(func(j): return posmod(j - track_index, n) < 24):
 		brake = true
 		drift = false
 	if brain:
+		if brain.yielding and y == 0.0:
+			brake = true
+			drift = false
 		if ramped:
 			drift = brain.cat in ["patches","mochi"] and landing_ready() and absf(wheel) > .14
 		elif not next and y == 0.0:
@@ -598,7 +659,14 @@ func bot_input(time := -1.0) -> Dictionary:
 				drift = false
 			elif brain.cat == "patches" and drift_dir and exit_preview>.65 and charge_level(drift_time)>0:
 				drift = false
-		return { "steer": wheel, "brake": brake, "drift": drift, "trick": can_trick() and (brain.cat in ["mochi","patches"] or profile.air > 1.3) }
+		var trick_policy: bool = brain.cat in ["mochi","patches"] or profile.air > 1.3
+		if (brain.experiment & 8) != 0 and brain.cat != "miso":
+			trick_policy = true
+			if ramped and brain.cat in ["nardy","biscuit","void"] and landing_ready() and absf(wheel)>.18:
+				drift = true
+			elif not next and not brake and y == 0.0 and vy == 0.0 and chain and chain.count > 0 and chain.count < 3 and drift_dir != 0 and charge_level(drift_time)>0 and absf(wheel)<.55 and absf(lateral)<track.width*.24:
+				drift = false
+		return { "steer": wheel, "brake": brake, "drift": drift, "trick": can_trick() and trick_policy }
 	return { "steer": wheel, "brake": brake, "drift": drift }
 
 

@@ -50,6 +50,15 @@ func setup(on_track, player_cat := "nardy", player_kart := "box", models := true
 
 
 ## Same physics, hazards and pads as a race. No opponents or item pickups.
+func set_kitchen_experiment(flags: int) -> void:
+	# Only the standard single-player constructor sets _distance_catchup.
+	if not _distance_catchup or rolling or trial or track.room_id != "kitchen":
+		return
+	for k in karts:
+		if k.is_bot and not k.remote and k.brain:
+			k.brain.experiment = flags & 15
+
+
 func setup_trial(on_track, cat: String, kart_id: String, models := true) -> void:
 	trial = true
 	setup_drivers(on_track, [{"cat": cat, "kart": kart_id, "bot": false, "remote": false, "skill": 1.0}], 0, models)

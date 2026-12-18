@@ -114,6 +114,11 @@ var _shot_after := 60  ## which frame it is taken on
 var _frames := 0  ## frames drawn so far
 var _top := PackedFloat64Array()  ## --top= was given (3 numbers: height, x, z, looking straight down) or --cam= (6 numbers: position, then target)
 var _shot_every := 0  ## --every= was given: frames between numbered screenshots (0 = only the last one)
+var _ai_comparison: OptionButton
+var _ai_grid: OptionButton
+var _ai_panel: HBoxContainer
+var _ai_flags := 0
+var _ai_grid_id := 0
 var _start_at := 0.0  ## lap fraction the grid is placed at, from the command line
 var _finish_now := false  ## --finish was given
 var _auto := false  ## --auto was given
@@ -407,6 +412,21 @@ func _build_ui() -> void:
 	_trial_button.add_theme_font_size_override("font_size",22)
 	_trial_button.pressed.connect(func() -> void: start_race(true))
 	top.add_child(_trial_button)
+	# Experimental-only menu. No saved preference, no multiplayer or trial effect.
+	_ai_panel = HBoxContainer.new()
+	column.add_child(_ai_panel)
+	_ai_comparison = OptionButton.new()
+	_ai_comparison.add_theme_font_size_override("font_size",20)
+	for option in [["Current AI",0],["Toast",1],["Cupboard",2],["Both routes",3],["Toast + merge",5],["Cupboard + merge",6],["Both + merge",7],["Advanced only",8],["Both + merge + driving",15]]:
+		_ai_comparison.add_item(option[0],option[1])
+	_ai_comparison.item_selected.connect(func(i: int): _ai_flags = _ai_comparison.get_item_id(i))
+	_ai_panel.add_child(_ai_comparison)
+	_ai_grid = OptionButton.new()
+	_ai_grid.add_theme_font_size_override("font_size",20)
+	for i in 6:
+		_ai_grid.add_item("Matched grid %d" % (i+1),[0,7,14,21,28,5][i])
+	_ai_grid.item_selected.connect(func(i: int): _ai_grid_id = _ai_grid.get_item_id(i))
+	_ai_panel.add_child(_ai_grid)
 	_choice_row(column, "Cat", "cat", C.CATS, func(id): return id.capitalize())
 	_choice_row(column, "Kart  (km/h / acceleration / handling)", "kart", C.KARTS,
 		func(id): return "%s  %d/%d/%d" % [C.KART_INFO[id].name, roundi(C.MAX_SPEED*C.speed_factor(C.KART_INFO[id])*3.6), C.KART_INFO[id].accel, C.KART_INFO[id].handling])
@@ -742,6 +762,8 @@ func _clear_race(keep_preview := false) -> void:
 
 ## The menu, with the chosen cat and kart idling on the start line of the chosen track.
 func show_menu() -> void:
+	if _ai_panel:
+		_ai_panel.visible = choice.track=="kitchen" and net.room.size()==0
 	_clear_race(_listening)
 	_update_music()
 	_show_track()
@@ -790,7 +812,11 @@ func start_race(trial := false) -> void:
 	if trial:
 		race.setup_trial(track,choice.cat,choice.kart)
 	else:
+		if choice.track=="kitchen" and net.room.size()==0:
+			seed(99173+_ai_grid_id*7919)
 		race.setup(track, choice.cat, choice.kart, true, _start_at)
+		if choice.track=="kitchen" and net.room.size()==0:
+			race.set_kitchen_experiment(_ai_flags)
 	if race.trial:
 		_buttons.item.hide()
 		_best = _records.get_value(choice.track,choice.kart,0.0)
@@ -1009,6 +1035,8 @@ func _race_frame(dt: float) -> void:
 	var shown: String = "" if kart.item == "" else (names[int(race.time * 14.0) % names.size()] if _roulette > 0.0 else kart.item)
 	var sector: String = track.branches[kart.branch].label if kart.branch >= 0 else "%.1fs" % race.time
 	_hud.text = "Lap %d/%d · %s" % [lap, C.LAPS, sector]
+	if choice.track=="kitchen" and race._distance_catchup and net.room.size()==0:
+		_hud.text += " · " + _ai_comparison.get_item_text(_ai_comparison.selected)
 	_launch_meter.update_start(race,_touch)
 	if kart.passing or kart.landing_drifts:
 		_lab_guide.update_guide(kart,race,_buttons.drift,_touch)

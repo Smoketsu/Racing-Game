@@ -1,0 +1,31 @@
+name: Phase 1C experimental Web export
+on:
+  push:
+    branches: [experiment/phase1c-kitchen-ai]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/experiment/phase1c-kitchen-ai'
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import source and assets
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          cp -r /root/.local/share/godot/export_templates/. ~/.local/share/godot/export_templates/ || true
+          godot --headless --path godot --import
+      - name: Verify experiment isolation and build Web
+        run: |
+          godot --headless --path godot -s res://tests/phase1c_test.gd
+          mkdir -p preview
+          godot --headless --path godot --export-release Web "$PWD/preview/index.html"
+          test -s preview/index.wasm
+          test -s preview/index.pck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nardy-phase1c-web-preview
+          path: preview
+          retention-days: 14

@@ -8,6 +8,45 @@ const STYLES := {
 	"mochi": "Boost chainer", "void": "Patient drafter"
 }
 const CLEARANCE := 2.0*C.KART_RADIUS + 1.3
+# Experimental flags, zero by default. Only selected solo Kitchen bots receive them.
+const TOAST := 1
+const CUPBOARD := 2
+const MERGE := 4
+const ADVANCED := 8
+var experiment := 0
+
+func route_enabled(b: Dictionary) -> bool:
+	return (b.label == "Toast Express" and (experiment & TOAST) != 0) or (b.label == "Cupboard Cut" and (experiment & CUPBOARD) != 0)
+
+# A branch driver yields to main-road traffic only when arrival windows overlap.
+# A main-road kart keeps its line; no artificial speed or physical displacement.
+func merge_brake(k, grid: Array) -> bool:
+	if (experiment & MERGE) == 0 or k.branch < 0 or k.speed < 28.0 or k.y != 0:
+		return false
+	var b: Dictionary = k.track.branches[k.branch]
+	if not route_enabled(b):
+		return false
+	var remaining: float = (b.samples.size()-k.branch_at)*C.SAMPLE_SPACING
+	var eta := remaining/maxf(k.speed,1.0)
+	if eta > 1.25:
+		return false
+	for other in grid:
+		if other == k or other.branch >= 0 or other.finish_time >= 0 or absf(other.y-k.y)>1.5 or other.speed < 10:
+			continue
+		var d: int = b.to-other.track_index
+		if d < -2 or d > 24:
+			continue
+		# Observe physical lane at the merge, not the unrelated branch lateral.
+		var target: Dictionary = k.track.samples[b.to]
+		var other_lane: float = (other.x-target.x)*target.nx+(other.z-target.z)*target.nz
+		if absf(other_lane)>7.0:
+			continue
+		var arrival: float = maxf(0.,d*C.SAMPLE_SPACING)/other.speed
+		if arrival <= eta+.18 and arrival >= eta-.65:
+			return true
+	return false
+
+var yielding := false
 var cat: String
 var style: String
 var line := 0.0
@@ -86,6 +125,7 @@ func _pass_lane(k, rival, bend: float, limit: float) -> float:
 
 
 func plan(k, grid: Array, time: float) -> void:
+	yielding = merge_brake(k,grid)
 	if time < _next and (k.passing.window <= 0 or move == "Passing"):
 		return
 	_next = time + .095
