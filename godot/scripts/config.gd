@@ -40,6 +40,9 @@ const DRAFT_SECONDS := .86
 const DRAFT_BOOST := .89
 const TOAST_JUMP := 19.0
 const TOAST_HALF := 6.0
+const SPRING_JUMP := 13.0  ## upward speed from a spring pad on the main road: about a second of air, enough for one trick (m/s)
+const SPRING_SPEED := 42.0  ## a spring pad brings a slower kart up to this forward speed (m/s)
+const SPRING_SAMPLES := 4  ## length of a spring pad, in track samples
 const BOOST_SPEED_MULT := 1.35  ## top-speed multiplier during any boost
 
 # ---- Tracks (track.gd) ----

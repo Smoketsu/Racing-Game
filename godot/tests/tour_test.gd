@@ -52,6 +52,8 @@ func _init() -> void:
 		for fps in [20, 60]:
 			for speed in [30.0, 47.0, 57.0]:
 				_check_launcher(id, track, fps, speed)
+				_check_springs(id, track, fps, speed)
+		_check_trail(id, track)
 		if id == "kitchen":
 			_check_contact(track)
 		print("%s  %.2f km  %d routes off the main road" % [id, n*C.SAMPLE_SPACING/1000, track.branches.size()])
@@ -83,6 +85,38 @@ func _check_launcher(id: String, track, fps: int, speed: float) -> void:
 			break
 	check(flew and hits == 0 and kart.branch < 0 and kart.track_index >= b.to + 8, "%s launcher at %d fps, %.0f m/s" % [id, fps, speed])
 	kart.free()
+
+
+## Every main-road spring pad must throw a kart and set it down on the road, clear of the barriers.
+func _check_springs(id: String, track, fps: int, speed: float) -> void:
+	check(track.springs.size() >= 2, id + " spring pads")
+	for p in track.springs:
+		var kart := Kart.new()
+		kart.setup(track, "nardy", "box", p.index - 1, p.offset, false)
+		kart.speed = speed
+		var flew := false  # the pad launched it
+		var hits := 0  # frames spent against a barrier
+		for i in 2 * fps:
+			kart.step(kart.bot_input(), 1.0 / fps)
+			flew = flew or kart.ramped
+			hits += int(kart.impact > 0.0)
+		check(flew and hits == 0 and not kart.offroad, "%s spring at %d, %d fps, %.0f m/s" % [id, p.index, fps, speed])
+		kart.free()
+
+
+## The final lap's Treat Strips do nothing before that lap, and nothing at all in Time Trial.
+func _check_trail(id: String, track) -> void:
+	check(track.trail.size() >= 9, id + " final-lap strips")
+	for p in track.trail:
+		for state in [[1, true, false], [C.LAPS - 1, true, true], [C.LAPS - 1, false, false]]:  # laps done, allowed, expected boost
+			var kart := Kart.new()
+			kart.setup(track, "nardy", "box", p.index + 1, p.offset, false)
+			kart.progress = state[0] * track.samples.size() + p.index
+			kart.final_treats = state[1]
+			kart.speed = 40.0
+			kart.step(DRIVE, 1.0/60.0)
+			check((kart.boost_time > 0.0) == state[2], "%s final-lap strip at %d, state %s" % [id, p.index, state])
+			kart.free()
 
 
 func _check_contact(track) -> void:

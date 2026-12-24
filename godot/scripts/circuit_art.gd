@@ -306,6 +306,85 @@ static func dress(track, parent: Node3D, roads: Array) -> void:
 		stand.position = p-Vector3.UP*shape.height*.5
 		parent.add_child(stand)
 
+## Low striped fins that rise along both sides of a spring pad, so it reads as a ramp from a distance.
+static func kicker(track, st: SurfaceTool, pad: Dictionary) -> void:
+	for i in C.SPRING_SAMPLES:
+		var a: Dictionary = track.samples[(pad.index+i) % track.samples.size()]
+		var b: Dictionary = track.samples[(pad.index+i+1) % track.samples.size()]
+		var low := .15+.8*float(i)/C.SPRING_SAMPLES  # fin height at this end of the segment (m)
+		var high := .15+.8*float(i+1)/C.SPRING_SAMPLES  # and at the other
+		for side in [-1,1]:
+			var x: float = pad.offset+side*C.TOAST_HALF
+			var top: float = x+side*1.1
+			var tint: Color = MILK if i%2 else Color("ff5232")
+			quad(st,track.point(a,x,.11),track.point(b,x,.11),track.point(a,top,low),track.point(b,top,high),tint)
+			quad(st,track.point(a,top,low),track.point(b,top,high),track.point(a,top+side*.3,.0),track.point(b,top+side*.3,.0),INK)
+
+
+const FANS := [Color("ff9d3b"),Color("fff1d8"),Color("4b4560"),Color("b9bccb"),Color("c77b46"),Color("ffb3c7")]  ## coats in the crowd
+
+## Cheering cats behind the barriers at the start and beside both landings. One draw call for all of them.
+static func crowd(track, parent: Node3D) -> void:
+	var n: int = track.samples.size()
+	var spots: Array[Transform3D] = []  # where each cat stands, facing the road
+	var stretches := [[n-12,20]]  # [first sample, number of samples] of each stand
+	for j in track.jumps:
+		stretches.append([j+C.RAMP_SAMPLES+3,14])
+	for stretch in stretches:
+		for i in stretch[1]:
+			var s: Dictionary = track.samples[(stretch[0]+i)%n]
+			for side in [-1.0,1.0]:
+				for row in 2:
+					# Nobody stands where a shortcut or skyway runs.
+					var p: Vector3 = track.point(s, side*(track.width*.5+C.OFFROAD_MARGIN+1.6+row*1.9), .4+row*1.5)
+					if track.branches.any(func(b): return b.samples.any(func(r): return Vector2(r.x-p.x,r.z-p.z).length() < b.width*.5+b.margin+2.0)):
+						continue
+					p += Vector3(s.tx,0,s.tz)*(row*1.9-.6)
+					var size := .85+.3*absf(sin(i*7.3+row*2.1+side))
+					spots.append(Transform3D(Basis(Vector3.UP,atan2(-side*s.nx,-side*s.nz)).scaled(Vector3.ONE*size),p))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var white := Color.WHITE
+	var ink := Color(.08,.06,.12)
+	# Body and head are tapered boxes; both ears, the eyes and two raised paws sit on them.
+	_block(st,Vector3(0,1.0,0),Vector3(1.5,2.0,1.1),.72,white)
+	_block(st,Vector3(0,2.65,.05),Vector3(1.55,1.25,1.25),.86,white)
+	for x in [-1,1]:
+		quad(st,Vector3(x*.16,3.2,.1),Vector3(x*.74,3.2,.1),Vector3(x*.6,3.95,.1),Vector3(x*.6,3.95,.1),white)
+		quad(st,Vector3(x*.2,2.62,.69),Vector3(x*.46,2.62,.69),Vector3(x*.2,2.95,.67),Vector3(x*.46,2.95,.67),ink)
+		_block(st,Vector3(x*.98,2.3,.1),Vector3(.4,1.5,.4),1.0,white)
+	var fans := MultiMesh.new()
+	fans.transform_format = MultiMesh.TRANSFORM_3D
+	fans.use_colors = true
+	fans.mesh = st.commit()
+	fans.instance_count = spots.size()
+	for i in spots.size():
+		fans.set_instance_transform(i,spots[i])
+		fans.set_instance_color(i,FANS[(i*7+i/5)%FANS.size()])
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://scripts/crowd.gdshader")
+	var node := MultiMeshInstance3D.new()
+	node.name = "Crowd"
+	node.multimesh = fans
+	node.material_override = look
+	parent.add_child(node)
+
+
+## A box whose top is `taper` times the size of its base.
+static func _block(st: SurfaceTool, at: Vector3, size: Vector3, taper: float, tint: Color) -> void:
+	var h := size*.5
+	var ring := [Vector2(-1,1),Vector2(1,1),Vector2(1,-1),Vector2(-1,-1)]  # corners, seen from above
+	for i in 4:
+		var a: Vector2 = ring[i]
+		var b: Vector2 = ring[(i+1)%4]
+		var shade := tint.darkened([0.0,.16,.3,.16][i])
+		shade.a = tint.a
+		quad(st,at+Vector3(a.x*h.x,-h.y,a.y*h.z),at+Vector3(b.x*h.x,-h.y,b.y*h.z),
+			at+Vector3(a.x*h.x*taper,h.y,a.y*h.z*taper),at+Vector3(b.x*h.x*taper,h.y,b.y*h.z*taper),shade)
+	quad(st,at+Vector3(-h.x,h.y,h.z)*Vector3(taper,1,taper),at+Vector3(h.x,h.y,h.z)*Vector3(taper,1,taper),
+		at+Vector3(-h.x,h.y,-h.z)*Vector3(taper,1,taper),at+Vector3(h.x,h.y,-h.z)*Vector3(taper,1,taper),tint)
+
+
 ## Close the ends of each overhead bridge and line its fascia with pink running lights.
 static func flyover(track, st: SurfaceTool, b: Dictionary, near: float, far: float) -> void:
 	var first := C.SKY_PAD_SAMPLES + C.SKY_GAP_SAMPLES

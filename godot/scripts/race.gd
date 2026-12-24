@@ -141,6 +141,7 @@ func setup_drivers(on_track, drivers: Array, my_index := 0, models := true, star
 		k.remote = d.remote
 		k.chain = BoostChain.new()
 		k.chain.window += stats.get("link_extra",0.0)
+		k.final_treats = not trial and not rolling
 		if not trial:
 			k.passing = Passing.new()
 		if d.bot:

@@ -213,6 +213,96 @@ position = Vector3(-123.068, 0, -166.543)
 script = ExtResource("feature")
 kind = 1
 
+[node name="Spring1" type="Marker3D" parent="Features"]
+position = Vector3(319.292, 0, -192.538)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring2" type="Marker3D" parent="Features"]
+position = Vector3(333.403, 0, -127.589)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring3" type="Marker3D" parent="Features"]
+position = Vector3(-72.221, 0, 281.245)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring4" type="Marker3D" parent="Features"]
+position = Vector3(-133.367, 0, 257.322)
+script = ExtResource("feature")
+kind = 6
+
+[node name="FinalStrip1" type="Marker3D" parent="Features"]
+position = Vector3(70.419, 0, -245.805)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip2" type="Marker3D" parent="Features"]
+position = Vector3(105.436, 0, -243.067)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip3" type="Marker3D" parent="Features"]
+position = Vector3(139.703, 0, -237.896)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip4" type="Marker3D" parent="Features"]
+position = Vector3(-262.007, 0, 95.128)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip5" type="Marker3D" parent="Features"]
+position = Vector3(-293.653, 0, 110.562)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip6" type="Marker3D" parent="Features"]
+position = Vector3(-325.052, 0, 126.373)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip7" type="Marker3D" parent="Features"]
+position = Vector3(-368.680, 0, -73.080)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip8" type="Marker3D" parent="Features"]
+position = Vector3(-336.093, 0, -59.101)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip9" type="Marker3D" parent="Features"]
+position = Vector3(-305.480, 0, -42.250)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip10" type="Marker3D" parent="Features"]
+position = Vector3(353.279, 0, -81.206)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip11" type="Marker3D" parent="Features"]
+position = Vector3(379.185, 0, -56.857)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip12" type="Marker3D" parent="Features"]
+position = Vector3(408.849, 0, -39.267)
+script = ExtResource("feature")
+kind = 7
+
+[node name="Extra1" type="Marker3D" parent="Features"]
+position = Vector3(-222.909, 0, 101.268)
+script = ExtResource("feature")
+kind = 4
+effect = "bounce"
+model = "rubberduck"
+size = 7
+sweep = 9
+rate = 0.8
+
 [node name="Branches" type="Node3D" parent="."]
 
 [node name="Drainpipe" type="Path3D" parent="Branches"]

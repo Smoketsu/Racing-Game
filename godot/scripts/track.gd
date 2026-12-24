@@ -70,6 +70,9 @@ var toaster := -1  ## sample of the first shortcut where its launcher's spring p
 var launch_turn := "RIGHT"  ## which way that shortcut bends after the plate, for the landing-drift hint
 var jumps: Array[int] = []  ## the sample each jump's ramp starts at (from the Jump markers)
 var pads: Array[Dictionary] = []  ## Treat Strips with index, base offset, sweep amplitude and rate
+var springs: Array[Dictionary] = []  ## spring pads on the main road, as { index, offset }: sample and metres left of centre
+var trail: Array[Dictionary] = []  ## Treat Strips that open on the final lap, as { index, offset }
+var _trail_looks: Array[MeshInstance3D] = []  ## what draws them
 var tunnels: Array[Dictionary] = []  ## tunnels as { index, length } in samples
 var bags: Array[int] = []  ## the sample each row of Treat Bags sits at
 ## Hazards, from the Mover and Zone markers. Each is a Dictionary holding the marker's settings (see feature.gd)
@@ -146,6 +149,8 @@ func build() -> void:
 func _features() -> void:
 	jumps.clear()
 	pads.clear()
+	springs.clear()
+	trail.clear()
 	tunnels.clear()
 	bags.clear()
 	hazards.clear()
@@ -160,6 +165,8 @@ func _features() -> void:
 			1: pads.append({ "index": loc[0], "sweep": marker.sweep, "rate": marker.rate, "offset": clampf(loc[1], -width / 2.0 + C.PAD_WIDTH / 2.0, width / 2.0 - C.PAD_WIDTH / 2.0) })
 			2: tunnels.append({ "index": loc[0], "length": marker.length })
 			3: bags.append(loc[0])
+			6: springs.append({ "index": loc[0], "offset": clampf(loc[1], C.TOAST_HALF - width / 2.0, width / 2.0 - C.TOAST_HALF) })
+			7: trail.append({ "index": loc[0], "offset": clampf(loc[1], (C.PAD_WIDTH - width) / 2.0, (width - C.PAD_WIDTH) / 2.0) })
 			4, 5: hazards.append({
 				"is_zone": marker.kind == 5, "index": loc[0], "lateral": loc[1], "length": marker.length, "effect": marker.effect, "model": marker.model, "size": marker.size,
 				"along": marker.along, "sweep": marker.sweep, "rate": marker.rate, "color": marker.color, "period": marker.period, "on": marker.on,
@@ -214,6 +221,12 @@ func animate_strips(time: float) -> void:
 	for p in pads:
 		if p.sweep and p.has("material"):
 			p.material.set_shader_parameter("offset", pad_offset(p, time))
+
+
+## Opens or hides the final lap's trail of Treat Strips. Only what is drawn: kart.gd decides who may use them.
+func show_trail(open: bool) -> void:
+	for look in _trail_looks:
+		look.visible = open
 
 
 ## Whether sample i lies within `length` samples after sample `start`.
@@ -414,6 +427,8 @@ func _mesh() -> void:
 		target.position = point(mid, 0.0, C.TARGET_HEIGHT)
 		target.rotation = hoop.rotation
 		extras.append(target)
+	for p in springs:
+		Art.kicker(self, st, p)
 	# The gantry over the start line: two posts and a banner with the game's name on both faces.
 	var line := samples[0]
 	Art.gate(self, st, line, wall)
@@ -526,12 +541,21 @@ func _mesh() -> void:
 	add_child(built)  # no owner is set, so the editor does not save it into the scene file
 	Art.deck(self, roads, built)
 	Art.dress(self, built, roads)
+	Art.crowd(self, built)
 	for j in jumps:
 		Art.strip(self, built, samples, j, C.RAMP_SAMPLES, wall, Color("ff8b31"))
 	for p in pads:
 		p.material = Art.strip(self, built, samples, p.index, C.PAD_SAMPLES, C.PAD_WIDTH*.5,
 			Color("26ebfc") if p.sweep else Color("ff9714"))
 		p.material.set_shader_parameter("offset", pad_offset(p, 0.0))
+	for p in springs:
+		Art.strip(self, built, samples, p.index, C.SPRING_SAMPLES, C.TOAST_HALF, Color("ff5232")).set_shader_parameter("offset", p.offset)
+	_trail_looks.clear()
+	for p in trail:
+		Art.strip(self, built, samples, p.index, C.PAD_SAMPLES, C.PAD_WIDTH*.5, Color("b04dff")).set_shader_parameter("offset", p.offset)
+		var treat: MeshInstance3D = built.get_child(-1)
+		treat.visible = false
+		_trail_looks.append(treat)
 	if toaster >= 0:
 		Art.strip(self, built, branches[0].samples, toaster, 4, C.TOAST_HALF, Color("ff5232"))
 	for b in branches:

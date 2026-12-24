@@ -830,6 +830,7 @@ func _clear_race(keep_preview := false) -> void:
 		_lines.material.set_shader_parameter(param, 0.0)
 	if track:
 		track.set_rush_inlays(false)
+		track.show_trail(false)
 	_was.clear()
 	_shake = 0.0
 	_banner_time = 0.0
@@ -1248,7 +1249,8 @@ func _race_frame(dt: float) -> void:
 		_sound.play("touchdown"))
 	_when("air", kart.y != 0.0, func(_b, now) -> void:
 		var toast: bool = track.toaster >= 0 and kart.branch == 0 and kart.ramped
-		_sound.play(("pop" if toast else "jump") if now else "land")
+		var pad: bool = kart.branch < 0 and kart.ramped and track.springs.any(func(p): return track.in_zone(kart.track_index, p.index, C.SPRING_SAMPLES + 2))
+		_sound.play(("pop" if toast or pad else "jump") if now else "land")
 		if not now: _shake = .38)
 	_when("sky", kart.branch >= 0 and track.branches[kart.branch].lift > 0.0 and kart.vy > 0.0, func(_b, now) -> void:
 		if now: _sound.play("launch"))
@@ -1275,8 +1277,10 @@ func _race_frame(dt: float) -> void:
 	_when("lap", lap, func(_b, now) -> void:
 		if finished:
 			return
-		_banner = "FINAL LAP!" if now == C.LAPS else "LAP %d" % now
-		_banner_time = 1.6
+		var treats: bool = now == C.LAPS and kart.final_treats and not track.trail.is_empty()
+		track.show_trail(treats)
+		_banner = ("FINAL LAP!" + ("  FOLLOW THE TREATS" if treats else "")) if now == C.LAPS else "LAP %d" % now
+		_banner_time = 2.4 if treats else 1.6
 		_sound.lap_cue(now == C.LAPS))
 	_when("finished", finished, func(_b, now) -> void:
 		if now:
