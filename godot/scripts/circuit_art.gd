@@ -28,7 +28,7 @@ static func _shade(track, road: Dictionary, j: int) -> float:
 		for t in track.tunnels:
 			var distance := posmod(j - t.index + 4, n) - 4
 			shade = maxf(shade, clampf(minf(distance + 4, t.length + 4 - distance) * .25, 0.0, 1.0))
-	elif track.room_id == "kitchen" and road.lift == 0.0:
+	elif road.lift == 0.0:
 		var span := 5 if is_same(road.samples,track.branches[0].samples) else 13
 		shade = clampf((span+3-absf(j-n/2))*.33,0.0,1.0)
 	return shade

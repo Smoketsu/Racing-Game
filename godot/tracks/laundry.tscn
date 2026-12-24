@@ -73,7 +73,8 @@ size = Vector3(832, 2.6, 2.6)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "laundry"
-width = 28
+width = 32
+hoop_radius = 22
 accent_color = Color(0.353, 0.933, 1, 1)
 lamp_color = Color(1, 0.902, 0.278, 1)
 road_color = Color(0.2, 0.333, 0.471, 1)
@@ -208,21 +209,21 @@ kind = 1
 [node name="Spin Dry" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 20
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Sock Drawer" type="Path3D" parent="Branches"]
+[node name="Shirt Lane" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 16
+width = 20
 treat_strip = true
 skyway = false
 
 [node name="Clothesline" type="Path3D" parent="Branches"]
 curve = SubResource("branch_2")
 script = ExtResource("branch")
-width = 18
+width = 20
 treat_strip = true
 skyway = true
 

@@ -113,7 +113,7 @@ static func fill_with_bots(drivers: Array) -> Array:
 ## The server also hands a departing player's kart to a bot mid-race.
 func assign_bot(k) -> void:
 	k.is_bot = true
-	if not trial and not rolling and track.room_id == "kitchen":
+	if not trial and not rolling:
 		k.brain = Racecraft.new(k.cat_id)
 
 

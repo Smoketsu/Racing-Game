@@ -97,7 +97,8 @@ size = Vector3(338, 1.3, 156)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "bath"
-width = 28
+width = 32
+hoop_radius = 22
 accent_color = Color(0.267, 0.957, 1, 1)
 lamp_color = Color(0.988, 0.976, 0.671, 1)
 road_color = Color(0.157, 0.31, 0.463, 1)
@@ -217,14 +218,14 @@ kind = 1
 [node name="Drainpipe" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 22
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Soap Slide" type="Path3D" parent="Branches"]
+[node name="Towel Rail" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 18
+width = 20
 treat_strip = true
 skyway = false
 

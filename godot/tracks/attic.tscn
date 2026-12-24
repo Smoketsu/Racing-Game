@@ -92,7 +92,8 @@ albedo_color = Color(1, 0.878, 0.51, 1)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "attic"
-width = 24
+width = 30
+hoop_radius = 22
 accent_color = Color(1, 0.678, 0.278, 1)
 lamp_color = Color(1, 0.878, 0.49, 1)
 road_color = Color(0.255, 0.212, 0.333, 1)
@@ -259,21 +260,21 @@ kind = 1
 [node name="Trunk Run" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 18
+width = 24
 treat_strip = false
 skyway = false
 
-[node name="Toy Chest" type="Path3D" parent="Branches"]
+[node name="Wardrobe" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 14
+width = 20
 treat_strip = true
 skyway = false
 
 [node name="Roof Beams" type="Path3D" parent="Branches"]
 curve = SubResource("branch_2")
 script = ExtResource("branch")
-width = 16
+width = 18
 treat_strip = true
 skyway = true
 
@@ -412,7 +413,7 @@ position = Vector3(0, 0.474, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="oldtrunk10" type="Node3D" parent="Scenery"]
-position = Vector3(-391.882, 0, 407.901)
+position = Vector3(-391.882, 0, 411.901)
 rotation = Vector3(0, 1.571, 0)
 scale = Vector3(117, 117, 117)
 

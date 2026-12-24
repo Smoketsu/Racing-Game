@@ -162,7 +162,8 @@ albedo_color = Color(0.553, 0.431, 0.388, 1)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "cafe"
-width = 28
+width = 32
+hoop_radius = 22
 accent_color = Color(1, 0.627, 0.306, 1)
 lamp_color = Color(0.42, 0.906, 0.749, 1)
 road_color = Color(0.388, 0.243, 0.318, 1)
@@ -329,21 +330,21 @@ kind = 1
 [node name="Espresso Bar" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 20
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Saucer Sprint" type="Path3D" parent="Branches"]
+[node name="Cake Counter" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 16
+width = 20
 treat_strip = true
 skyway = false
 
 [node name="Pastry Shelf" type="Path3D" parent="Branches"]
 curve = SubResource("branch_2")
 script = ExtResource("branch")
-width = 18
+width = 20
 treat_strip = true
 skyway = true
 
@@ -388,7 +389,7 @@ surface_material_override/0 = SubResource("wall")
 [node name="Scenery" type="Node3D" parent="."]
 
 [node name="table0" type="Node3D" parent="Scenery"]
-position = Vector3(82.236, 0, -112.46)
+position = Vector3(72.997, 0, -108.633)
 rotation = Vector3(0, 1.222, 0)
 
 [node name="Top" type="Node3D" parent="Scenery/table0"]
@@ -455,7 +456,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="table3" type="Node3D" parent="Scenery"]
-position = Vector3(165.091, 0, 16.807)
+position = Vector3(163.56, 0, 13.111)
 rotation = Vector3(0, -0.36, 0)
 
 [node name="Top" type="Node3D" parent="Scenery/table3"]
@@ -656,7 +657,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="table12" type="Node3D" parent="Scenery"]
-position = Vector3(9.55, 0, -103.156)
+position = Vector3(11.55, 0, -103.156)
 rotation = Vector3(0, 2.231, 0)
 
 [node name="Top" type="Node3D" parent="Scenery/table12"]
