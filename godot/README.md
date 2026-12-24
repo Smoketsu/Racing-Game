@@ -467,6 +467,13 @@ Run `python tools/tour_models.py` from the repository root with NumPy installed 
 The Tail node contains one tapered mesh. Its first UV coordinate goes from hip to tip and
 controls how far the fur and outline move in `swish.gdshaderinc`. The seat is fitted to the
 driver without the tail. Reimport after regenerating.
+
+In that script, `cats` holds each cat's colours (coat, markings, bib, eyes, team colour) and the
+last loop builds each kart from its body and trim colour. `mark()` paints a smooth patch or stripe
+flush with a cat's head: `yaw` 0 is the face and 180 the back of the head, `pitch` is up or down, and
+`w` and `h` are its size. `tube()` and `ring()` make bars and hoops, such as goggle straps, headphone
+bands and steering wheels. The team colour shows on the strap, band and scarf, which is what tells
+the cats apart from behind.
 The other props continue to use their small WebP textures. The legacy prop importer skips the new models.
 
 ## What is ported
