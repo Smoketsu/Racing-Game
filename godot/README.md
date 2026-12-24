@@ -88,6 +88,12 @@ browser or device, including after a retry.
 | Slingshot | Follow a rival and steer out on mint | Follow a rival and steer out on mint |
 | Drift | Hold Drift while steering, release to boost | Hold Space while steering, release to boost |
 
+| Pause | Tap II beside the minimap | Esc |
+
+The pause menu has Resume, Restart and Menu. Friend-room races keep running behind it, and it
+offers Leave room instead: a bot takes over your kart. An upright phone shows a "turn your phone"
+screen, which also pauses a solo race.
+
 The first countdown tap locks in the result. The last 0.42 seconds of the countdown
 give a 0.92-second boost. Earlier during 1 gives 0.52 seconds. Skipping the tap or
 pressing early gives an ordinary automatic start. In the air, use a fresh tap while
@@ -226,6 +232,7 @@ godot --headless --path godot -s res://tests/racecraft_test.gd
 godot --headless --path godot -s res://tests/kitchen_grid.gd -- --baseline
 godot --headless --path godot -s res://tests/kitchen_grid.gd
 godot --headless --path godot -s res://tests/lap_test.gd
+godot --headless --path godot -s res://tests/pause_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
 godot --headless --path godot -s res://tests/surface_test.gd
@@ -276,6 +283,7 @@ triangle continuity and low-speed landings.
 | `tests/surface_test.gd` | Checks pavement coverage, shortcut texture alignment, open borders and launches at 20 and 60 frames per second. |
 | `tests/tour_test.gd` | Checks moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
+| `tests/pause_test.gd` | Checks pausing, resuming, restarting and leaving a race, and the upright-phone screen. |
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |
 
 **Keep the track scenes under version control.** The legacy `tools/godot_export.mjs` writes

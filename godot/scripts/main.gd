@@ -24,6 +24,7 @@ const Sound = preload("res://scripts/sound.gd")
 const Net = preload("res://scripts/net.gd")
 const Minimap = preload("res://scripts/minimap.gd")
 const ItemIcon = preload("res://scripts/item_icon.gd")
+const UPRIGHT_FROM := 1.5  ## a touch screen at least this many times taller than wide is a phone held upright (tablets are about 1.33)
 const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
@@ -81,6 +82,12 @@ var _launch_meter
 var _lab_guide
 var _trial_button: Button
 var _trial_actions: HBoxContainer
+var _pause_button: Button  ## opens the pause menu; shown during a race until the player finishes
+var _pause_panel: ColorRect  ## the pause menu: a dimmed screen with Resume, Restart and Menu
+var _pause_title: Label  ## its heading, which says whether the race has really stopped
+var _pause_restart: Button  ## its Restart button, hidden in friend rooms (only the host starts races)
+var _pause_quit: Button  ## its last button: back to the menu, or out of the friend room
+var _turn_phone: ColorRect  ## covers the game while a phone is held upright
 var _kart_header: Label
 var _records := ConfigFile.new()
 var _best := 0.0
@@ -365,8 +372,19 @@ func _build_ui() -> void:
 
 	get_viewport().size_changed.connect(_layout_touch)
 	_layout_touch()
+	get_viewport().size_changed.connect(_check_upright)
 
 	layer.add_child(_lab_guide)
+	_pause_button = _button("II")
+	_pause_button.tooltip_text = "Pause (Esc)"
+	_pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_pause_button.position = Vector2(-222, 14)  # left of the minimap
+	_pause_button.custom_minimum_size = Vector2(66, 60)
+	_pause_button.add_theme_font_size_override("font_size", 24)
+	_pause_button.shortcut = _escape()
+	_pause_button.pressed.connect(_set_paused.bind(true))
+	_pause_button.hide()
+	layer.add_child(_pause_button)
 
 	# Menu: docked left, so the chosen cat, kart and track show beside it.
 	_menu = PanelContainer.new()
@@ -532,6 +550,89 @@ func _build_ui() -> void:
 	var back := _button("Menu")
 	back.pressed.connect(show_menu)
 	row.add_child(back)
+	_build_pause(layer)
+	_turn_phone = _cover(layer, Color("282338"))
+	var turn := _label(84, 0)  # an upright phone shows the 1280-wide layout at about a third of its size
+	turn.text = "Turn your phone sideways"
+	var lock := _label(48, 0)
+	lock.text = "Nothing happening? Switch off rotation lock."
+	for line in [turn, lock]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_turn_phone.get_child(0).get_child(0).add_child(line)
+	_check_upright()
+
+
+## A full-screen cover that blocks the game behind it, with a centred column to fill: get_child(0).get_child(0).
+## It keeps working while the game is paused.
+func _cover(layer: CanvasLayer, color: Color) -> ColorRect:
+	var cover := ColorRect.new()
+	cover.color = color
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.process_mode = Node.PROCESS_MODE_ALWAYS
+	cover.hide()
+	var middle := CenterContainer.new()  # keeps the column in the middle of the screen
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(middle)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 16)
+	middle.add_child(column)
+	layer.add_child(cover)
+	return cover
+
+
+func _build_pause(layer: CanvasLayer) -> void:
+	_pause_panel = _cover(layer, Color(.1, .08, .14, .72))
+	var column: Node = _pause_panel.get_child(0).get_child(0)
+	_pause_title = _label(54, 14)
+	_pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_pause_title)
+	var resume := _button("Resume", Color("ffb347"))
+	resume.shortcut = _escape()
+	resume.pressed.connect(_set_paused.bind(false))
+	_pause_restart = _button("Restart")
+	_pause_restart.pressed.connect(func() -> void: start_race(race.trial))
+	_pause_quit = _button("Menu")
+	_pause_quit.pressed.connect(_quit_race)
+	for b in [resume, _pause_restart, _pause_quit]:
+		b.custom_minimum_size = Vector2(340, 78)
+		b.add_theme_font_size_override("font_size", 30)
+		column.add_child(b)
+
+
+## The Escape key, as a button shortcut.
+func _escape() -> Shortcut:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_ESCAPE
+	var shortcut := Shortcut.new()
+	shortcut.events = [key]
+	return shortcut
+
+
+## Opens or closes the pause menu. A solo race stops (sound included); a friend-room race cannot, so it carries on behind.
+func _set_paused(on: bool) -> void:
+	var online: bool = race != null and not race.authority
+	get_tree().paused = on and not online
+	_pause_panel.visible = on
+	_pause_button.visible = race != null and not on
+	_pause_title.text = "Race still running" if online else "Paused"
+	_pause_restart.visible = not online
+	_pause_quit.text = "Leave room" if online else "Menu"
+	_reset_touch()  # a finger lifted while paused is never reported
+
+
+func _quit_race() -> void:
+	if not race.authority:
+		net.leave()  # the server hands the kart to a bot, so the others can still finish
+		net_room()
+	show_menu()
+
+
+## Asks for the phone to be turned while it is held upright, and pauses a solo race under way.
+func _check_upright() -> void:
+	var size := get_viewport().get_visible_rect().size
+	_turn_phone.visible = _touch and size.y >= size.x * UPRIGHT_FROM
+	if _turn_phone.visible and race and race.authority and kart.finish_time < 0.0:
+		_set_paused(true)
 
 
 func _button(text: String, color := Color("ffffff")) -> Button:
@@ -678,6 +779,7 @@ func net_start(track_id: String, drivers: Array, seat: int) -> void:
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 	_menu.visible = false
 	_results.visible = false
+	_pause_button.show()
 	_touch_ui.visible = _touch
 
 
@@ -726,7 +828,8 @@ func _clear_race(keep_preview := false) -> void:
 	_was.clear()
 	_shake = 0.0
 	_banner_time = 0.0
-	_reset_touch()
+	_set_paused(false)
+	_pause_button.hide()
 	_meter.reset()
 	_launch_meter.hide()
 	_trial_actions.hide()
@@ -801,6 +904,7 @@ func start_race(trial := false) -> void:
 	_cam.position = Vector3(kart.x, 30.0, kart.z)
 	_menu.visible = false
 	_results.visible = false
+	_pause_button.show()
 	_touch_ui.visible = _touch
 	kart.is_bot = _auto
 	kart.item = _start_item
@@ -1060,6 +1164,9 @@ func _race_frame(dt: float) -> void:
 	if _lab_guide.visible and not counting:
 		_big.text = ""
 
+	if finished and (_pause_button.visible or _pause_panel.visible):
+		_set_paused(false)
+		_pause_button.hide()  # the results have their own buttons
 	# Results appear a moment after the finish, once the celebration has been seen.
 	_results.visible = finished and since > C.RESULTS_DELAY
 	_touch_ui.visible = _touch and not _results.visible
@@ -1207,11 +1314,13 @@ func _layout_touch() -> void:
 ## Drag from any point on the steering half. The other half is a large drift
 ## target except for Brake and Item. A tap in the air uses the same thumb.
 func _input(event: InputEvent) -> void:
-	if race == null or _results.visible:
+	if race == null or _results.visible or _pause_panel.visible:
 		return
 	if event is InputEventKey and event.physical_keycode == KEY_SPACE and event.pressed and not event.echo:
 		_tap_pending = true
 	if event is InputEventScreenTouch:
+		if _pause_button.visible and event.pressed and _pause_button.get_global_rect().grow(6).has_point(event.position):
+			return
 		if _trial_actions.visible and _trial_actions.get_global_rect().grow(6).has_point(event.position) and event.pressed:
 			return
 		var size := get_viewport().get_visible_rect().size
