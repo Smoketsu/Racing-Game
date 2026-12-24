@@ -9,6 +9,7 @@ The original Three.js game remains playable under `/classic/`. Its setup, tuning
 ## Play it online (GitHub Pages)
 
 `.github/workflows/pages.yml` publishes both versions on pushes to the configured release branches.
+It runs every test first and publishes nothing if one fails.
 
 - `https://smoketsu.github.io/Racing-Game/` — the Godot version
 - `https://smoketsu.github.io/Racing-Game/classic/` — the original web version

@@ -1,4 +1,4 @@
-# Builds both versions of the game and publishes them with GitHub Pages:
+# Tests and builds both versions of the game, then publishes them with GitHub Pages:
 #   https://<owner>.github.io/<repository>/          the Godot version
 #   https://<owner>.github.io/<repository>/classic/  the original web (three.js) version
 # One-time setup: in the repository on GitHub, Settings > Pages > Source: "GitHub Actions".
@@ -28,10 +28,20 @@ jobs:
         run: |
           mkdir -p ~/.local/share/godot/export_templates
           cp -r /root/.local/share/godot/export_templates/. ~/.local/share/godot/export_templates/ || true
+      - name: Import the models
+        run: godot --headless --path godot --import || true   # exits non-zero on warnings
+      # Every script in godot/tests runs, four at a time; if any fails, nothing is published.
+      - name: Test the Godot version
+        run: |
+          mkdir -p /tmp/logs
+          ls godot/tests/*.gd | xargs -n1 basename | xargs -P4 -I{} sh -c '
+            if timeout 300 godot --headless --path godot -s res://tests/{} > /tmp/logs/{}.log 2>&1
+            then echo "passed {}"
+            else echo "FAILED {}"; tail -40 /tmp/logs/{}.log; exit 1
+            fi'
       - name: Build the Godot version
         run: |
           mkdir -p site
-          godot --headless --path godot --import || true   # first import of the models; exits non-zero on warnings
           godot --headless --path godot --export-release "Web" "$PWD/site/index.html"
           test -f site/index.wasm                           # fail the run if nothing was exported
       - uses: actions/setup-node@v4
@@ -40,6 +50,7 @@ jobs:
       - name: Build the original web version into /classic
         run: |
           npm ci
+          npm test
           npx vite build --base ./ --outDir site/classic
       - uses: actions/upload-pages-artifact@v3
         with:

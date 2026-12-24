@@ -229,13 +229,15 @@ test('hazards: a mover affects a kart once, zones change grip, speed and push, a
   assert.equal(k.vy, C.BOUNCE_JUMP, 'and throws the kart into the air while on');
 });
 
-for (const id of Object.keys(C.TRACKS)) test(`eight bots finish a race on ${id} with its hazards`, () => {
+for (const id of Object.keys(C.TRACKS)) test(`eight bots finish a race on ${id} with its hazards`, (t) => {
+  let seed = 1; // state of a repeatable random sequence (the "minimal standard" generator), so the bots make the same choices every run
+  t.mock.method(Math, 'random', () => (seed = (seed * 48271) % 2147483647) / 2147483647); // put back when the test ends
   const course = buildTrack(C.TRACKS[id]);
   const race = createRace(course, soloDrivers('Nardy', 'nardy', 'box'));
   race.karts[0].bot = true;
   let hits = 0; // how many times a hazard affected a kart
   const used = new Set(); // which branches some kart drove on
-  for (let t = 0; t < 400 && race.karts.some((k) => k.finishTime == null); t += DT) {
+  for (let time = 0; time < 400 && race.karts.some((k) => k.finishTime == null); time += DT) {
     stepRace(race, idle, DT);
     hits += race.karts.filter((k) => k.safeTime > C.HAZARD_SAFE_TIME - DT / 2).length;
     for (const k of race.karts) if (k.branch >= 0) used.add(k.branch);
