@@ -70,6 +70,8 @@ static func _toon(node: Node) -> void:
 					painted.shader = preload("res://scripts/toy.gdshader")
 					rim.albedo_color = Color("271931")
 					painted.next_pass = rim
+					if node.name == &"Driver":
+						node.lod_bias = 1.3  # fur patches lie just above the head, and a simplified head pokes through them
 					if node.name == &"Tail":
 						node.lod_bias = 8.0  # simplified tails smear their stripes, so keep them detailed for longer
 						var outline := ShaderMaterial.new()
