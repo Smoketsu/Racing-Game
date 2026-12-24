@@ -462,18 +462,27 @@ downloads about 40 kB a second, or 7 MB in a three-minute race.
 
 ## Models
 
-The new cat, kart, wheel and Treat Bag meshes use vertex colors, with +Z forward and Y up.
-Run `python tools/tour_models.py` from the repository root with NumPy installed to rebuild those GLBs.
-The Tail node contains one tapered mesh. Its first UV coordinate goes from hip to tip and
-controls how far the fur and outline move in `swish.gdshaderinc`. The seat is fitted to the
-driver without the tail. Reimport after regenerating.
+The cat, kart, wheel and Treat Bag models are built by two scripts, with +Z forward and Y up. Run
+`python tools/tour_models.py` from the repository root, with NumPy and Pillow installed, to rebuild
+the GLBs and their pictures. Reopen the project, or run Godot with `--import`, afterwards.
 
-In that script, `cats` holds each cat's colours (coat, markings, bib, eyes, team colour) and the
-last loop builds each kart from its body and trim colour. `mark()` paints a smooth patch or stripe
-flush with a cat's head: `yaw` 0 is the face and 180 the back of the head, `pitch` is up or down, and
-`w` and `h` are its size. `tube()` and `ring()` make bars and hoops, such as goggle straps, headphone
-bands and steering wheels. The team colour shows on the strap, band and scarf, which is what tells
-the cats apart from behind.
+- `tools/tour_models.py` makes the shapes. `cats` holds each cat's colours (coat, markings, bib, eyes,
+  team colour) and the last loop builds each kart from its body and trim colour. `slab()` is a block
+  with soft edges, `ball()`, `tube()` and `ring()` are what they say, and `plate()` sticks a decal on a
+  surface. `sides()` does that for the front (`f`), back (`b`), left (`l`) and right (`r`) of a body.
+  The team colour shows on the scarf, strap, headphones or bow.
+- `tools/racer_paint.py` paints. `paint_cat()` draws a cat's head on `models/skin-<cat>.png`: coat,
+  markings, eyes, mouth and blush. `FACES` sets each cat's expression, with a comment for every
+  field. `paint_decals()` draws the 16 kart decals (paw, fish, label, hubcap and so on) on
+  `models/decals.png`, one square each, in the order of `DECALS`.
+
+A detail that only needs to be drawn on belongs in the pictures, not in the shapes. In a mesh, a UV of
+-1 means plain vertex colour; anything else is a place on the picture. The colours in `decals.png` are
+already multiplied by their opacity, so its import settings keep it lossless with Fix Alpha Border off.
+`toy.gdshader` draws colour and picture, and `toy_rim.gdshader` the soft outline in a deep shade of
+the same colour. The Tail node's first UV coordinate goes from hip to tip and controls how far the fur
+and outline move in `swish.gdshaderinc`. The seat is fitted to the driver without the tail.
+Edges on screen are smoothed by `anti_aliasing/quality/msaa_3d` in `project.godot` (1 is 2x).
 The other props continue to use their small WebP textures. The legacy prop importer skips the new models.
 
 ## What is ported
