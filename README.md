@@ -15,10 +15,10 @@ It runs every test first and publishes nothing if one fails.
 - `https://smoketsu.github.io/Racing-Game/classic/` — the original web version
 
 One-time setup: on GitHub, open the repository's Settings > Pages and set Source to
-"GitHub Actions". Pages only serves files, so solo races work there but friend rooms
-need a game server running somewhere else (see "Multiplayer" below and in
-`godot/README.md`); the Godot version uses the one named in `GAME_SERVER` in
-`godot/scripts/config.gd`, and hides friend rooms while that is empty.
+"GitHub Actions". Pages only serves files, so solo races and the Godot version's
+Wi-Fi rooms work there, but online friend rooms need a game server running somewhere
+else (see "Multiplayer" below and in `godot/README.md`); the Godot version uses the one
+named in `GAME_SERVER` in `godot/scripts/config.gd`, and hides online rooms while that is empty.
 
 ## Classic edition status
 

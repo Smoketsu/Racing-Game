@@ -80,6 +80,21 @@ func run() -> void:
 	main.kart.finish_time = 1.0
 	await frames()
 	check(not main._pause_button.visible, "no pause button after the finish")
+
+	main.start_race()
+	main.net.is_server = true  # as on the host's phone in a Wi-Fi room, which runs everyone's race
+	main.race.countdown = 0.0
+	main._set_paused(true)
+	check(not paused and main._pause_quit.text == "Leave room", "a Wi-Fi host cannot stop everyone's race")
+	main._set_paused(false)
+	main.kart.finish_time = 0.0
+	main.race.time = 5.0
+	await frames()
+	check(main._results.visible and main._again.disabled and main._back.disabled, "a host who has finished waits for the others")
+	main.race.over = true
+	await frames()
+	check(not main._again.disabled and not main._back.disabled, "and can go on once the race is over")
+	main.net.leave()
 	main.queue_free()
 	await frames()
 	print("%d pause failures" % failures)
