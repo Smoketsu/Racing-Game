@@ -101,7 +101,10 @@ var _last_hit := 0.0
 var _body: Node3D  ## the part that leans and swings
 var _rider: Node3D  ## the cat
 var _tail: Node3D
-var _wheels: Array = []  ## one [steer node, spin node, is front] per wheel
+var _wheels: Array = []  ## one [hub position, is front] per wheel, in the order they are drawn
+var _tyres: MultiMesh  ## all four wheels, drawn in one batch to keep phones quick
+var _tyre_fit := Transform3D.IDENTITY  ## how the wheel mesh sits on its hub, from the model file
+var _tyre_roll := 0.0  ## how far the wheels have turned (rad)
 
 
 ## Puts the kart on the track at a sample (and `side` metres left of the centre line), facing along it, and builds its model.
@@ -679,10 +682,11 @@ func draw(dt: float) -> void:
 	_shield.visible = shield_time > 0.0
 	_dot.visible = laser_time > 0.0
 	_confetti.emitting = finish_time >= 0.0 and place <= 3
-	for w in _wheels:
-		w[1].rotation.x += speed / C.WHEEL_RADIUS * dt
-		if w[2]:
-			w[0].rotation.y = -steer * C.WHEEL_STEER * profile.get("lock",1.0)
+	_tyre_roll = fposmod(_tyre_roll + speed / C.WHEEL_RADIUS * dt, TAU)
+	var lock: float = -steer * C.WHEEL_STEER * profile.get("lock",1.0)  # angle of the front wheels (rad)
+	for i in _wheels.size():
+		var turned := Basis(Vector3.UP, lock if _wheels[i][1] else 0.0) * Basis(Vector3.RIGHT, _tyre_roll)
+		_tyres.set_instance_transform(i, Transform3D(turned, _wheels[i][0]) * _tyre_fit)
 
 
 ## Builds the model: kart body, the cat sitting in it, and four wheels that spin and steer.
@@ -803,18 +807,25 @@ func _build(cat_id: String, kart_id: String) -> void:
 		spray.scale_amount_curve = fade
 		_body.add_child(spray)
 		_sprays.append(spray)
-	var wheel_scene := preload("res://models/wheel-tour.glb")
+	var model: Node3D = preload("res://models/wheel-tour.glb").instantiate()
+	Models._toon(model)
+	var part: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]  # the wheel is a single mesh
+	var up: Node = part  # walks from the mesh to the model's root, adding up its placement
+	while up is Node3D:
+		_tyre_fit = up.transform * _tyre_fit
+		up = up.get_parent()
 	for side in [-1.0, 1.0]:
 		for end in [1.0, -1.0]:
-			var steer_node := Node3D.new()
-			steer_node.position = Vector3(side * 1.4, C.WHEEL_RADIUS, end * 1.2)
-			_body.add_child(steer_node)
-			var spin := Node3D.new()
-			steer_node.add_child(spin)
-			var wheel := wheel_scene.instantiate()
-			Models._toon(wheel)
-			spin.add_child(wheel)
-			_wheels.append([steer_node, spin, end > 0.0])
+			_wheels.append([Vector3(side * 1.4, C.WHEEL_RADIUS, end * 1.2), end > 0.0])
+	_tyres = MultiMesh.new()
+	_tyres.transform_format = MultiMesh.TRANSFORM_3D
+	_tyres.mesh = part.mesh
+	_tyres.instance_count = _wheels.size()
+	var tyres := MultiMeshInstance3D.new()
+	tyres.multimesh = _tyres
+	tyres.material_override = part.get_surface_override_material(0)
+	_body.add_child(tyres)
+	model.free()
 
 
 ## Adds a plain unshaded shape (optionally see-through) to a parent and returns it.
