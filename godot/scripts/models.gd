@@ -71,6 +71,7 @@ static func _toon(node: Node) -> void:
 					rim.albedo_color = Color("271931")
 					painted.next_pass = rim
 					if node.name == &"Tail":
+						node.lod_bias = 8.0  # simplified tails smear their stripes, so keep them detailed for longer
 						var outline := ShaderMaterial.new()
 						outline.shader = preload("res://scripts/tail_rim.gdshader")
 						var phase := float(node.get_parent().name.hash() % 100) * .063

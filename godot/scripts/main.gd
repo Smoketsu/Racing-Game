@@ -25,6 +25,7 @@ const Net = preload("res://scripts/net.gd")
 const Minimap = preload("res://scripts/minimap.gd")
 const ItemIcon = preload("res://scripts/item_icon.gd")
 const UPRIGHT_FROM := 1.5  ## a touch screen at least this many times taller than wide is a phone held upright (tablets are about 1.33)
+const PHONE_DETAIL := 195.0  ## on touch screens a model may lose detail smaller than 1 part in this many of the screen's short side
 const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
@@ -627,8 +628,12 @@ func _quit_race() -> void:
 	show_menu()
 
 
-## Asks for the phone to be turned while it is held upright, and pauses a solo race under way.
+## Matches model detail to the screen, asks for the phone to be turned while it is held upright, and pauses a solo race under way.
 func _check_upright() -> void:
+	if _touch:
+		# Phones pack in so many pixels that far models would otherwise keep detail nobody can see.
+		var pixels := get_window().size  # the real screen, unlike the 1280-wide layout below
+		get_viewport().mesh_lod_threshold = maxf(1.0, mini(pixels.x, pixels.y) / PHONE_DETAIL)
 	var size := get_viewport().get_visible_rect().size
 	_turn_phone.visible = _touch and size.y >= size.x * UPRIGHT_FROM
 	if _turn_phone.visible and race and race.authority and kart.finish_time < 0.0:
