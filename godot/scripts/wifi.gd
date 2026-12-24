@@ -2,12 +2,14 @@ extends Node
 ## Same-Wi-Fi rooms: the phones talk straight to each other (WebRTC) and the host's phone runs the race,
 ## so no game server is needed. A web page cannot look for other phones by itself, so the two introduce
 ## themselves through a small public service (C.INTRO_SERVER, which speaks the PeerJS protocol). It only passes
-## on how to connect; the race itself never goes through it.
+## on how to connect; the race itself never goes through it. It hangs up on messages that are not laid out exactly
+## as PeerJS's own, so keep the fields in _described and _found_route.
 ##
 ## Web version only: desktop Godot has no WebRTC built in.
 
 const C = preload("res://scripts/config.gd")
 const ID_PREFIX := "nardy-racing-"  ## put before a room code to make the host's name at the introduction service
+const CONNECTION := "dc_"  ## put before a phone's number in the room to name its connection, as PeerJS does
 const LETTER := "W"  ## first letter of every Wi-Fi room code, so Join knows which kind of room it is
 const JOIN_TIME := 25.0  ## seconds a phone tries to get into a room before giving up
 const HEARTBEAT_EVERY := 5.0  ## seconds between signs of life to the service, which drops silent phones after 90
@@ -128,17 +130,24 @@ func _heard(message: Dictionary) -> void:
 				if _links[name].get_connection_state() >= WebRTCPeerConnection.STATE_DISCONNECTED:
 					_links.erase(name)  # a friend who left
 			if _hosting and _peer and not _links.has(from) and _peer.get_peers().size() < C.MAX_PLAYERS \
-					and payload is Dictionary and payload.get("sdp") is String and str(payload.get("id")).is_valid_int():
-				var id := int(payload.id)  # the number the joining phone picked for itself
-				if id > 1 and not _peer.has_peer(id):
-					_link(from, id).set_remote_description("offer", payload.sdp)  # the answer is then made by itself
+					and _sdp_in(payload) != "":
+				var id := str(payload.get("connectionId")).trim_prefix(CONNECTION).to_int()  # the number the joining phone picked for itself
+				if id > 1 and id < 1 << 31 and not _peer.has_peer(id):
+					_link(from, id).set_remote_description("offer", _sdp_in(payload))  # the answer is then made by itself
 		"ANSWER":
-			if not _hosting and _links.has(from) and payload is Dictionary and payload.get("sdp") is String:
-				_links[from].set_remote_description("answer", payload.sdp)
+			if not _hosting and _links.has(from) and _sdp_in(payload) != "":
+				_links[from].set_remote_description("answer", _sdp_in(payload))
 		"CANDIDATE":
-			if _links.has(from) and payload is Dictionary and payload.get("name") is String and payload.get("media") is String \
-					and (payload.get("index") is float or payload.get("index") is int):
-				_links[from].add_ice_candidate(payload.media, int(payload.index), payload.name)
+			var route = payload.get("candidate") if payload is Dictionary else null  # an address the other phone can be reached at
+			if _links.has(from) and route is Dictionary and route.get("candidate") is String and route.get("sdpMid") is String \
+					and route.get("sdpMLineIndex") is float:
+				_links[from].add_ice_candidate(route.sdpMid, int(route.sdpMLineIndex), route.candidate)
+
+
+## The connection description in an offer or answer, or "" if there is none.
+static func _sdp_in(payload) -> String:
+	var described = payload.get("sdp") if payload is Dictionary else null  # { type, sdp }
+	return described.sdp if described is Dictionary and described.get("sdp") is String else ""
 
 
 ## The service knows this phone: open the room, or ask the host to let this phone in.
@@ -173,15 +182,20 @@ func _link(other: String, id: int) -> WebRTCPeerConnection:
 func _described(type: String, sdp: String, other: String) -> void:
 	if _links.has(other):
 		_links[other].set_local_description(type, sdp)
-		_say(other, type.to_upper(), { "sdp": sdp, "id": str(_peer.get_unique_id()) })
+		var payload := { "sdp": { "type": type, "sdp": sdp } }  # what the other phone needs, plus the settings PeerJS puts in an offer
+		if type == "offer":
+			payload.merge({ "label": "race", "reliable": false, "serialization": "binary" })
+		_say(other, type.to_upper(), payload)
 
 
 ## The browser found an address this phone can be reached at. The three values go to `other` as they are.
 func _found_route(media: String, index: int, candidate: String, other: String) -> void:
-	_say(other, "CANDIDATE", { "media": media, "index": index, "name": candidate })
+	_say(other, "CANDIDATE", { "candidate": { "candidate": candidate, "sdpMid": media, "sdpMLineIndex": index } })
 
 
+## Sends a message to another phone through the service. The connection is named after this phone's number in the room.
 func _say(to: String, type: String, payload: Dictionary) -> void:
+	payload.merge({ "type": "data", "connectionId": CONNECTION + str(_peer.get_unique_id() if _peer else 0) })
 	if _socket and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_socket.send_text(JSON.stringify({ "type": type, "dst": to, "payload": payload }))
 
