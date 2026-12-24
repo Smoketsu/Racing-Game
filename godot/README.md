@@ -339,7 +339,8 @@ triangle continuity and low-speed landings.
 | `scripts/feature.gd` | The marker for a jump, Treat Strip or tunnel. |
 | `scripts/branch.gd` | A shortcut, alternate route or skyway path. |
 | `scripts/race.gd` | Race rules: grid, bots, items, Treat Bags, hazards, bumping, positions, multiplayer snapshots. |
-| `scripts/net.gd` | Multiplayer: the server's rooms and the phone side. |
+| `scripts/net.gd` | Multiplayer: the rooms on the server or a Wi-Fi host's phone, and the phone side. |
+| `scripts/wifi.gd` | Wi-Fi rooms: connects the phones to each other. |
 | `Dockerfile` | Packs the friend-room server for a container host. |
 | `scripts/sound.gd` | Engine, effects, music selection and final-lap transition. |
 | `scripts/sway.gd` | Motion for scenery. |
@@ -364,7 +365,7 @@ triangle continuity and low-speed landings.
 | `tests/kart_profiles_test.gd` | Checks Rush defaults, specialist handling, boost timing and network seat. |
 | `scripts/speed_feedback.gd` | Rush camera inputs, near misses, surfaces, and exhaust effects. |
 | `tests/speed_feedback_test.gd` | Tests passing clearance, burners, items and network effects. |
-| `tests/rooms_test.gd` | Runs a server and three phones: codes, the room limit, cat changes, two full races, a player who never finishes and one who leaves. |
+| `tests/rooms_test.gd` | Runs a server and three phones: codes, the room limit, cat changes, two full races, a player who never finishes and one who leaves. Then a room run by a player's own phone. |
 | `tests/boost_chain_test.gd` | Checks coasting, bonus limits, all six karts on the opening bend and local drafting in a simulated friend room. |
 | `tests/kitchen_moves_test.gd` | Checks course defaults, passes, landing inputs and the Toast Express rejoin at 20 and 60 fps. |
 | `tests/drift_lab_test.gd` | Compares drift exits at the Kitchen fork, boost cost, and three practice laps with every kart. |
@@ -400,24 +401,44 @@ A zero sweep creates a stationary pad. Nudge a marker to rebuild after changing 
 
 ## Multiplayer
 
-Friend rooms, as in the web version. One machine runs the server:
+There are two kinds of friend room. In both, one player creates the room and tells the others its
+four-letter code, the others press Join room and tap it in, and the host presses Start race. Bots
+fill the empty seats, and everyone can change cat and kart between races.
+
+A race ends when every kart is in, 20 seconds after the last player, 60 seconds after the
+first player, or after 10 minutes, whichever comes first. Everyone then sees the final standings.
+
+### Wi-Fi rooms (web version only, no game server)
+
+Create Wi-Fi room makes a room run by the host's own phone, for up to 8 phones on the same Wi-Fi.
+Its code starts with W. The phones connect straight to each other (WebRTC), so:
+
+- The race stays on the Wi-Fi. The internet is used to open the website and, for a moment, to
+  let the phones find each other through [PeerJS](https://peerjs.com), a free public service.
+  It sees the room code and the phones' network addresses, not the race.
+- If the host closes the game, locks the phone or leaves, the race stops for everyone.
+- The host's Race again and Menu buttons wait until everyone's race is over.
+- Guest and public Wi-Fi often stop phones from reaching each other. A home Wi-Fi or a phone's
+  hotspot is the way round it.
+
+| Setting in `scripts/config.gd` | Meaning |
+|---|---|
+| `INTRO_SERVER` | The service that introduces the phones. Any [PeerServer](https://github.com/peers/peerjs-server) works, if PeerJS's own is ever down or too busy. |
+| `STUN_SERVER` | Tells a phone its outside address, a second way to connect if the Wi-Fi hides phones from each other. |
+
+### Online rooms (need a game server)
+
+One machine runs the server:
 
 ```
 godot --headless --path godot -- --server
 ```
 
-One player presses Create room and tells the others the four-letter code, the others press
-Join room and tap it in, and the host presses Start race. Bots fill the empty seats. Everyone can
-change cat and kart between races.
-
-A race ends when every kart is in, 20 seconds after the last player, 60 seconds after the
-first player, or after 10 minutes, whichever comes first. Everyone then sees the final standings.
-
 Settings:
 
 | Setting | Where | Meaning |
 |---|---|---|
-| `GAME_SERVER` | `scripts/config.gd` | The server the published web game uses, as `wss://<address>`. While it is empty, the menu hides friend rooms. |
+| `GAME_SERVER` | `scripts/config.gd` | The server the published web game uses, as `wss://<address>`. While it is empty, the menu offers only Wi-Fi rooms. |
 | `--address=ws://<address>:8090` | command line | The server a desktop copy uses instead of its own computer (`ws://localhost:8090`). |
 | `PORT` | server's environment | Port to listen on; 8090 if not set. |
 | `MAX_ROOMS` | server's environment | Most rooms open at once; 8 if not set. A running race uses about 5% of a processor core. |

@@ -6,11 +6,15 @@ extends Node
 ## Run the server with:  godot --headless --path godot -- --server
 ## It listens for WebSocket connections on PORT, or on the PORT environment variable if a host sets one.
 ## The MAX_ROOMS environment variable changes how many rooms may be open.
+##
+## In a same-Wi-Fi room there is no such machine: the host's phone is the server (number 1) and also a player.
+## Its one race is both the one on its screen and the one everyone follows. See wifi.gd for how phones connect.
 
 const C = preload("res://scripts/config.gd")
 const Race = preload("res://scripts/race.gd")
+const Wifi = preload("res://scripts/wifi.gd")
 const PORT := 8090  ## the port the server listens on
-const SNAPSHOT_EVERY := 4  ## the server sends the race to the phones every this many steps (60 / 4 = 15 times a second)
+const SNAPSHOT_RATE := 15.0  ## how many times a second the server sends the race to the phones
 const SEND_RATE := 20.0  ## how many times a second a phone sends its kart's state
 const FINISH_GRACE := 20.0  ## seconds the server keeps a race running after the last human finishes, so bots can finish
 const STRAGGLER_TIME := 60.0  ## seconds the others get once the first human has finished, so nobody can hold up the room
@@ -20,17 +24,25 @@ const CONNECT_TIMEOUT := 90.0  ## seconds a phone waits for the server; a sleepi
 const PING_EVERY := 25.0  ## seconds between messages from a waiting phone, so hosts do not close a quiet connection
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"  ## letters used in 4-letter room codes; no I or O, which look like 1 and 0
 
-var main  ## the game (main.gd), told about rooms, race starts and errors; null on the server
-var is_server := false
+var main  ## the game (main.gd), told about rooms, race starts and errors; null on a server without a player
+var is_server := false  ## whether this machine runs the race: the game server, or the host's phone in a Wi-Fi room
+var wifi  ## opens and joins same-Wi-Fi rooms (a wifi.gd node)
 ## Phone side: the room this phone is in: { code, players (cat names), you (your seat), racing }, or empty.
 var room := {}
-## Server side: room code -> { peers (ids, in seat order), info (id -> { cat, kart }), race, track, steps, done_at }.
+## Server side: room code -> { peers (ids, in seat order), info (id -> { cat, kart }), race, track, unsent, done_at }.
+## unsent is the time (s) since the race was last sent out; done_at is the race time the last human finished, or -1.
 var _rooms := {}
 var max_rooms := 8  ## server side: most rooms open at once; a running race uses about 5% of a processor core
 var _room_of := {}  ## server side: peer id -> room code
 var _pending: Callable  ## phone side: what to ask the server once connected
 var _send_timer := 0.0  ## phone side: seconds since this phone last sent its kart
 var _ping_timer := 0.0  ## phone side: seconds since the last ping
+
+
+func _ready() -> void:
+	wifi = Wifi.new()
+	wifi.net = self
+	add_child(wifi)
 
 
 ## Starts the server.
@@ -53,43 +65,71 @@ func host() -> void:
 
 ## Phone side: creates a room (code "") or joins one, connecting to the server first if needed.
 func enter(url: String, code: String, cat: String, kart: String) -> void:
-	_pending = func() -> void: srv_enter.rpc_id(1, code.to_upper(), cat, kart)
-	if multiplayer.multiplayer_peer is WebSocketMultiplayerPeer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
-		_pending.call()
-		return
 	var peer := WebSocketMultiplayerPeer.new()
 	peer.handshake_timeout = CONNECT_TIMEOUT
 	if peer.create_client(url) != OK:
 		main.net_error("That server address does not look right.")
 		return
+	connect_to(peer, code, cat, kart)
+
+
+## Phone side: enters a room over `peer`, a connection to whoever runs the race, as soon as it is up.
+func connect_to(peer: MultiplayerPeer, code: String, cat: String, kart: String) -> void:
+	_pending = func() -> void: srv_enter.rpc_id(1, code.to_upper(), cat, kart)
 	multiplayer.multiplayer_peer = peer
 	if not multiplayer.connected_to_server.is_connected(_connected):
 		multiplayer.connected_to_server.connect(_connected)
-		multiplayer.connection_failed.connect(func() -> void: _dropped("Could not reach the game server."))
-		multiplayer.server_disconnected.connect(func() -> void: _dropped("Lost the connection to the game server."))
+		multiplayer.connection_failed.connect(func() -> void: dropped("Could not reach the host's phone." if _on_wifi() else "Could not reach the game server."))
+		multiplayer.server_disconnected.connect(func() -> void: dropped("The host left, so the room is closed." if _on_wifi() else "Lost the connection to the game server."))
+
+
+## Whether the connection is one phone to another, not to the game server.
+func _on_wifi() -> bool:
+	return multiplayer.multiplayer_peer is WebRTCMultiplayerPeer
 
 
 func _connected() -> void:
+	wifi.joined()
 	_pending.call()
 
 
-func _dropped(message: String) -> void:
-	room = {}
-	multiplayer.multiplayer_peer = null
+## Phone side: the connection is gone or never came up. Says why.
+func dropped(message: String) -> void:
+	leave()
 	main.net_error(message)
 
 
-## Phone side: leaves the room and disconnects.
+## Phone side: leaves the room and disconnects. If this phone was the host of a Wi-Fi room, the room closes.
 func leave() -> void:
 	room = {}
-	if multiplayer.multiplayer_peer is WebSocketMultiplayerPeer:
+	is_server = false
+	_rooms = {}
+	_room_of = {}
+	wifi.stop()
+	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 
 
+## Host's phone, Wi-Fi room: opens the room and takes the first seat. `peer` is already listening for the others.
+func host_room(peer: MultiplayerPeer, code: String, cat: String, kart: String) -> void:
+	is_server = true
+	multiplayer.multiplayer_peer = peer
+	if not multiplayer.peer_disconnected.is_connected(_leave):
+		multiplayer.peer_disconnected.connect(_leave)
+	_rooms = { code: _new_room() }
+	_room_of = {}
+	srv_enter.rpc_id(1, code, cat, kart)
+
+
 # ---- Phone to server ----
 
-@rpc("any_peer", "call_remote", "reliable")
+## A room nobody is in yet.
+func _new_room() -> Dictionary:
+	return { "peers": [], "info": {}, "race": null, "track": null, "unsent": 0.0, "done_at": -1.0 }
+
+
+@rpc("any_peer", "call_local", "reliable")
 func srv_enter(code: String, cat: String, kart: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not is_server or not C.CATS.has(cat) or not C.KARTS.has(kart):
@@ -98,15 +138,15 @@ func srv_enter(code: String, cat: String, kart: String) -> void:
 		_rooms[_room_of[id]].info[id] = { "cat": cat, "kart": kart }
 		_tell(_room_of[id])
 		return
-	if code == "":
+	if code == "" and main == null:  # a host's phone has just its own room
 		if _rooms.size() >= max_rooms:
 			cl_error.rpc_id(id, "Every room is in use. Try again in a few minutes.")
 			return
-		while code == "" or _rooms.has(code):
+		while code == "" or _rooms.has(code) or code.begins_with(Wifi.LETTER):  # that letter marks Wi-Fi rooms
 			code = ""
 			for i in 4:
 				code += CODE_LETTERS[randi() % CODE_LETTERS.length()]
-		_rooms[code] = { "peers": [], "info": {}, "race": null, "track": null, "steps": 0, "done_at": -1.0 }
+		_rooms[code] = _new_room()
 	elif not _rooms.has(code):
 		cl_error.rpc_id(id, "No room with that code.")
 		return
@@ -125,7 +165,7 @@ func srv_ping() -> void:
 	pass
 
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func srv_start(track_id: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var code: String = _room_of.get(id, "")
@@ -135,16 +175,20 @@ func srv_start(track_id: String) -> void:
 		return
 	var r: Dictionary = _rooms[code]
 	var drivers: Array = Race.fill_with_bots(r.peers.map(func(p): return { "cat": r.info[p].cat, "kart": r.info[p].kart, "bot": false, "remote": true, "skill": 1.0 }))
-	r.track = load("res://tracks/%s.tscn" % track_id).instantiate()
-	add_child(r.track)
-	r.race = Node3D.new()
-	r.race.set_script(Race)
-	add_child(r.race)
-	r.race.setup_drivers(r.track, drivers, -1, false)
-	r.steps = 0
+	if main == null:
+		r.track = load("res://tracks/%s.tscn" % track_id).instantiate()
+		add_child(r.track)
+		r.race = Node3D.new()
+		r.race.set_script(Race)
+		add_child(r.race)
+		r.race.setup_drivers(r.track, drivers, -1, false)
+	r.unsent = 0.0
 	r.done_at = -1.0
-	for seat in r.peers.size():
+	for seat in range(r.peers.size() - 1, -1, -1):  # the host's phone (seat 0) last, as loading the track holds it up
 		cl_start.rpc_id(r.peers[seat], track_id, drivers, seat)
+	if main:  # the race on the host's screen is the one everyone follows
+		r.track = main.race.track
+		r.race = main.race
 	_tell(code)
 
 
@@ -224,8 +268,9 @@ func _leave(id: int) -> void:
 func _end_race(code: String) -> void:
 	var r: Dictionary = _rooms[code]
 	if r.race:
-		r.race.queue_free()
-		r.track.queue_free()
+		if main == null:  # on a host's phone they are still on the screen, and main.gd clears them
+			r.race.queue_free()
+			r.track.queue_free()
 		r.race = null
 		r.track = null
 	r.peers = r.peers.filter(func(p): return p != 0)
@@ -249,17 +294,19 @@ func _process(delta: float) -> void:
 			var r: Dictionary = _rooms[code]
 			if r.race == null:
 				continue
-			r.race.step(idle, minf(delta, C.MAX_FRAME_TIME))
-			r.steps += 1
+			if main == null:  # on a host's phone main.gd has just stepped it, with the player's steering
+				r.race.step(idle, minf(delta, C.MAX_FRAME_TIME))
+			r.unsent += delta
 			for seat in r.peers.size():
 				var k = r.race.karts[seat]
 				if r.peers[seat] != 0 and k.nudges.size() > 0:
 					cl_nudge.rpc_id(r.peers[seat], k.nudges)
 				k.nudges = []
-			if r.steps % SNAPSHOT_EVERY == 0:
+			if r.unsent >= 1.0 / SNAPSHOT_RATE:
+				r.unsent = fmod(r.unsent, 1.0 / SNAPSHOT_RATE)
 				var snap: Dictionary = r.race.snapshot()
 				for p in r.peers:
-					if p != 0:
+					if p > 1:  # not 0, a seat someone left, or 1, the host's own phone
 						cl_snapshot.rpc_id(p, snap)
 			# The race ends when every kart has finished, or a while after the last human has.
 			var humans: Array = r.race.karts.filter(func(k): return not k.is_bot)
@@ -299,16 +346,16 @@ func cl_error(text: String) -> void:
 	main.net_error(text)
 
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_local", "reliable")
 func cl_room(code: String, players: Array, you: int, racing: bool) -> void:
 	room = { "code": code, "players": players, "you": you, "racing": racing }
 	main.net_room()
 
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_local", "reliable")
 func cl_start(track_id: String, drivers: Array, seat: int) -> void:
 	for i in drivers.size():
-		drivers[i].remote = i != seat  # on a phone, everyone but you is simulated elsewhere
+		drivers[i].remote = i != seat and not (is_server and drivers[i].bot)  # everyone but you is simulated elsewhere, except that a host's phone runs the bots
 	main.net_start(track_id, drivers, seat)
 
 
@@ -319,10 +366,11 @@ func cl_snapshot(snap: Dictionary) -> void:
 
 
 ## The race has ended: the last word on places and times.
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_local", "reliable")
 func cl_finish(snap: Dictionary) -> void:
-	if main.race and not main.race.authority:
-		main.race.apply_snapshot(snap)
+	if main.race:
+		if not main.race.authority:
+			main.race.apply_snapshot(snap)
 		main.race.over = true
 
 

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Friend rooms over real local connections: one server and three phones in one process.
 ## Checks codes, the room limit, cat changes, host-only starts, a full finish, a player who
-## never arrives, someone leaving mid-race, and starting a second race.
+## never arrives, someone leaving mid-race, and starting a second race. Then a Wi-Fi room, where the
+## host's phone runs the race: only the browser can link phones directly, so ordinary connections stand in.
 ## Run: godot --headless --path godot -s res://tests/rooms_test.gd
 
 const C = preload("res://scripts/config.gd")
@@ -35,8 +36,13 @@ class Phone extends Node:
 		race.set_script(Race)
 		add_child(race)
 		race.setup_drivers(track, drivers, seat, false)
-		race.authority = false
+		race.authority = net.is_server
 		kart = race.karts[seat]
+
+	## As main.gd does: the race on screen moves on every frame. Only the Wi-Fi host's matters here.
+	func _process(delta: float) -> void:
+		if race and net.is_server:
+			race.step({ "steer": 0.0, "brake": false, "drift": false, "item": false }, delta)
 
 	func drop() -> void:
 		if race:
@@ -150,5 +156,53 @@ func run() -> void:
 	c.net.leave()
 	check(await until(func(): return server._rooms.is_empty()), "an empty room closes")
 
+	await wifi_room()
 	print("%d failed" % failed)
 	quit(failed)
+
+
+## A room run by a player's own phone.
+func wifi_room() -> void:
+	var h := phone("H")  # the host
+	var g := phone("G")  # a guest
+	var late := phone("L")  # a guest who leaves
+	var peer := WebSocketMultiplayerPeer.new()  # the host's end of the connections
+	peer.create_server(int(PORT) + 1)
+	var url := "ws://localhost:%d" % (int(PORT) + 1)
+	h.net.host_room(peer, "WABC", "nardy", "box")
+	check(h.net.room.get("you") == 0 and h.net.room.code == "WABC", "Wi-Fi: the host has the first seat")
+	late.net.enter(url, "", "miso", "box")
+	check(await until(func(): return late.error.begins_with("No room")), "Wi-Fi: a guest cannot open a room on the host's phone")
+	g.net.enter(url, "wabc", "oreo", "box")
+	check(await until(func(): return h.net.room.players.size() == 2), "Wi-Fi: a friend joins")
+	late.net.enter(url, "WABC", "miso", "box")
+	check(await until(func(): return h.net.room.players.size() == 3), "Wi-Fi: and another")
+	h.net.srv_start.rpc_id(1, "kitchen")
+	check(h.race != null and h.race.authority and h.race.me == 0, "Wi-Fi: the host's own race decides")
+	check(h.race.karts.map(func(k): return k.remote) == [false, true, true, false, false, false, false, false], "Wi-Fi: and simulates everyone but the friends")
+	check(await until(func(): return g.race != null and late.race != null), "Wi-Fi: the race starts for the friends")
+	h.race.countdown = 0.0
+	var began: float = h.race.karts[5].progress  # where a bot started from
+	check(await until(func(): return g.race.time > 1.0 and g.race.karts[5].progress > began), "Wi-Fi: the friend sees the bots drive")
+	check(absf(g.race.time - h.race.time) < .3, "Wi-Fi: on the same clock")
+	var hosts_view = h.race.karts[1]  # the friend's kart on the host's phone
+	g.kart.x += 3.0
+	check(await until(func(): return absf(hosts_view.x - g.kart.x) < .01), "Wi-Fi: the host sees the friend move")
+	h.race.karts[1].item = "catnip"
+	check(await until(func(): return g.kart.item == "catnip"), "Wi-Fi: the friend gets an item")
+	g.race.item_requested = true
+	check(await until(func(): return g.kart.boost_time > 0.0 and g.kart.item == ""), "Wi-Fi: and uses it")
+	late.net.leave()
+	late.drop()
+	check(await until(func(): return h.race.karts[2].is_bot and not h.race.karts[2].remote), "Wi-Fi: the computer takes over a leaver's kart")
+	for k in h.race.karts:
+		k.progress = C.LAPS * h.race.track.samples.size()
+	check(await until(func(): return h.race.over and g.race.over), "Wi-Fi: the race ends for everyone")
+	check(is_instance_valid(h.race) and not h.net.room.racing, "Wi-Fi: the host keeps the results, and can start again")
+	h.drop()
+	h.net.srv_start.rpc_id(1, "attic")
+	check(await until(func(): return g.race != null and not g.race.over and g.net.room.racing), "Wi-Fi: a second race starts")
+	h.net.leave()
+	h.drop()
+	check(await until(func(): return g.error != "" and g.net.room.is_empty()), "Wi-Fi: the room closes when the host leaves")
+	check(not h.net.is_server and h.net._rooms.is_empty(), "Wi-Fi: and nothing of it stays on the host's phone")

@@ -62,8 +62,11 @@ const COURSES := {
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
 var _server := C.GAME_SERVER if OS.has_feature("web") else "ws://localhost:%d" % Net.PORT  ## the game server's address; --address= changes it, empty means there is none
+var _wifi := OS.has_feature("web")  ## whether this copy can make same-Wi-Fi rooms; browsers can, desktop Godot cannot
 var _rooms: Control  ## the "Play with friends" part of the menu
-var _create: Button  ## starts a new room
+var _rooms_head: Label  ## its heading; on a Wi-Fi host's phone, a reminder to keep the game open
+var _create_wifi: Button  ## starts a room for phones on the same Wi-Fi, run by this phone
+var _create: Button  ## starts a room on the game server
 var _join: Button  ## opens the letter pad
 var _leave: Button  ## leaves the room
 var _pad: ColorRect  ## the letter pad a friend's room code is typed on; phones do not open their keyboard for a game
@@ -90,6 +93,8 @@ var _launch_meter
 var _lab_guide
 var _trial_button: Button
 var _trial_actions: HBoxContainer
+var _again: Button  ## the results' main button: race again
+var _back: Button  ## the results' other button: to the menu
 var _pause_button: Button  ## opens the pause menu; shown during a race until the player finishes
 var _pause_panel: ColorRect  ## the pause menu: a dimmed screen with Resume, Restart and Menu
 var _pause_title: Label  ## its heading, which says whether the race has really stopped
@@ -501,18 +506,19 @@ func _build_ui() -> void:
 			_touch_options.append(option)
 		_layout_touch()
 
-	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
+	# Friend rooms: one player creates a room, on the same Wi-Fi or on the game server, and the rest join with its code.
 	_rooms = VBoxContainer.new()
-	_rooms.visible = _server != ""
+	_rooms.visible = _wifi or _server != ""
 	column.add_child(_rooms)
-	var head := Label.new()
-	head.text = "Play with friends"
-	head.add_theme_color_override("font_color", Color("3a2a1a"))
-	_rooms.add_child(head)
+	_rooms_head = Label.new()
+	_rooms_head.add_theme_color_override("font_color", Color("3a2a1a"))
+	_rooms.add_child(_rooms_head)
 	var friends := HBoxContainer.new()
 	friends.add_theme_constant_override("separation", 8)
 	_rooms.add_child(friends)
-	_create = _button("Create room")
+	_create_wifi = _button("Create Wi-Fi room")
+	_create_wifi.pressed.connect(func() -> void: _enter_room("", true))
+	_create = _button("Create online room" if _wifi else "Create room")
 	_create.pressed.connect(func() -> void: _enter_room(""))
 	_join = _button("Join room")
 	_join.pressed.connect(func() -> void:
@@ -523,7 +529,7 @@ func _build_ui() -> void:
 	_leave.pressed.connect(func() -> void:
 		net.leave()
 		net_room())
-	for b in [_create, _join, _leave]:
+	for b in [_create_wifi, _create, _join, _leave]:
 		b.custom_minimum_size.y = 52
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		friends.add_child(b)
@@ -532,6 +538,7 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_color", Color("b23c17"))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rooms.add_child(_status)
+	net_room()
 	# Results: the standings, then Race again or Menu.
 	_results = PanelContainer.new()
 	_results.add_theme_stylebox_override("panel", _box())
@@ -549,16 +556,16 @@ func _build_ui() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	list.add_child(row)
-	var again := _button("Race again", Color("ffb347"))
-	again.pressed.connect(func() -> void:
+	_again = _button("Race again", Color("ffb347"))
+	_again.pressed.connect(func() -> void:
 		if net.room.size() == 0:
 			start_race(race.trial)
 		else:
 			show_menu())  # in a room, the host starts the next race from the menu
-	row.add_child(again)
-	var back := _button("Menu")
-	back.pressed.connect(show_menu)
-	row.add_child(back)
+	row.add_child(_again)
+	_back = _button("Menu")
+	_back.pressed.connect(show_menu)
+	row.add_child(_back)
 	_build_pause(layer)
 	_build_pad(layer)
 	_turn_phone = _cover(layer, Color("282338"))
@@ -661,7 +668,7 @@ func _escape() -> Shortcut:
 
 ## Opens or closes the pause menu. A solo race stops (sound included); a friend-room race cannot, so it carries on behind.
 func _set_paused(on: bool) -> void:
-	var online: bool = race != null and not race.authority
+	var online := _shared()  # whether others are in this race
 	get_tree().paused = on and not online
 	_pause_panel.visible = on
 	_pause_button.visible = race != null and not on
@@ -671,9 +678,14 @@ func _set_paused(on: bool) -> void:
 	_reset_touch()  # a finger lifted while paused is never reported
 
 
+## Whether other people are in the race on screen, so it cannot be stopped or restarted from here.
+func _shared() -> bool:
+	return race != null and (not race.authority or net.is_server)
+
+
 func _quit_race() -> void:
-	if not race.authority:
-		net.leave()  # the server hands the kart to a bot, so the others can still finish
+	if _shared():
+		net.leave()  # the kart is handed to a bot, so the others can still finish; if this phone is the host, the room closes
 		net_room()
 	show_menu()
 
@@ -686,7 +698,7 @@ func _check_upright() -> void:
 		get_viewport().mesh_lod_threshold = maxf(1.0, mini(pixels.x, pixels.y) / PHONE_DETAIL)
 	var size := get_viewport().get_visible_rect().size
 	_turn_phone.visible = _touch and size.y >= size.x * UPRIGHT_FROM
-	if _turn_phone.visible and race and race.authority and kart.finish_time < 0.0:
+	if _turn_phone.visible and race and not _shared() and kart.finish_time < 0.0:
 		_set_paused(true)
 
 
@@ -792,22 +804,36 @@ func _net_selftest() -> void:
 
 # ---- Multiplayer (called by net.gd) ----
 
-func _enter_room(code: String) -> void:
-	_status.text = "Connecting. The first room of the day can take a minute to open."
-	_create.disabled = true
-	_join.disabled = true
-	net.enter(_server, code, choice.cat, choice.kart)
+## Creates a room (code "") or joins one.
+##   on_wifi - create it on this phone, for others on the same Wi-Fi; when joining, the code's first letter tells
+func _enter_room(code: String, on_wifi := false) -> void:
+	on_wifi = on_wifi or code.to_upper().begins_with(Net.Wifi.LETTER)
+	if on_wifi and not _wifi:
+		net_error("Wi-Fi rooms only work in the web version of the game.")
+		return
+	if not on_wifi and _server == "":
+		net_error("No room with that code.")
+		return
+	_status.text = "Connecting..." if on_wifi else "Connecting. The first room of the day can take a minute to open."
+	for b in [_go, _trial_button, _create_wifi, _create, _join]:
+		b.disabled = true
+	if on_wifi:
+		net.wifi.enter(code.to_upper(), choice.cat, choice.kart)
+	else:
+		net.enter(_server, code, choice.cat, choice.kart)
 
 
 ## The room changed (or was left): show who is in it and what the main button does.
 func net_room() -> void:
 	var alone: bool = net.room.is_empty()
 	_trial_button.visible = alone
-	_create.visible = alone
+	_create_wifi.visible = alone and _wifi
+	_create.visible = alone and _server != ""
 	_join.visible = alone
-	_create.disabled = false
-	_join.disabled = false
+	for b in [_trial_button, _create_wifi, _create, _join]:
+		b.disabled = false
 	_leave.visible = not alone
+	_rooms_head.text = "This phone runs the race, so keep the game open" if net.is_server else "Play with friends"
 	if net.room.size() == 0:
 		_status.text = ""
 		_go.text = "Race!"
@@ -819,13 +845,13 @@ func net_room() -> void:
 
 
 func net_error(text: String) -> void:
-	if race and not race.authority:
+	if _shared():
 		show_menu()
 	net_room()
 	_status.text = text
 
 
-## The server started the room's race.
+## The room's race has started. On the host's phone of a Wi-Fi room this is the race the others follow.
 func net_start(track_id: String, drivers: Array, seat: int) -> void:
 	choice.track = track_id
 	_clear_race()
@@ -834,7 +860,7 @@ func net_start(track_id: String, drivers: Array, seat: int) -> void:
 	race.set_script(Race)
 	add_child(race)
 	race.setup_drivers(track, drivers, seat)
-	race.authority = false
+	race.authority = net.is_server
 	kart = race.karts[seat]
 	_sound.select_engine(kart.profile.get("engine",""))
 	_map.race = race
@@ -1235,6 +1261,10 @@ func _race_frame(dt: float) -> void:
 	_results.visible = finished and since > C.RESULTS_DELAY
 	_touch_ui.visible = _touch and not _results.visible
 	if _results.visible:
+		var hold: bool = net.is_server and not race.over  # on the host's phone, leaving now would end the race for the others
+		_again.disabled = hold
+		_back.disabled = hold
+		_again.text = "Waiting for the others" if hold else "Race again"
 		var lines := ["Finish!" if home else "Race over", ""]
 		for k in race.order:
 			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else ("did not finish" if race.over else "...")])

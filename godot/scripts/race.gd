@@ -33,7 +33,7 @@ var me := 0  ## which kart this machine's player drives, or -1 on the server
 ## True if this machine decides shared things (items, places, finishing): solo play and the server.
 ## A phone in a multiplayer race sets it false and follows the server's snapshots.
 var authority := true
-var over := false  ## phone side: the server has ended the race, so anyone without a time did not finish
+var over := false  ## in a friend room: the race has ended for everyone, so anyone without a time did not finish
 var item_requested := false  ## set when the player presses Item without authority; the network code asks the server and clears it
 var _next_id := 1  ## id the next loose item will get
 var _item_was_down := false  ## whether the player's Item button was held last step, to act once per press
