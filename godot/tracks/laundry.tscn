@@ -89,10 +89,10 @@ script = ExtResource("feature")
 kind = 0
 
 [node name="Tunnel1" type="Marker3D" parent="Features"]
-position = Vector3(-105.466, 0, -267.977)
+position = Vector3(-151.6, 0, -249.7)
 script = ExtResource("feature")
 kind = 2
-length = 18
+length = 17
 
 [node name="TreatBags1" type="Marker3D" parent="Features"]
 position = Vector3(-113.449, 0, -267.649)

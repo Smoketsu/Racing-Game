@@ -379,7 +379,7 @@ static func flyover(track, st: SurfaceTool, b: Dictionary, near: float, far: flo
 		_beam(st, a, d, forward, 2.6, 1.12, INK)
 		_beam(st, a-Vector3.UP*.31, d-Vector3.UP*.31, forward, 2.68, .25, pink)
 		for top in [a,d]:
-			var post: Vector3 = top - Vector3.UP * maxf(top.y, .5)
+			var post: Vector3 = top - Vector3.UP * maxf(top.y-track.floor_at(top.x,top.z), .5)
 			_beam(st, top+left*1.2, top-left*1.2, forward, 2.4, top.y-post.y, INK)
 			_beam(st, top+left*1.26-Vector3.UP*2.6, top-left*1.26-Vector3.UP*2.6, forward, 2.52, .74, pink)
 

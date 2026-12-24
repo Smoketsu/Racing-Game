@@ -22,29 +22,29 @@ const DISC := 5.0  ## radius of the pieces standing along a skyway (m)
 ## What each room calls its set pieces, and the colours they share.
 ##   launch - the word over the first shortcut's launcher; sign: height of that board (m), or above the
 ##            tube's crown for the three rooms whose shortcut is a tube
-##   tunnel - the name over the main tunnel's mouth ("" where room_art.gd already names it); mouth: its height (m)
+##   tunnel - the name over the main tunnel's mouth (only where room_art.gd builds one); mouth: its height (m)
 ##   wall   - main structure colour; trim: edges and bands
 ##   pair   - two contrasting glazes: jump rings, stacks and toys alternate between them
 const ROOMS := {
-	"living": {"launch":"BOING!","sign":15.0,"tunnel":"","mouth":0.0,
+	"living": {"launch":"BOING!","sign":15.0,
 		"wall":Color("8a4b35"),"trim":Color("ffcb6a"),"pair":[Color("ff7a9c"),Color("3fc7b8")]},
 	"bath": {"launch":"SQUEAK!","sign":2.4,"tunnel":"BATH TIME","mouth":23.4,
 		"wall":Color("2f8fb5"),"trim":Color("fff3cf"),"pair":[Color("ff5d6c"),Color("ffc93c")]},
-	"backyard": {"launch":"FETCH!","sign":15.0,"tunnel":"GARDEN WALK","mouth":24.5,
+	"backyard": {"launch":"FETCH!","sign":15.0,
 		"wall":Color("4b8b4a"),"trim":Color("fff3cf"),"pair":[Color("ffc52e"),Color("ff7fb0")]},
-	"bedroom": {"launch":"FLUMP!","sign":15.0,"tunnel":"SLEEPY HOLLOW","mouth":21.6,
+	"bedroom": {"launch":"FLUMP!","sign":15.0,
 		"wall":Color("6b4fb0"),"trim":Color("ffd35c"),"pair":[Color("2f3f86"),Color("9b4fc0")]},
 	"attic": {"launch":"BOO!","sign":27.2,"tunnel":"THE RAFTERS","mouth":21.6,
 		"wall":Color("7a4a30"),"trim":Color("e2ab4d"),"pair":[Color("8c5535"),Color("4a7c7a")]},
-	"cafe": {"launch":"ONE LUMP!","sign":17.9,"tunnel":"","mouth":0.0,
+	"cafe": {"launch":"ONE LUMP!","sign":17.9,
 		"wall":Color("8c4a3a"),"trim":Color("fff3cf"),"pair":[Color("ff8fb5"),Color("8fd6b0")]},
-	"vet": {"launch":"TAKE TWO!","sign":14.7,"tunnel":"","mouth":0.0,
+	"vet": {"launch":"TAKE TWO!","sign":14.7,
 		"wall":Color("3f8f99"),"trim":Color("fff3cf"),"pair":[Color("ef464b"),Color("39b7c4")]},
-	"laundry": {"launch":"ODD SOCKS!","sign":2.4,"tunnel":"RINSE CYCLE","mouth":23.4,
+	"laundry": {"launch":"ODD SOCKS!","sign":2.4,
 		"wall":Color("56658d"),"trim":Color("ffd35c"),"pair":[Color("5fb7f2"),Color("ff8a6b")]},
-	"petstore": {"launch":"SPLOOSH!","sign":14.7,"tunnel":"DEEP END","mouth":23.4,
+	"petstore": {"launch":"SPLOOSH!","sign":14.7,
 		"wall":Color("0b7f9c"),"trim":Color("ffcb3d"),"pair":[Color("ff8b3d"),Color("35c9a5")]},
-	"salon": {"launch":"POOF!","sign":2.4,"tunnel":"BLOWOUT","mouth":26.0,
+	"salon": {"launch":"POOF!","sign":2.4,
 		"wall":Color("a83f78"),"trim":Color("ffe0ef"),"pair":[Color("ff5fa2"),Color("8f6bff")]},
 	"alley": {"launch":"SCRAM!","sign":25.0,"tunnel":"NIGHT MARKET","mouth":21.0,
 		"wall":Color("3a2f55"),"trim":Color("54ffdf"),"pair":[Color("ff4f87"),Color("33e0ff")]},
@@ -750,7 +750,7 @@ func _gallery(g: Dictionary) -> void:
 	super._gallery(g)
 	var w: float = t.width*.5+C.OFFROAD_MARGIN
 	_at(t.samples[g.index])
-	if look.tunnel != "":
+	if look.has("tunnel"):
 		_board(look.tunnel,look.mouth,-2.6,4.4)
 	# Bumpers in the room's colours pick out both edges of the mouth.
 	for side in [-1,1]:

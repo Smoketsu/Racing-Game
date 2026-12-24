@@ -27,8 +27,9 @@ func build(track, surface: SurfaceTool, nodes: Array[Node3D]) -> void:
 	extras = nodes
 	ink = t.road_color.darkened(.47)
 	accent = t.accent_color
-	for tunnel in t.tunnels:
-		_gallery(tunnel)
+	if not t.room_id in preload("res://scripts/house.gd").THROUGH:
+		for tunnel in t.tunnels:
+			_gallery(tunnel)
 	for i in t.branches.size():
 		var b: Dictionary = t.branches[i]
 		_fork(b, i)
@@ -307,76 +308,35 @@ func _gallery(g: Dictionary) -> void:
 		var end: bool = i == 0 or i == g.length-1
 		_at(a)
 		match t.room_id:
-			"kitchen","cafe":
-				# Baking rack with live bands of heat, or striped café awning.
-				var ovens: bool = t.room_id=="kitchen"
-				var stripe := (Color("532c42") if ovens else RED) if i%4<2 else (Color("6e3950") if ovens else CREAM)
-				_strip(a,d,Vector2(-w,21),Vector2(w,21),stripe)
+			"kitchen":  # baking rack with live bands of heat
+				_strip(a,d,Vector2(-w,21),Vector2(w,21),Color("532c42") if i%4<2 else Color("6e3950"))
 				for side in [-1,1]:
-					if ovens:
-						_strip(a,d,Vector2(side*w,0),Vector2(side*w,21),ink)
-						for y in [4,9,14,19]:
-							_strip(a,d,Vector2(side*(w-.5),y),Vector2(side*(w-.5),y+1),GOLD if i%2 else RED)
-					elif i%3==0:
-						_box(side*w,10,0,1.4,22,1.4,wood)
+					_strip(a,d,Vector2(side*w,0),Vector2(side*w,21),ink)
+					for y in [4,9,14,19]:
+						_strip(a,d,Vector2(side*(w-.5),y),Vector2(side*(w-.5),y+1),GOLD if i%2 else RED)
 				if i%4 == 0:
-					_box(0,20,0,w*2,1,1,GOLD if ovens else wood)
+					_box(0,20,0,w*2,1,1,GOLD)
 				if end:
 					_box(0,24,0,2*w+6,9,3,ink)
-					_label("BROIL" if ovens else "PATISSERIE",_v(0,24,-1.7),5)
-			"living":
-				if i%6 == 0:
-					_box(0,22,0,w*2+9,8,4,ink)
-					_box(0,18,0,w*2,1,4,MINT)
-					for side in [-1,1]:
-						_box(side*w,10,0,6,23,4,ink)
-						for y in [6,12,18]:
-							_ring(side*w,y,-2.1,1.8,1.8,accent)
-					_label("PLAY  %02d" % (i/6+1),_v(0,22,-2.1),3.8)
-			"bath","petstore","laundry":
-				var washer: bool = t.room_id=="laundry"
+					_label("BROIL",_v(0,24,-1.7),5)
+			"bath":
 				for k in 18:
 					var u := k*PI/18
 					var v := (k+1)*PI/18
-					var col := sea.lightened(.05*(k%5)) if not washer else Color("56658d").lightened(.08*(k%3))
+					var col := sea.lightened(.05*(k%5))
 					if end or i%6==0:
 						col = ink if i%2==0 else accent
-					if k in [3,14] or (washer and (i+k)%7==0):
-						col = CREAM if washer else MINT
+					if k in [3,14]:
+						col = MINT
 					_strip(a,d,Vector2(w*cos(u),1+20*sin(u)),Vector2(w*cos(v),1+20*sin(v)),col)
-				if i%4==0:
-					var side := -1 if i%8 else 1
-					if t.room_id=="petstore":
-						_fish(side*(w-9),10,-.5)
-			"bedroom","attic","alley","backyard":
-				var fort: bool = t.room_id=="bedroom"
+			"attic","alley":
 				var timber := wood if t.room_id!="alley" else INK
-				if fort or t.room_id=="attic":
+				if t.room_id=="attic":
 					for side in [-1,1]:
-						_strip(a,d,Vector2(side*w,14),Vector2(0,29),accent if fort and i%4<2 else (Color("754988") if fort else wood.darkened(.32)))
+						_strip(a,d,Vector2(side*w,14),Vector2(0,29),wood.darkened(.32))
 				if i%4==0:
 					for side in [-1,1]:
 						_box(side*w,8,0,3,18,3,timber)
 					_box(0,16,0,2*w+5,2,3,timber)
 					for k in range(-3,4):
 						_ring(k*6,14,-.6,1.05,1.05,GOLD if k%2 else accent)
-					if t.room_id=="backyard":
-						_box(0,19,0,2*w+2,4,3,Color("53974c"))
-			"vet":
-				if i%6==0:
-					_box(0,22,0,w*2+10,8,8,CREAM)
-					_box(0,18,0,w*2,1,8,MINT)
-					for side in [-1,1]:
-						_box(side*w,10,0,9,24,8,CREAM)
-						_box(side*w,11,-4.1,7,2,.3,RED)
-						_box(side*w,11,-4.1,2,7,.3,RED)
-					_box(0,22,-4.1,26,6,.4,ink)
-					_label("SCAN %d" % (1+i/6),_v(0,22,-4.5),3.4)
-			"salon":
-				if i%6 == 0:
-					_box(0,26,0,2*w+10,6,4,accent)
-					for k in range(-7,8):
-						_box(k*4.6,21,0,2,9,3,accent)
-						_ring(k*4.6,16.5,-1.55,1,1,CREAM)
-					for side in [-1,1]:
-						_box(side*w,12,0,3,25,3,accent)
