@@ -172,7 +172,7 @@ gold hops 20 m, so two karts fit side by side with room to pass.
 - **Launcher.** The red spring plate just past the mint shortcut's landmark throws you
   between two bouncing toys. Drive either side of the plate to stay on the ground.
 - **Hop lane.** The gold shortcut runs through a dressed interior named on its sign.
-- **Skyway, main tunnel and start straight** each have their own scenery.
+- **Main tunnel and start straight** each have their own scenery.
 
 | Course | Launcher | Hop lane | Start straight |
 |---|---|---|---|
@@ -187,6 +187,31 @@ gold hops 20 m, so two karts fit side by side with room to pass.
 | Aquarium Dash | Goldfish | Clear tubing | Fish dinners |
 | Blowout Boulevard | Hairspray | Nail polish | Hair rollers |
 | Midnight Alley | Fish bones | Fish stalls and awnings | Old tyres |
+
+### Each course is a real room
+
+`scripts/house.gd` furnishes the rooms. Furniture is fitted along the walls, where it would be
+in a real room, and each loop has one arrangement in the middle. Nothing else stands about.
+
+| Course | Along the walls | Inside the loop |
+|---|---|---|
+| Kitchen | Worktops, cooker, sink, fridge, plate racks | Tea tray |
+| Living room | Fireplace, bookcases, television, window seat | Sofa, coffee table, rug |
+| Bathroom | Basins and mirror, toilet, shower rail, towels | Bath water and ducks |
+| Bedroom | Headboard and pillows, desk, wardrobe, toy shelves | Teddy bear |
+| Attic | Rafters, storage boxes, bookcase, old armchair | Rocking horse |
+| Backyard | Fence, house, shed, trees, flower beds | Pond and kennel |
+| Cafe | Counter, menu, shopfront, benches | One laid table |
+| Vet | Reception, waiting seats, pharmacy, kennels | Examination table |
+| Laundry | Washers, folding counter, vending machines | Ironing board and baskets |
+| Pet store | Fish tanks, food shelves, bird cages, till | Cat tree and beds |
+| Salon | Mirrors, basins, dryers, reception | Barber chair |
+| Alley | Brick houses, shops, fire escapes, city skyline | Bins and boxes |
+
+To change a room, edit its function, for example `_kitchen()`. `_face("N")` moves the frame to a
+wall and `_spot(x, z, turn)` to the floor. In a frame, `x` runs along the wall from its middle,
+`y` is up from the floor and `z` comes out into the room, all in metres. Every shape takes its
+position first, then its size (`w` wide, `h` high, `d` deep), then `col`, its colour.
 
 ### Things that move and change
 
@@ -252,9 +277,9 @@ Open a scene in `tracks/`, for example `tracks/kitchen.tscn`.
   Color, Shoulder Color, Ground Color, Sky Color and Ground Margin (how far the floor
   reaches past the track).
 - **Banking** is automatic: any tight, sustained turn tilts, outside edge up.
-- **Furniture.** Everything under `Scenery` is an ordinary node: select it and move,
-  turn or scale it. To add a model, drag a `.glb` from `models/` into the 3D view.
-  The room's walls are under `Room`.
+- **Furniture.** `scripts/house.gd` places each room's furniture against the walls under `Room`,
+  so it follows a wall you move. To add a model by hand, drag a `.glb` from `models/` onto
+  `Scenery`, then move, turn or scale it.
 - **Jumps, Treat Strips and tunnels** are the markers under `Features`. Drag one along
   the road and it snaps to the nearest point of the track; the road rebuilds. A jump makes
   the road rise to the launch strip and stay solid through the ring. A Treat Strip sits where
@@ -310,11 +335,12 @@ triangle continuity and low-speed landings.
 | `scripts/floor.gdshader` | The floor's pattern. |
 | `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
 | `tracks/*.tscn` | The twelve editable courses. These scenes are the source of truth for Godot. |
-| `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate, flags and themed props. |
+| `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate and flags. |
+| `scripts/house.gd` | The furniture of every room. |
 | `scripts/crowd.gdshader` | Makes each cat in the crowd hop at its own moment. |
 | `scripts/tarmac.gdshader`, `strip.gdshader`, `hazard.gdshader`, `toy.gdshader` | Track and model materials for the compatibility renderer. |
 | `scripts/kitchen_art.gd` | Kitchen appliances, crockery, doughnut jumps and animated toast. |
-| `scripts/showpiece_art.gd` | Jump rings, launchers, hop lanes, skyway scenery and start stacks for the other eleven rooms. |
+| `scripts/showpiece_art.gd` | Jump rings, launchers, hop lanes and start stacks for the other eleven rooms. |
 | `scripts/launch_meter.gd` | Countdown timing and launch feedback. |
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
 | `scripts/passing.gd` | Drafting, lane changes and clean passes for players and bots. |

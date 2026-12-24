@@ -56,8 +56,6 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 @export var ground_margin := 300.0:
 	set(v): ground_margin = v; _queue()
 
-## The two models that stand along skyway shelves: file names in res://models without "prop-" and ".glb".
-@export var shelf_props: Array[String] = []
 ## Inlay colour along the landing straights (kept under its original scene key).
 @export var gap_color := Color("4fc3f7"):
 	set(v): gap_color = v; _queue()
@@ -484,7 +482,7 @@ func _mesh() -> void:
 			extras.append(leg)
 	_mask = []
 	toast_props.clear()
-	if toaster >= 0 and preload("res://scripts/room_art.gd").THEMES.has(room_id):
+	if toaster >= 0 and room_id != "":
 		art().build(self,st,extras)
 	# Start / finish: a checkered line two squares deep.
 	var squares := int(round(width / (C.SAMPLE_SPACING / 2.0)))
@@ -540,7 +538,7 @@ func _mesh() -> void:
 		slice.material_override = look
 	add_child(built)  # no owner is set, so the editor does not save it into the scene file
 	Art.deck(self, roads, built)
-	Art.dress(self, built, roads)
+	preload("res://scripts/house.gd").new().build(self, built, look)
 	Art.crowd(self, built)
 	for j in jumps:
 		Art.strip(self, built, samples, j, C.RAMP_SAMPLES, wall, Color("ff8b31"))

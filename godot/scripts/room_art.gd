@@ -10,21 +10,6 @@ const CREAM := Color("fff3cf")
 const MINT := Color("54ffdf")
 const GOLD := Color("ffbd37")
 const RED := Color("ef464b")
-# The three silhouettes used on the main road, split island and jump respectively.
-const THEMES := {
-	"kitchen": ["kettle","toaster","burner"],
-	"living": ["tv","couch","yarnbasket"],
-	"bath": ["faucet","soap","rubberduck"],
-	"bedroom": ["teddy","pillow","slipper"],
-	"cafe": ["espresso","coffeecup","cupcake"],
-	"backyard": ["wateringcan","doghouse","flowerpot"],
-	"attic": ["rockinghorse","oldtrunk","boxstack"],
-	"laundry": ["washer","detergent","sock"],
-	"petstore": ["fishbowl","aquarium","kibblebag"],
-	"vet": ["pillbottle","carrier","syringe"],
-	"salon": ["hairbrush","shampoo","hairdryer"],
-	"alley": ["streetlamp","dumpster","trashcan"]
-}
 var t
 var st: SurfaceTool
 var extras: Array[Node3D]
@@ -34,18 +19,14 @@ var ahead: Vector3
 var up := Vector3.UP
 var ink: Color
 var accent: Color
-var theme: Array
 
 
 func build(track, surface: SurfaceTool, nodes: Array[Node3D]) -> void:
-	if not THEMES.has(track.room_id):
-		return
 	t = track
 	st = surface
 	extras = nodes
 	ink = t.road_color.darkened(.47)
 	accent = t.accent_color
-	theme = THEMES[t.room_id]
 	for tunnel in t.tunnels:
 		_gallery(tunnel)
 	for i in t.branches.size():
@@ -53,7 +34,6 @@ func build(track, surface: SurfaceTool, nodes: Array[Node3D]) -> void:
 		_fork(b, i)
 		if b.lift > 0.0:
 			continue
-		_island(b, theme[1] if i == 0 else theme[0])
 		if i == 0:
 			_passage(b)
 		else:
@@ -132,10 +112,6 @@ func _jump(j: int) -> void:
 				_box(x,2.1,0,.58,4.2,.58,INK)
 				_box(x,4.35,0,1.1,1.1,1.1,GOLD)
 	_at(t.samples[j+C.RAMP_SAMPLES+C.RUNWAY_SAMPLES/2])
-	for side in [-1,1]:
-		var x: float = side*(half+C.OFFROAD_MARGIN+5)
-		_box(x,.25,0,10,.55,10,ink)
-		_prop(theme[2],9.5,_v(x,.52),-ahead)
 
 
 func _fork(b: Dictionary, i: int) -> void:
@@ -169,36 +145,9 @@ func _fork(b: Dictionary, i: int) -> void:
 			Art.quad(st,tip,tip-f*1.24,wing,wing-f*1.24,tint)
 
 
-# Put a full-size room object in the wedge *between* the racing lines.
-func _island(b: Dictionary, id: String) -> void:
-	var s: Dictionary = b.samples[b.samples.size()/2]
-	var main: Dictionary = t.samples[t._nearest_main(s.x,s.z,-1)[0]]
-	var center: Vector3 = t.point(s,0).lerp(t.point(main,0),.42)
-	var free := INF
-	for road in [t.samples,b.samples]:
-		var wall: float = t.width*.5 + C.OFFROAD_MARGIN if road.size() == t.samples.size() else b.width*.5+b.margin
-		for r in road:
-			free = minf(free,Vector2(r.x-center.x,r.z-center.z).length()-wall)
-	if free < 6:
-		return
-	_at(s)
-	origin = center
-	var w := minf(38.0, free*1.32)
-	_box(0,-center.y*.5,0,w,center.y,w,ink)
-	_box(0,.14,0,w+.4,.45,w+.4,accent)
-	_prop(id,w,center+up*.4,-ahead)
-
-
-func _launch_lane(b: Dictionary) -> void:
-	if b.pad < 0:
-		return
-	# Alternating markers frame the optional hop. The landing is wider than the pad.
-	for k in [-9,-3,5,11]:
-		_at(b.samples[b.pad+k])
-		var side := -1 if k in [-9,5] else 1
-		var x: float = side*(b.width*.5+b.margin+3.0)
-		_prop(theme[2],5.5,_v(x,0.0),-ahead)
-		_box(x,.18,0,5.7,.36,5.7,GOLD)
+## The hop shortcut. Each room dresses its own (see showpiece_art.gd and kitchen_art.gd).
+func _launch_lane(_b: Dictionary) -> void:
+	pass
 
 
 # Build a short cut THROUGH a room object. The interior is lofted along the
@@ -261,7 +210,6 @@ func _passage(b: Dictionary) -> void:
 			for i in [-1,0,1]:
 				_box(i*w*.81,21,4,w*.79,10,12,Color("db7891"))
 				_ring(i*w*.81,21,-2.1,1,1,base)
-			_prop("yarnbasket",12,_v(-9,26,4),-ahead)
 		"backyard","bedroom":
 			var roof := RED if t.room_id=="backyard" else Color("aa77ea")
 			for h in [-1,1]:
@@ -371,7 +319,6 @@ func _gallery(g: Dictionary) -> void:
 							_strip(a,d,Vector2(side*(w-.5),y),Vector2(side*(w-.5),y+1),GOLD if i%2 else RED)
 					elif i%3==0:
 						_box(side*w,10,0,1.4,22,1.4,wood)
-						_prop("cupcake",8,_v(side*(w-3),0),-ahead)
 				if i%4 == 0:
 					_box(0,20,0,w*2,1,1,GOLD if ovens else wood)
 				if end:
@@ -401,10 +348,6 @@ func _gallery(g: Dictionary) -> void:
 					var side := -1 if i%8 else 1
 					if t.room_id=="petstore":
 						_fish(side*(w-9),10,-.5)
-					elif not washer:
-						_prop("rubberduck",11,_v(side*(w-3),0),-ahead)
-					else:
-						_prop("sock",9,_v(side*(w-3),0),-ahead)
 			"bedroom","attic","alley","backyard":
 				var fort: bool = t.room_id=="bedroom"
 				var timber := wood if t.room_id!="alley" else INK
@@ -414,12 +357,6 @@ func _gallery(g: Dictionary) -> void:
 				if i%4==0:
 					for side in [-1,1]:
 						_box(side*w,8,0,3,18,3,timber)
-						if fort:
-							_prop("pillow",12,_v(side*(w-3),0),-ahead)
-						if t.room_id=="backyard":
-							_prop("flowerpot",14,_v(side*(w-3),0),-ahead)
-						if t.room_id=="alley":
-							_prop("trashcan",10,_v(side*(w-3),0),-ahead)
 					_box(0,16,0,2*w+5,2,3,timber)
 					for k in range(-3,4):
 						_ring(k*6,14,-.6,1.05,1.05,GOLD if k%2 else accent)
@@ -443,7 +380,3 @@ func _gallery(g: Dictionary) -> void:
 						_ring(k*4.6,16.5,-1.55,1,1,CREAM)
 					for side in [-1,1]:
 						_box(side*w,12,0,3,25,3,accent)
-						_prop("hairdryer",12,_v(side*(w-3),0),-across*side)
-	_at(t.samples[g.index])
-	for side in [-1,1]:
-		_prop(theme[0],24,_v(side*(w+13),0,3),-ahead)
