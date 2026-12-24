@@ -10,6 +10,8 @@ enum Kind {
 	TREAT_BAGS,  ## a row of four item pick-ups across the road
 	MOVER,  ## a hazard object on the road: it can sit still, travel round the lap, or swing from side to side
 	ZONE,  ## a hazard stretch of road, `length` samples long, that changes how karts in it drive
+	SPRING,  ## a red pad that throws a kart up for a trick; where the marker sits across the road is where it is
+	FINAL_STRIP,  ## a Treat Strip that only appears, for each racer, on the last lap
 }
 
 @export var kind := Kind.JUMP:

@@ -188,6 +188,20 @@ gold hops 20 m, so two karts fit side by side with room to pass.
 | Blowout Boulevard | Hairspray | Nail polish | Hair rollers |
 | Midnight Alley | Fish bones | Fish stalls and awnings | Old tyres |
 
+### Things that move and change
+
+- **Spring pads.** Two red pads, one on each side of the road, make a slalom on the main road.
+  Every course has two slaloms. Each pad gives about a second of air: enough for one trick.
+- **Final-lap treats.** Violet Treat Strips, in chains of three, open for each racer when
+  they start their last lap. They stay closed in Time Trial so best laps stay comparable.
+- **A second kind of hazard.** Courses that only had moving objects gained a blinking zone,
+  and courses that only had zones gained a moving object.
+- **Crowds.** Cats cheer behind the barriers at the start and beside both landings.
+
+In the editor, spring pads and final-lap strips are markers under `Features` (kinds Spring and
+Final Strip). Where a marker sits across the road is where the pad goes. The jump height, launch
+speed and length are `SPRING_JUMP`, `SPRING_SPEED` and `SPRING_SAMPLES` in `config.gd`.
+
 The scenery is drawn in code by `showpiece_art.gd`. Its `ROOMS` table holds each room's
 sign text and colours, with a comment for every field. After moving a road or a set piece run
 `clearance_test.gd`. Name one or more courses after `--` to check only those.
@@ -296,6 +310,7 @@ triangle continuity and low-speed landings.
 | `scripts/main.gd` | The game: menu, race camera, controls, HUD, results. |
 | `tracks/*.tscn` | The twelve editable courses. These scenes are the source of truth for Godot. |
 | `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate, flags and themed props. |
+| `scripts/crowd.gdshader` | Makes each cat in the crowd hop at its own moment. |
 | `scripts/tarmac.gdshader`, `strip.gdshader`, `hazard.gdshader`, `toy.gdshader` | Track and model materials for the compatibility renderer. |
 | `scripts/kitchen_art.gd` | Kitchen appliances, crockery, doughnut jumps and animated toast. |
 | `scripts/showpiece_art.gd` | Jump rings, launchers, hop lanes, skyway scenery and start stacks for the other eleven rooms. |
@@ -316,7 +331,7 @@ triangle continuity and low-speed landings.
 | `tests/drive_test.gd` | Checks drift payouts, tricks, the toaster, drafting, impacts and remote spins. |
 | `tests/surface_test.gd` | Checks pavement coverage, shortcut texture alignment, open borders and launches at 20 and 60 frames per second. |
 | `tests/clearance_test.gd` | Fails if any scenery stands in the space karts drive through. |
-| `tests/tour_test.gd` | Checks spring-plate launches and rejoins, moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
+| `tests/tour_test.gd` | Checks spring-plate launches and rejoins, spring pads, final-lap strips, moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
 | `tests/pause_test.gd` | Checks pausing, resuming, restarting and leaving a race, and the upright-phone screen. |
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |

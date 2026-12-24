@@ -228,6 +228,96 @@ position = Vector3(278.636, 0, -313.717)
 script = ExtResource("feature")
 kind = 1
 
+[node name="Spring1" type="Marker3D" parent="Features"]
+position = Vector3(-98.520, 0, 326.278)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring2" type="Marker3D" parent="Features"]
+position = Vector3(-35.193, 0, 308.096)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring3" type="Marker3D" parent="Features"]
+position = Vector3(5.134, 0, -327.048)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring4" type="Marker3D" parent="Features"]
+position = Vector3(-56.979, 0, -302.809)
+script = ExtResource("feature")
+kind = 6
+
+[node name="FinalStrip1" type="Marker3D" parent="Features"]
+position = Vector3(-287.623, 0, -163.704)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip2" type="Marker3D" parent="Features"]
+position = Vector3(-258.505, 0, -144.837)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip3" type="Marker3D" parent="Features"]
+position = Vector3(-228.712, 0, -126.779)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip4" type="Marker3D" parent="Features"]
+position = Vector3(-151.901, 0, -330.082)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip5" type="Marker3D" parent="Features"]
+position = Vector3(-185.285, 0, -338.183)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip6" type="Marker3D" parent="Features"]
+position = Vector3(-218.311, 0, -347.984)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip7" type="Marker3D" parent="Features"]
+position = Vector3(-324.762, 0, 235.189)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip8" type="Marker3D" parent="Features"]
+position = Vector3(-309.572, 0, 265.935)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip9" type="Marker3D" parent="Features"]
+position = Vector3(-289.907, 0, 295.282)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip10" type="Marker3D" parent="Features"]
+position = Vector3(359.478, 0, -257.670)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip11" type="Marker3D" parent="Features"]
+position = Vector3(332.038, 0, -279.861)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip12" type="Marker3D" parent="Features"]
+position = Vector3(302.275, 0, -296.864)
+script = ExtResource("feature")
+kind = 7
+
+[node name="Extra1" type="Marker3D" parent="Features"]
+position = Vector3(-290.984, 0, 284.895)
+script = ExtResource("feature")
+kind = 4
+effect = "slip"
+model = "wateringcan"
+size = 6
+sweep = 9
+rate = 0.9
+
 [node name="Branches" type="Node3D" parent="."]
 
 [node name="Dog Door" type="Path3D" parent="Branches"]

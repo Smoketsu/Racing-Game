@@ -258,6 +258,101 @@ position = Vector3(427.037, 0, 116.434)
 script = ExtResource("feature")
 kind = 1
 
+[node name="Spring1" type="Marker3D" parent="Features"]
+position = Vector3(-34.181, 0, 187.307)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring2" type="Marker3D" parent="Features"]
+position = Vector3(22.082, 0, 221.367)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring3" type="Marker3D" parent="Features"]
+position = Vector3(58.345, 0, -94.284)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring4" type="Marker3D" parent="Features"]
+position = Vector3(-5.176, 0, -78.681)
+script = ExtResource("feature")
+kind = 6
+
+[node name="FinalStrip1" type="Marker3D" parent="Features"]
+position = Vector3(-74.627, 0, -41.931)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip2" type="Marker3D" parent="Features"]
+position = Vector3(-102.412, 0, -21.698)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip3" type="Marker3D" parent="Features"]
+position = Vector3(-129.085, 0, 0.545)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip4" type="Marker3D" parent="Features"]
+position = Vector3(-201.991, 0, 315.702)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip5" type="Marker3D" parent="Features"]
+position = Vector3(-175.979, 0, 290.859)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip6" type="Marker3D" parent="Features"]
+position = Vector3(-158.936, 0, 261.074)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip7" type="Marker3D" parent="Features"]
+position = Vector3(443.887, 0, 210.600)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip8" type="Marker3D" parent="Features"]
+position = Vector3(450.772, 0, 177.893)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip9" type="Marker3D" parent="Features"]
+position = Vector3(445.974, 0, 142.465)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip10" type="Marker3D" parent="Features"]
+position = Vector3(-393.911, 0, 60.444)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip11" type="Marker3D" parent="Features"]
+position = Vector3(-407.461, 0, 93.225)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip12" type="Marker3D" parent="Features"]
+position = Vector3(-412.336, 0, 126.652)
+script = ExtResource("feature")
+kind = 7
+
+[node name="Extra1" type="Marker3D" parent="Features"]
+position = Vector3(-178.505, 0, 49.867)
+script = ExtResource("feature")
+kind = 5
+length = 14
+effect = "startle"
+model = "carrier"
+size = 8
+color = Color(1, 0.45, 0.45, 1)
+period = 4
+on = 1.5
+grip = 1
+speed = 1
+push = 0
+
 [node name="Branches" type="Node3D" parent="."]
 
 [node name="Carrier Dash" type="Path3D" parent="Branches"]

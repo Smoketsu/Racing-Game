@@ -325,6 +325,101 @@ position = Vector3(-293.04, 0, -133.409)
 script = ExtResource("feature")
 kind = 1
 
+[node name="Spring1" type="Marker3D" parent="Features"]
+position = Vector3(-65.782, 0, 287.288)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring2" type="Marker3D" parent="Features"]
+position = Vector3(-128.025, 0, 266.468)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring3" type="Marker3D" parent="Features"]
+position = Vector3(182.613, 0, -120.702)
+script = ExtResource("feature")
+kind = 6
+
+[node name="Spring4" type="Marker3D" parent="Features"]
+position = Vector3(230.617, 0, -82.683)
+script = ExtResource("feature")
+kind = 6
+
+[node name="FinalStrip1" type="Marker3D" parent="Features"]
+position = Vector3(166.995, 0, -220.088)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip2" type="Marker3D" parent="Features"]
+position = Vector3(174.444, 0, -185.302)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip3" type="Marker3D" parent="Features"]
+position = Vector3(175.769, 0, -150.739)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip4" type="Marker3D" parent="Features"]
+position = Vector3(-201.286, 0, 203.184)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip5" type="Marker3D" parent="Features"]
+position = Vector3(-207.017, 0, 169.751)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip6" type="Marker3D" parent="Features"]
+position = Vector3(-209.521, 0, 135.229)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip7" type="Marker3D" parent="Features"]
+position = Vector3(57.127, 0, 242.539)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip8" type="Marker3D" parent="Features"]
+position = Vector3(25.037, 0, 257.354)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip9" type="Marker3D" parent="Features"]
+position = Vector3(-8.138, 0, 264.367)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip10" type="Marker3D" parent="Features"]
+position = Vector3(378.348, 0, 79.636)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip11" type="Marker3D" parent="Features"]
+position = Vector3(360.766, 0, 108.286)
+script = ExtResource("feature")
+kind = 7
+
+[node name="FinalStrip12" type="Marker3D" parent="Features"]
+position = Vector3(333.477, 0, 131.422)
+script = ExtResource("feature")
+kind = 7
+
+[node name="Extra1" type="Marker3D" parent="Features"]
+position = Vector3(-208.396, 0, 184.802)
+script = ExtResource("feature")
+kind = 5
+length = 14
+effect = "none"
+model = "espresso"
+size = 8
+color = Color(0.95, 0.93, 0.88, 1)
+period = 4
+on = 1.8
+grip = 1
+speed = 1
+push = 14
+
 [node name="Branches" type="Node3D" parent="."]
 
 [node name="Espresso Bar" type="Path3D" parent="Branches"]

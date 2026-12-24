@@ -83,6 +83,7 @@ var item_timer := 0.0  ## bots only: seconds until the held item is used
 var stun_time := 0.0  ## seconds left spun out (no steering, slowed)
 var slow_time := 0.0  ## seconds left slowed
 var slip_time := 0.0  ## seconds left with almost no grip
+var final_treats := true  ## whether the last lap opens the trail of extra Treat Strips for this kart (not in Time Trial)
 var safe_time := 0.0  ## seconds left during which track hazards leave this kart alone
 var shield_time := 0.0  ## seconds left on a Box Fort shield
 var laser_time := 0.0  ## seconds left chasing a Laser Pointer
@@ -495,6 +496,14 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			speed = maxf(42.0, speed)
 			ramped = true
 
+	# Spring pads on the main road: a short hop, long enough for one trick.
+	if on == null and y == 0.0 and vy == 0.0 and speed > 4.0 and sin(travel)*s.tx + cos(travel)*s.tz > .45:
+		for p in track.springs:
+			if track.in_zone(track_index, p.index, C.SPRING_SAMPLES) and absf(lateral - p.offset) < C.TOAST_HALF:
+				vy = C.SPRING_JUMP
+				speed = maxf(C.SPRING_SPEED, speed)
+				ramped = true
+
 	# Treat Strips: the main road's, or the one half way along a branch.
 	if y == 0.0:
 		if on:
@@ -506,6 +515,10 @@ func step(input: Dictionary, dt: float, race_time := 0.0) -> void:
 			for p in track.pads:
 				if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - track.pad_offset(p, race_time)) < C.PAD_WIDTH / 2.0:
 					_strip_boost(p.index)
+			if final_treats and progress >= (C.LAPS - 1) * track.samples.size():
+				for p in track.trail:
+					if track.in_zone(track_index, p.index, C.PAD_SAMPLES) and absf(lateral - p.offset) < C.PAD_WIDTH / 2.0:
+						_strip_boost(-2 - p.index)
 
 	if chain and (offroad or impact > 0 or (y == 0 and absf(lateral)>half)):
 		chain.clear()
