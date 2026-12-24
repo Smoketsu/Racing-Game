@@ -5,7 +5,7 @@ services:
   - type: web
     name: nardy-racing # becomes the address, with letters added if the name is taken
     runtime: docker
-    plan: starter # $7 a month: always awake, half a processor core; "free" sleeps after 15 quiet minutes and has a tenth of a core
+    plan: 0.5c-512mb # the $7 a month plan: always awake, half a processor core; "free" sleeps after 15 quiet minutes and has a tenth of a core
     region: virginia # the eastern United States
     branch: claude/awesome-hypatia-qxanl7 # the live branch: the server updates together with the website
     dockerfilePath: ./godot/Dockerfile
@@ -13,5 +13,5 @@ services:
     buildFilter:
       paths: [godot/**] # other changes do not restart the server
     envVars:
-      - key: MAX_ROOMS # most friend rooms open at once, as measured: 1 on the free plan, 6 on starter
+      - key: MAX_ROOMS # most friend rooms open at once, as measured: 1 on the free plan, 6 on this one
         value: "6"
