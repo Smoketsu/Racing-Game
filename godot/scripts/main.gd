@@ -16,6 +16,7 @@ extends Node3D
 ##                  file) or join the room in the file, race for a few seconds, write what this machine sees, and quit
 ##                  Add --kitchen to exercise the Kitchen bot roster instead of Laundry.
 ##   --server       run as the multiplayer server (use with --headless): see net.gd
+##   --address=X    use the friend-room server at X, e.g. ws://192.168.1.20:8090
 
 const C = preload("res://scripts/config.gd")
 const Race = preload("res://scripts/race.gd")
@@ -32,7 +33,7 @@ const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 var track  ## the track on screen (a track.gd node)
 var race  ## the race being run (a race.gd node), or null in the menu
 var kart  ## the player's kart in the race
-var choice := { "cat": "nardy", "kart": "box", "track": "kitchen", "server": "ws://localhost:8090" }  ## what the player picked in the menu
+var choice := { "cat": "nardy", "kart": "box", "track": "kitchen" }  ## what the player picked in the menu
 var net  ## multiplayer (a net.gd node, always named "Net" so both ends agree where it is)
 var _icons: Array = []  ## the held item's picture: one by the HUD text and one on the Item button
 var _lines: ColorRect  ## the anime speed-line overlay
@@ -60,8 +61,14 @@ const COURSES := {
 }
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
-var _address: LineEdit  ## the game server's address
-var _code: LineEdit  ## room code to join
+var _server := C.GAME_SERVER if OS.has_feature("web") else "ws://localhost:%d" % Net.PORT  ## the game server's address; --address= changes it, empty means there is none
+var _rooms: Control  ## the "Play with friends" part of the menu
+var _create: Button  ## starts a new room
+var _join: Button  ## opens the letter pad
+var _leave: Button  ## leaves the room
+var _pad: ColorRect  ## the letter pad a friend's room code is typed on; phones do not open their keyboard for a game
+var _pad_code: Label  ## the letters typed so far
+var _typed := ""  ## those letters
 var _preview  ## the kart shown on the start line behind the menu
 var _sound
 var _listen: Button
@@ -177,6 +184,9 @@ func _ready() -> void:
 		_sound.muted = saved.get_value("audio", "muted", false)
 	if not track_ids().has(choice.track):
 		choice.track = track_ids()[0]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--address="):
+			_server = arg.trim_prefix("--address=")
 	_build_ui()
 
 	var straight_in := ""
@@ -492,38 +502,36 @@ func _build_ui() -> void:
 		_layout_touch()
 
 	# Friend rooms: everyone connects to the same game server, one creates a room and the rest join with its code.
+	_rooms = VBoxContainer.new()
+	_rooms.visible = _server != ""
+	column.add_child(_rooms)
 	var head := Label.new()
 	head.text = "Play with friends"
 	head.add_theme_color_override("font_color", Color("3a2a1a"))
-	column.add_child(head)
-	_address = LineEdit.new()
-	_address.placeholder_text = "Game server, e.g. ws://192.168.1.20:8090"
-	_address.text = choice.get("server", "ws://localhost:%d" % Net.PORT)
-	column.add_child(_address)
+	_rooms.add_child(head)
 	var friends := HBoxContainer.new()
-	column.add_child(friends)
-	var create := _button("Create room")
-	create.pressed.connect(func() -> void: _enter_room(""))
-	friends.add_child(create)
-	_code = LineEdit.new()
-	_code.placeholder_text = "CODE"
-	_code.max_length = 4
-	_code.custom_minimum_size.x = 90
-	friends.add_child(_code)
-	var join := _button("Join room")
-	join.pressed.connect(func() -> void:
-		if _code.text.length() == 4:
-			_enter_room(_code.text))
-	friends.add_child(join)
-	var leave := _button("Leave")
-	leave.pressed.connect(func() -> void:
+	friends.add_theme_constant_override("separation", 8)
+	_rooms.add_child(friends)
+	_create = _button("Create room")
+	_create.pressed.connect(func() -> void: _enter_room(""))
+	_join = _button("Join room")
+	_join.pressed.connect(func() -> void:
+		_type("")
+		_pad.show())
+	_leave = _button("Leave room")
+	_leave.hide()
+	_leave.pressed.connect(func() -> void:
 		net.leave()
 		net_room())
-	friends.add_child(leave)
+	for b in [_create, _join, _leave]:
+		b.custom_minimum_size.y = 52
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		friends.add_child(b)
 	_status = Label.new()
+	_status.add_theme_font_size_override("font_size", 22)
 	_status.add_theme_color_override("font_color", Color("b23c17"))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_status)
+	_rooms.add_child(_status)
 	# Results: the standings, then Race again or Menu.
 	_results = PanelContainer.new()
 	_results.add_theme_stylebox_override("panel", _box())
@@ -552,6 +560,7 @@ func _build_ui() -> void:
 	back.pressed.connect(show_menu)
 	row.add_child(back)
 	_build_pause(layer)
+	_build_pad(layer)
 	_turn_phone = _cover(layer, Color("282338"))
 	var turn := _label(84, 0)  # an upright phone shows the 1280-wide layout at about a third of its size
 	turn.text = "Turn your phone sideways"
@@ -598,6 +607,47 @@ func _build_pause(layer: CanvasLayer) -> void:
 		b.custom_minimum_size = Vector2(340, 78)
 		b.add_theme_font_size_override("font_size", 30)
 		column.add_child(b)
+
+
+## The letter pad: the code so far, the letters codes are made of, then Delete and Cancel.
+func _build_pad(layer: CanvasLayer) -> void:
+	_pad = _cover(layer, Color(.1, .08, .14, .92))
+	var column: Node = _pad.get_child(0).get_child(0)
+	var heading := _label(30, 0)
+	heading.text = "Type your friend's room code"
+	_pad_code = _label(64, 0)
+	for line in [heading, _pad_code]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(line)
+	var keys := GridContainer.new()
+	keys.columns = 8
+	column.add_child(keys)
+	for letter in Net.CODE_LETTERS:
+		var key := _button(letter)
+		key.custom_minimum_size = Vector2(96, 84)
+		key.add_theme_font_size_override("font_size", 34)
+		key.pressed.connect(func() -> void: _type(_typed + letter))
+		keys.add_child(key)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var erase := _button("Delete")
+	erase.pressed.connect(func() -> void: _type(_typed.left(-1)))
+	var cancel := _button("Cancel")
+	cancel.pressed.connect(func() -> void: _pad.hide())
+	for b in [erase, cancel]:
+		b.custom_minimum_size.y = 72
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 28)
+		row.add_child(b)
+
+
+## Sets the typed code and shows it with a dash for each missing letter; the fourth letter joins the room.
+func _type(code: String) -> void:
+	_typed = code
+	_pad_code.text = " ".join((code + "____").left(4).split(""))
+	if code.length() == 4:
+		_pad.hide()
+		_enter_room(code)
 
 
 ## The Escape key, as a button shortcut.
@@ -696,7 +746,7 @@ func _choice_row(parent: Control, heading: String, key: String, ids: Array, desc
 		b.pressed.connect(func() -> void:
 			choice[key] = id
 			if net.room.size() > 0 and key != "track":
-				return  # cat and kart are fixed once in a room
+				net.srv_enter.rpc_id(1, "", choice.cat, choice.kart)  # tell the room
 			_save_choices()
 			show_menu())
 		flow.add_child(b)
@@ -743,21 +793,28 @@ func _net_selftest() -> void:
 # ---- Multiplayer (called by net.gd) ----
 
 func _enter_room(code: String) -> void:
-	choice.server = _address.text
-	_status.text = "Connecting..."
-	net.enter(_address.text, code, choice.cat, choice.kart)
+	_status.text = "Connecting. The first room of the day can take a minute to open."
+	_create.disabled = true
+	_join.disabled = true
+	net.enter(_server, code, choice.cat, choice.kart)
 
 
 ## The room changed (or was left): show who is in it and what the main button does.
 func net_room() -> void:
-	_trial_button.visible = net.room.is_empty()
+	var alone: bool = net.room.is_empty()
+	_trial_button.visible = alone
+	_create.visible = alone
+	_join.visible = alone
+	_create.disabled = false
+	_join.disabled = false
+	_leave.visible = not alone
 	if net.room.size() == 0:
 		_status.text = ""
 		_go.text = "Race!"
 		_go.disabled = false
 		return
-	_status.text = "Room %s: %s" % [net.room.code, ", ".join(net.room.players)]
-	_go.text = "Start race" if net.room.you == 0 else "Waiting for the host to start"
+	_status.text = "Room code  %s    •    %d of %d here: %s" % [net.room.code, net.room.players.size(), C.MAX_PLAYERS, ", ".join(net.room.players)]
+	_go.text = "Race in progress" if net.room.racing else ("Start race" if net.room.you == 0 else "Waiting for the host")
 	_go.disabled = net.room.you != 0 or net.room.racing
 
 
@@ -1010,8 +1067,9 @@ func _race_frame(dt: float) -> void:
 	race.draw(dt)
 	_show_rival()
 	var counting: bool = race.countdown > 0.0
-	var finished: bool = kart.finish_time >= 0.0
-	var since: float = race.time - kart.finish_time if finished else 0.0  # seconds since the player crossed the line
+	var home: bool = kart.finish_time >= 0.0  # the player has crossed the line
+	var finished: bool = home or race.over
+	var since: float = race.time - kart.finish_time if home else (C.RESULTS_DELAY + 1.0 if race.over else 0.0)  # seconds since the player crossed the line; no celebration to wait for if the race ended first
 
 	# Camera: behind the direction of travel, so slides show the kart's side; wider view at speed.
 	# After the finish it swings round to the front of the kart and circles it.
@@ -1177,9 +1235,9 @@ func _race_frame(dt: float) -> void:
 	_results.visible = finished and since > C.RESULTS_DELAY
 	_touch_ui.visible = _touch and not _results.visible
 	if _results.visible:
-		var lines := ["Finish!", ""]
+		var lines := ["Finish!" if home else "Race over", ""]
 		for k in race.order:
-			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else "..."])
+			lines.append("%s   %s%s   %s" % [PLACES[k.place - 1], k.cat_id.capitalize(), " (you)" if k == kart else "", "%.1fs" % k.finish_time if k.finish_time >= 0.0 else ("did not finish" if race.over else "...")])
 		if fx and not race.trial:
 			lines.append("")
 			lines.append("%d near misses    •    Best chain %d / 3" % [fx.misses,kart.chain.best])
@@ -1323,6 +1381,15 @@ func _layout_touch() -> void:
 ## Drag from any point on the steering half. The other half is a large drift
 ## target except for Brake and Item. A tap in the air uses the same thumb.
 func _input(event: InputEvent) -> void:
+	if _pad.visible and event is InputEventKey and event.pressed:
+		var letter := char(event.unicode).to_upper() if event.unicode > 0 else ""  # a computer's keyboard works too
+		if letter != "" and Net.CODE_LETTERS.contains(letter):
+			_type(_typed + letter)
+		elif event.keycode == KEY_BACKSPACE:
+			_type(_typed.left(-1))
+		elif event.keycode == KEY_ESCAPE and not event.echo:
+			_pad.hide()
+		return
 	if race == null or _results.visible or _pause_panel.visible:
 		return
 	if event is InputEventKey and event.physical_keycode == KEY_SPACE and event.pressed and not event.echo:
