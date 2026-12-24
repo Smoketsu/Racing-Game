@@ -97,7 +97,8 @@ size = Vector3(5, 46.8, 5)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "backyard"
-width = 34
+width = 36
+hoop_radius = 22
 accent_color = Color(1, 0.808, 0.212, 1)
 lamp_color = Color(0.694, 0.929, 0.341, 1)
 road_color = Color(0.286, 0.345, 0.286, 1)
@@ -232,14 +233,14 @@ kind = 1
 [node name="Dog Door" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 22
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Potting Bench" type="Path3D" parent="Branches"]
+[node name="Greenhouse" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 18
+width = 20
 treat_strip = true
 skyway = false
 
@@ -416,7 +417,7 @@ position = Vector3(0, 0.497, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="tree5" type="Node3D" parent="Scenery"]
-position = Vector3(-487.118, 0, 360.671)
+position = Vector3(-488.649, 0, 364.367)
 rotation = Vector3(0, 1.571, 0)
 scale = Vector3(299, 299, 299)
 script = ExtResource("sway")
@@ -429,7 +430,7 @@ position = Vector3(0, 0.5, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="tree6" type="Node3D" parent="Scenery"]
-position = Vector3(445, 0, -444.569)
+position = Vector3(445, 0, -452.569)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(299, 299, 299)
 script = ExtResource("sway")

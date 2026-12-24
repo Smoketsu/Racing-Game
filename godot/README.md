@@ -41,11 +41,11 @@ on every course. Kart Lab has retired. Existing Time Trial bests remain saved.
 | Scratcher Ramp | Try a later flip at the doughnut. A clean trick adds another 0.24 seconds of boost. Turn and hold Drift on mint. |
 | Litter Box | Release on blue and start another drift. You have up to 1.24 seconds between boosts and a faster pickup on each link. |
 
-## Kitchen opponents
+## Opponents
 
-Select **Kitchen → Race!**. The card below the map identifies a nearby opponent
-and shows whether they are ahead, alongside or behind. Pick a different cat
-to race against your usual driver. Other courses keep their existing bot logic.
+Every course uses the same cast of rivals. The card below the map identifies a nearby
+opponent and shows whether they are ahead, alongside or behind. Pick a different cat
+to race against your usual driver.
 
 | Cat | What to watch for |
 |---|---|
@@ -148,17 +148,49 @@ No track geometry changed during Phase 1.5. The new driving mechanics apply to a
 | Course | Mint shortcut | Gold hop | Pink skyway |
 |---|---|---|---|
 | Countertop Circuit | Toast Express | Cupboard Cut | Draining Board |
-| Sofa Slalom | Sofa Fort | Record Cut | Bookshelf |
-| Bubble Bend | Drainpipe | Soap Slide | Tub Rim |
-| Sprinkler Sprint | Dog Door | Potting Bench | Garden Fence |
-| Pillow Peaks | Blanket Fort | Slipper Skip | Headboard |
-| Rafter Run | Trunk Run | Toy Chest | Roof Beams |
-| Espresso Esses | Espresso Bar | Saucer Sprint | Pastry Shelf |
-| Clinic Chicane | Carrier Dash | Cabinet Cut | Exam Table |
-| Spin Cycle | Spin Dry | Sock Drawer | Clothesline |
-| Aquarium Dash | Reef Tunnel | Kibble Cut | Catwalk |
-| Blowout Boulevard | Roller Set | Mirror Cut | Vanity Shelf |
-| Midnight Alley | Fire Escape | Skip Street | Gutter Run |
+| Sofa Slalom | Sofa Fort | Library | Bookshelf |
+| Bubble Bend | Drainpipe | Towel Rail | Tub Rim |
+| Sprinkler Sprint | Dog Door | Greenhouse | Garden Fence |
+| Pillow Peaks | Blanket Fort | Toy Box | Headboard |
+| Rafter Run | Trunk Run | Wardrobe | Roof Beams |
+| Espresso Esses | Espresso Bar | Cake Counter | Pastry Shelf |
+| Clinic Chicane | Carrier Dash | Pharmacy | Exam Table |
+| Spin Cycle | Spin Dry | Shirt Lane | Clothesline |
+| Aquarium Dash | Reef Tunnel | Hamster Run | Catwalk |
+| Blowout Boulevard | Roller Set | Polish Wall | Vanity Shelf |
+| Midnight Alley | Fire Escape | Fish Market | Gutter Run |
+
+## Set pieces
+
+Every room follows the plan first built for the Kitchen. The main road is 32 m wide
+(36 m in the Backyard, 30 m in the Attic and Alley). Mint shortcuts are 24 to 25 m wide and
+gold hops 20 m, so two karts fit side by side with room to pass.
+
+- **Jump rings.** A 22 m ring in the room's theme frames the gold hoop: yarn, a swim ring,
+  a flower, the night sky, an alarm clock, a waffle, a capsule, a washer door, a hamster
+  wheel, a vanity mirror or a tyre.
+- **Launcher.** The red spring plate just past the mint shortcut's landmark throws you
+  between two bouncing toys. Drive either side of the plate to stay on the ground.
+- **Hop lane.** The gold shortcut runs through a dressed interior named on its sign.
+- **Skyway, main tunnel and start straight** each have their own scenery.
+
+| Course | Launcher | Hop lane | Start straight |
+|---|---|---|---|
+| Sofa Slalom | Yarn balls | Bookshelves | Hardbacks |
+| Bubble Bend | Rubber ducks | Striped towels | Paper rolls |
+| Sprinkler Sprint | Bones | Glasshouse and tomato vines | Clay pots |
+| Pillow Peaks | Pillows | Blocks and balls | Toy blocks |
+| Rafter Run | Ghosts | Winter coats | Travelling trunks |
+| Espresso Esses | Sugar cubes | Layer cakes and cups | Macarons |
+| Clinic Chicane | Capsules | Pill jars | Pill tins |
+| Spin Cycle | Odd socks | Pegged-out shirts | Folded towels |
+| Aquarium Dash | Goldfish | Clear tubing | Fish dinners |
+| Blowout Boulevard | Hairspray | Nail polish | Hair rollers |
+| Midnight Alley | Fish bones | Fish stalls and awnings | Old tyres |
+
+The scenery is drawn in code by `showpiece_art.gd`. Its `ROOMS` table holds each room's
+sign text and colours, with a comment for every field. After moving a road or a set piece run
+`clearance_test.gd`. Name one or more courses after `--` to check only those.
 
 ## Racing music
 
@@ -236,6 +268,7 @@ godot --headless --path godot -s res://tests/pause_test.gd
 godot --headless --path godot -s res://tests/overlap_check.gd
 godot --headless --path godot -s res://tests/tour_test.gd
 godot --headless --path godot -s res://tests/surface_test.gd
+godot --headless --path godot -s res://tests/clearance_test.gd
 ```
 
 It drives a computer kart round every track and fails any track where it cannot complete
@@ -265,12 +298,13 @@ triangle continuity and low-speed landings.
 | `scripts/circuit_art.gd` | Road deck, strip geometry, corner boards, start gate, flags and themed props. |
 | `scripts/tarmac.gdshader`, `strip.gdshader`, `hazard.gdshader`, `toy.gdshader` | Track and model materials for the compatibility renderer. |
 | `scripts/kitchen_art.gd` | Kitchen appliances, crockery, doughnut jumps and animated toast. |
+| `scripts/showpiece_art.gd` | Jump rings, launchers, hop lanes, skyway scenery and start stacks for the other eleven rooms. |
 | `scripts/launch_meter.gd` | Countdown timing and launch feedback. |
 | `scripts/drive_meter.gd` | Speed, charge, airtime and landing feedback. |
 | `scripts/passing.gd` | Drafting, lane changes and clean passes for players and bots. |
 | `scripts/boost_chain.gd` | Boost links, timing, rewards and coasting on every course. |
-| `scripts/racecraft.gd` | Kitchen personalities and traffic decisions. |
-| `tests/racecraft_test.gd` | Verifies passing, yielding, defense and isolation. |
+| `scripts/racecraft.gd` | Rival personalities and traffic decisions. |
+| `tests/racecraft_test.gd` | Verifies passing, yielding and defense, and that every course has rivals. |
 | `tests/kitchen_grid.gd` | Compares three seeded Kitchen races with and without the planner. |
 | `tests/kart_profiles_test.gd` | Checks Rush defaults, specialist handling, boost timing and network seat. |
 | `scripts/speed_feedback.gd` | Rush camera inputs, near misses, surfaces, and exhaust effects. |
@@ -281,7 +315,8 @@ triangle continuity and low-speed landings.
 | `tests/refinement_test.gd` | Exercises launch timing, backflips, steering, impacts and all six karts in Kitchen Time Trial. |
 | `tests/drive_test.gd` | Checks drift payouts, tricks, the toaster, drafting, impacts and remote spins. |
 | `tests/surface_test.gd` | Checks pavement coverage, shortcut texture alignment, open borders and launches at 20 and 60 frames per second. |
-| `tests/tour_test.gd` | Checks moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
+| `tests/clearance_test.gd` | Fails if any scenery stands in the space karts drive through. |
+| `tests/tour_test.gd` | Checks spring-plate launches and rejoins, moving strips, hazard lanes, ring contact, tunnel clearance, skyway landings and upper-level item snapshots. |
 | `tests/lap_test.gd` | The lap check above, plus a full eight-kart race on every track in which bots must drive every branch. |
 | `tests/pause_test.gd` | Checks pausing, resuming, restarting and leaving a race, and the upright-phone screen. |
 | `tests/overlap_check.gd` | Fails if two roads of a track pass through each other: where they overlap seen from above they must be level (a junction) or at least 7 m apart in height. Run it after moving a shortcut or skyway. |

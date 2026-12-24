@@ -36,14 +36,14 @@ func update_guide(k, race, button: Control, touch: bool) -> void:
 			fill = 1.0
 			cue_active = true
 		elif k.landing_ready() and not k._drift_down:
-			var direction := "RIGHT" if k.branch==0 and k.track.toaster>=0 else "TURN"
+			var direction: String = k.track.launch_turn if k.branch==0 and k.track.toaster>=0 else "TURN"
 			caption = direction + (" + HOLD DRIFT" if touch else " + HOLD SPACE")
 			fill = 1.0
 			cue_active = true
 			if touch:
 				tyre = button.get_global_rect().get_center()
 		elif k.vy < 0 and remaining < .8:
-			caption = "Get ready to drift right" if k.branch==0 and k.track.toaster>=0 else "Get ready to drift"
+			caption = "Get ready to drift" + (" " + k.track.launch_turn.to_lower() if k.branch==0 and k.track.toaster>=0 else "")
 			if k._drift_down:
 				caption = "Release, then hold on mint"
 			fill = clampf(1.0-(remaining-k.profile.get("landing_window",C.LANDING_WINDOW))/.6,0,1)

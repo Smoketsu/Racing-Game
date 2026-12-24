@@ -1,5 +1,5 @@
 extends SceneTree
-## Kitchen traffic decisions and real Slingshot physics.
+## Traffic decisions and real Slingshot physics.
 const Race = preload("res://scripts/race.gd")
 const Brain = preload("res://scripts/racecraft.gd")
 const C = preload("res://scripts/config.gd")
@@ -66,7 +66,7 @@ func _init() -> void:
 	other.build()
 	r = Race.new()
 	r.setup(other,"oreo","litter",false)
-	check(r.karts.all(func(k):return k.brain==null),"Kitchen only")
+	check(r.karts.all(func(k):return (k.brain!=null)==k.is_bot),"rivals on every course")
 	r.free()
 	other.free()
 	for fps in [20,30,60]:

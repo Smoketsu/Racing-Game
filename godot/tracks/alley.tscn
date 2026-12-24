@@ -159,7 +159,8 @@ size = Vector3(44.2, 59.8, 3.9)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "alley"
-width = 24
+width = 30
+hoop_radius = 22
 accent_color = Color(1, 0.314, 0.486, 1)
 lamp_color = Color(0.314, 0.933, 0.949, 1)
 road_color = Color(0.157, 0.157, 0.275, 1)
@@ -304,14 +305,14 @@ kind = 1
 [node name="Fire Escape" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 22
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Skip Street" type="Path3D" parent="Branches"]
+[node name="Fish Market" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 18
+width = 20
 treat_strip = true
 skyway = false
 

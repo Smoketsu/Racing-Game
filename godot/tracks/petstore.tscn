@@ -148,7 +148,8 @@ size = Vector3(46.8, 3.25, 174.2)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "petstore"
-width = 28
+width = 32
+hoop_radius = 22
 accent_color = Color(0.286, 0.914, 0.71, 1)
 lamp_color = Color(1, 0.659, 0.384, 1)
 road_color = Color(0.145, 0.314, 0.388, 1)
@@ -271,14 +272,14 @@ kind = 1
 [node name="Reef Tunnel" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 22
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Kibble Cut" type="Path3D" parent="Branches"]
+[node name="Hamster Run" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 18
+width = 20
 treat_strip = true
 skyway = false
 

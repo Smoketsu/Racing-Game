@@ -65,8 +65,9 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 	set(v): tunnel_color = v; _queue()
 
 var samples: Array[Dictionary] = []  ## see the top of this file
-var toast_props: Array[MeshInstance3D] = []
-var toaster := -1  ## index of the spring plate on Kitchen's first shortcut
+var toast_props: Array[MeshInstance3D] = []  ## the two toys bouncing in the launcher (toast in the Kitchen)
+var toaster := -1  ## sample of the first shortcut where its launcher's spring plate starts, or -1
+var launch_turn := "RIGHT"  ## which way that shortcut bends after the plate, for the landing-drift hint
 var jumps: Array[int] = []  ## the sample each jump's ramp starts at (from the Jump markers)
 var pads: Array[Dictionary] = []  ## Treat Strips with index, base offset, sweep amplitude and rate
 var tunnels: Array[Dictionary] = []  ## tunnels as { index, length } in samples
@@ -132,8 +133,11 @@ func build() -> void:
 	_branches()
 	_join_surfaces()
 	toaster = -1
-	if room_id == "kitchen" and not branches.is_empty() and branches[0].samples.size() >= 20:
+	if not branches.is_empty() and branches[0].samples.size() >= 20:
 		toaster = branches[0].samples.size() / 2 + 6
+		var plate: Dictionary = branches[0].samples[toaster]
+		var exit: Dictionary = branches[0].samples[-1]
+		launch_turn = "LEFT" if plate.nx * exit.tx + plate.nz * exit.tz > 0.0 else "RIGHT"
 	if DisplayServer.get_name() != "headless" or Engine.is_editor_hint():
 		_mesh()
 
@@ -190,6 +194,11 @@ func _features() -> void:
 				samples[i].y += 4.6 - dip
 			elif d < runway_end + 12:
 				samples[i].y += 4.6 * (1.0 - smoothstep(0.0, 12.0, float(d-runway_end)))
+
+
+## What draws this room's set pieces. The Kitchen has its own script; the other rooms share one.
+func art() -> RefCounted:
+	return preload("res://scripts/kitchen_art.gd").new() if room_id == "kitchen" else preload("res://scripts/showpiece_art.gd").new()
 
 
 ## Race time, including on the host, controls both the painted target and the contact test.
@@ -444,14 +453,9 @@ func _mesh() -> void:
 			var s: Dictionary = b.samples[i]
 			if not s.get("high", false) or s.get("air", false):
 				continue
-			if room_id != "kitchen" and shelf_props.size() > 0 and i % C.SHELF_PROP_EVERY == 3:  # the track's props stand along the wide side of the shelf
-				var prop := Models.fitted("prop-" + shelf_props[(i / C.SHELF_PROP_EVERY) % shelf_props.size()], C.SHELF_PROP_SIZE)
-				prop.position = point(s, b.side * (b.width / 2.0 + b.margin + C.SHELF_EXTRA / 2.0 + 0.5))
-				prop.rotation.y = atan2(-b.side * s.nx, -b.side * s.nz)  # facing the road
-				extras.append(prop)
 			if i % 7 != 0:
 				continue
-			if roads.any(func(r): return r.foot.any(func(o): return Vector2(o.x - s.x, o.z - s.z).length() < r.width / 2.0 + 4.0)):
+			if roads.any(func(r): return r.foot.any(func(o): return Vector2(o.x - s.x, o.z - s.z).length() < r.width / 2.0 + r.margin + 2.0)):
 				continue
 			var leg := MeshInstance3D.new()
 			var post := BoxMesh.new()
@@ -465,10 +469,8 @@ func _mesh() -> void:
 			extras.append(leg)
 	_mask = []
 	toast_props.clear()
-	if room_id == "kitchen" and toaster >= 0:
-		preload("res://scripts/kitchen_art.gd").new().build(self,st,extras)
-	else:
-		preload("res://scripts/room_art.gd").new().build(self,st,extras)
+	if toaster >= 0 and preload("res://scripts/room_art.gd").THEMES.has(room_id):
+		art().build(self,st,extras)
 	# Start / finish: a checkered line two squares deep.
 	var squares := int(round(width / (C.SAMPLE_SPACING / 2.0)))
 	for c in squares:
@@ -576,7 +578,7 @@ func _mesh() -> void:
 				var s := samples[(h.index + h.length / 2) % n]
 				# The shoulder can also be a shortcut entrance or merge. Reserve the
 				# full footprint of the decorative model before placing it there.
-				var at := point(s, side * (half + C.OFFROAD_MARGIN / 2.0))
+				var at := point(s, side * (half + C.OFFROAD_MARGIN - h.size * .3))
 				if branches.any(func(b): return b.samples.any(func(r):
 					return Vector2(r.x-at.x, r.z-at.z).length() < b.width*.5 + b.margin + h.size*.71)):
 					continue
@@ -734,14 +736,16 @@ func _join_surfaces() -> void:
 		var origin := Vector2(a.x, a.z)
 		var base: float = a.y
 		# Keep the lowest outside shoulder above the room floor.
-		for r in [samples.slice(maxi(0,b.from - 4), b.to + 5), b.samples]:
+		var first := _reach(b, b.from, -1)
+		var last := _reach(b, b.to, 1)
+		for r in [samples.slice(maxi(0, first - 4), last + 5), b.samples]:
 			for s in r:
 				var low := (Vector2(s.x, s.z)-origin).dot(slope) - (width*.5+C.OFFROAD_MARGIN)*absf(Vector2(s.nx,s.nz).dot(slope))
 				base = maxf(base, .35 - low)
 		for s in b.samples:
 			_project(s, origin, base, slope, 1.0)
-		for i in range(maxi(0, b.from-14), mini(samples.size(), b.to+15)):
-			var distance := maxi(b.from-i, i-b.to)
+		for i in range(maxi(0, first-14), mini(samples.size(), last+15)):
+			var distance := maxi(first-i, i-last)
 			_project(samples[i], origin, base, slope, 1.0 - smoothstep(4.0, 14.0, float(distance)))
 	_grades(samples, true)
 	# Refit the launch pad and elevated path to any nearby changed banks.
@@ -749,6 +753,24 @@ func _join_surfaces() -> void:
 		if b.lift > 0.0:
 			_fit_sky(b)
 		_grades(b.samples, false)
+
+
+## The furthest main-road sample past a junction (step -1 before the start of branch b, 1 beyond its end) whose
+## run-off still overlaps the branch. In a bend the main road's inside edge fans back across the shortcut, so
+## those rows must share its plane too, or the run-off cuts through the tarmac.
+func _reach(b: Dictionary, from: int, step: int) -> int:
+	var wall := width * .5 + C.OFFROAD_MARGIN
+	var furthest := from
+	for k in range(1, C.LOCATE_WINDOW):
+		var i := from + k * step
+		if i < 0 or i >= samples.size():
+			break
+		for x in range(-4, 5):
+			var p := point(samples[i], wall * x / 4.0)
+			if b.samples.any(func(r): return Vector2(r.x - p.x, r.z - p.z).length() < b.width * .5):
+				furthest = i
+				break
+	return furthest
 
 
 func _fit_sky(b: Dictionary) -> void:
@@ -805,7 +827,9 @@ func _junction_cuts(road: Dictionary, roads: Array[Dictionary], side: float) -> 
 				var kerb := Vector2(s.x + s.nx * side * (edge - 0.5), s.z + s.nz * side * (edge - 0.5))
 				var mid := Vector2(s.x + s.nx * side * (edge + side0) / 2.0, s.z + s.nz * side * (edge + side0) / 2.0)
 				var wall := Vector2(s.x + s.nx * side * side0, s.z + s.nz * side * side0)
-				var far := Vector2(s.x + s.nx * side * (side0 + C.BERM_WIDTH), s.z + s.nz * side * (side0 + C.BERM_WIDTH))
+				var slope: Array[Vector2] = []  # points down the berm, from the barrier to its foot
+				for k in 5:
+					slope.append(wall + Vector2(s.nx, s.nz) * side * C.BERM_WIDTH * k / 4.0)
 				for o in other.foot:
 					var at := Vector2(o.x, o.z)
 					if at.distance_to(kerb) < other.width / 2.0 + 2.0:
@@ -814,7 +838,7 @@ func _junction_cuts(road: Dictionary, roads: Array[Dictionary], side: float) -> 
 						cut.wall = true
 					if at.distance_to(kerb) < other.width / 2.0 + 0.5 or at.distance_to(mid) < other.width / 2.0 + 0.5 or at.distance_to(wall) < other.width / 2.0 + 0.5:
 						cut.shoulder = true
-					if at.distance_to(far) < reach + 1.0 or at.distance_to(wall) < reach + 1.0:
+					if not cut.berm and slope.any(func(p): return at.distance_to(p) < reach + 1.0):
 						cut.berm = true
 		for key in out:
 			out[key].append(cut[key])
@@ -822,7 +846,10 @@ func _junction_cuts(road: Dictionary, roads: Array[Dictionary], side: float) -> 
 		return out
 	# A strip spans two rows. Clear the entire strip if either end is in the fork.
 	var inside: Array = out.kerb.duplicate()
+	var under: Array = out.berm.duplicate()  # rows whose slope would run into another road
 	for i in range(count - 1 if road.open else count):
+		if under[(i + 1) % count]:
+			out.berm[i] = true
 		if inside[(i + 1) % count]:
 			out.kerb[i] = true
 			out.shoulder[i] = true

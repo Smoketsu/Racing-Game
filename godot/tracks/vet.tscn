@@ -128,7 +128,8 @@ size = Vector3(20.8, 65, 6.5)
 curve = SubResource("curve")
 script = ExtResource("track")
 room_id = "vet"
-width = 28
+width = 32
+hoop_radius = 22
 accent_color = Color(0.243, 0.894, 0.831, 1)
 lamp_color = Color(1, 0.447, 0.396, 1)
 road_color = Color(0.2, 0.286, 0.408, 1)
@@ -262,21 +263,21 @@ kind = 1
 [node name="Carrier Dash" type="Path3D" parent="Branches"]
 curve = SubResource("branch_0")
 script = ExtResource("branch")
-width = 18
+width = 25
 treat_strip = false
 skyway = false
 
-[node name="Cabinet Cut" type="Path3D" parent="Branches"]
+[node name="Pharmacy" type="Path3D" parent="Branches"]
 curve = SubResource("branch_1")
 script = ExtResource("branch")
-width = 14
+width = 20
 treat_strip = true
 skyway = false
 
 [node name="Exam Table" type="Path3D" parent="Branches"]
 curve = SubResource("branch_2")
 script = ExtResource("branch")
-width = 16
+width = 20
 treat_strip = true
 skyway = true
 
@@ -379,7 +380,7 @@ position = Vector3(0, 0.403, 0)
 rotation = Vector3(0, -1.571, 0)
 
 [node name="table2" type="Node3D" parent="Scenery"]
-position = Vector3(155.305, 0, -164.916)
+position = Vector3(155.305, 0, -174.916)
 rotation = Vector3(0, 1.631, 0)
 
 [node name="Top" type="Node3D" parent="Scenery/table2"]

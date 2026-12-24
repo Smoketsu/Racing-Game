@@ -49,12 +49,40 @@ func _init() -> void:
 					break
 			check(landed, id + " spring launch failed to land on the upper deck")
 			kart.free()
+		for fps in [20, 60]:
+			for speed in [30.0, 47.0, 57.0]:
+				_check_launcher(id, track, fps, speed)
 		if id == "kitchen":
 			_check_contact(track)
 		print("%s  %.2f km  %d routes off the main road" % [id, n*C.SAMPLE_SPACING/1000, track.branches.size()])
 		track.free()
 	print("%d Grand Tour failures" % failures)
 	quit(1 if failures else 0)
+
+
+## The first shortcut's spring plate must throw a kart that can still make the junction afterwards.
+func _check_launcher(id: String, track, fps: int, speed: float) -> void:
+	var b: Dictionary = track.branches[0]
+	var s: Dictionary = b.samples[track.toaster - 1]
+	var kart := Kart.new()
+	kart.setup(track, "nardy", "box", s.main, 0.0, false)
+	kart.x = s.x
+	kart.z = s.z
+	kart.heading = atan2(s.tx, s.tz)
+	kart.travel = kart.heading
+	kart.branch = 0
+	kart.branch_at = track.toaster - 1
+	kart.speed = speed
+	var flew := false  # the plate launched it
+	var hits := 0  # frames spent against a barrier
+	for i in 7 * fps:
+		kart.step(kart.bot_input(), 1.0 / fps)
+		flew = flew or kart.ramped
+		hits += int(kart.impact > 0.0)
+		if kart.branch < 0 and kart.track_index >= b.to + 8:
+			break
+	check(flew and hits == 0 and kart.branch < 0 and kart.track_index >= b.to + 8, "%s launcher at %d fps, %.0f m/s" % [id, fps, speed])
+	kart.free()
 
 
 func _check_contact(track) -> void:

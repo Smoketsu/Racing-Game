@@ -1,5 +1,5 @@
 extends RefCounted
-## Kitchen opponents. Read the grid before anyone moves, then ask the normal
+## The opponents. Read the grid before anyone moves, then ask the normal
 ## autopilot for steering, drift and brake inputs. No writes to kart physics.
 const C = preload("res://scripts/config.gd")
 const STYLES := {

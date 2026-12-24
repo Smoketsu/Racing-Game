@@ -45,18 +45,18 @@ var _route_map  ## course thumbnail in the track picker
 var _route_title: Label
 var _route_tip: Label
 const COURSES := {
-	"kitchen": ["Countertop Circuit", "Race the new rivals. Watch for passes on the inside!"],
-	"living": ["Sofa Slalom", "Duck under the sofa cushions to dodge the vacuums."],
-	"bath": ["Bubble Bend", "Dive into the Drainpipe, then hop the Soap Slide."],
-	"backyard": ["Sprinkler Sprint", "Slip through the Dog Door before the garden trellis."],
-	"bedroom": ["Pillow Peaks", "Cut between the bears under Blanket Fort."],
-	"attic": ["Rafter Run", "Aim for the brass lock to take Trunk Run."],
-	"cafe": ["Espresso Esses", "Race under the espresso machine or drift past the spills."],
-	"vet": ["Clinic Chicane", "Take Carrier Dash, then jump onto the Exam Table."],
-	"laundry": ["Spin Cycle", "Thread the washer drum and spring onto the Clothesline."],
-	"petstore": ["Aquarium Dash", "Look for the goldfish above Reef Tunnel."],
-	"salon": ["Blowout Boulevard", "Take the pink ramp to Vanity Shelf before Roller Set."],
-	"alley": ["Midnight Alley", "Follow the EXIT sign under the fire escape."],
+	"kitchen": ["Countertop Circuit", "Race the rivals. Watch for passes on the inside!"],
+	"living": ["Sofa Slalom", "Bounce out of Sofa Fort, then hop through the Library."],
+	"bath": ["Bubble Bend", "Shoot down the Drainpipe and hop past the Towel Rail."],
+	"backyard": ["Sprinkler Sprint", "Fetch a boost at the Dog Door, then cut through the Greenhouse."],
+	"bedroom": ["Pillow Peaks", "Cut between the bears, then race through the Toy Box."],
+	"attic": ["Rafter Run", "Aim for the brass lock. Mind the ghosts in Trunk Run!"],
+	"cafe": ["Espresso Esses", "Race under the espresso machine, then past the Cake Counter."],
+	"vet": ["Clinic Chicane", "Take Carrier Dash, then hop through the Pharmacy."],
+	"laundry": ["Spin Cycle", "Thread the washer drum and duck down Shirt Lane."],
+	"petstore": ["Aquarium Dash", "Splash out of Reef Tunnel and into the Hamster Run."],
+	"salon": ["Blowout Boulevard", "Pop out of Roller Set, then dash along the Polish Wall."],
+	"alley": ["Midnight Alley", "Follow the EXIT sign, then hop through the Fish Market."],
 }
 var _status: Label  ## the multiplayer line in the menu: room code and players, or an error
 var _go: Button  ## the menu's main button: Race!, Start race, or waiting for the host
@@ -959,7 +959,7 @@ func _when(name: String, now, then: Callable) -> void:
 
 ## Keep a nearby cat in focus through a pass. Ignore karts on other decks.
 func _show_rival() -> void:
-	if race.trial or track.room_id != "kitchen" or race.time < 1 or kart.finish_time >= 0:
+	if race.trial or race.time < 1 or kart.finish_time >= 0:
 		_rival_card.hide()
 		return
 	var closest = null
