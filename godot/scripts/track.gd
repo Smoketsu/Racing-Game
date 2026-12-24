@@ -50,6 +50,25 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 	set(v): pool = v; _queue()
 @export var pool_color := Color("4fc3f7"):
 	set(v): pool_color = v; _queue()
+
+@export_group("Basin")
+## A hollow in the floor that the main road dives through: a bath, a sink, a hole in the floorboards or a storm
+## drain. This is its outline on the floor (x and z of a corner, then its size, m); no size means no basin.
+@export var basin := Rect2():
+	set(v): basin = v; _queue()
+## How far its bottom lies below the floor (m).
+@export var basin_depth := 22.0:
+	set(v): basin_depth = v; _queue()
+## Radius of its corners (m).
+@export var basin_corner := 50.0:
+	set(v): basin_corner = v; _queue()
+@export var basin_color := Color("f4f8fb"):
+	set(v): basin_color = v; _queue()
+## In a room where the course stands on something high, the colour of its sides (clear = the course is on the room's floor).
+@export var plinth_color := Color.TRANSPARENT:
+	set(v): plinth_color = v; _queue()
+@export_group("")
+
 ## Colour of the sky and distance haze; the game applies it when the track loads.
 @export var sky_color := Color("ffe9c9")
 ## How far the floor reaches beyond the track on every side (m).
@@ -63,6 +82,7 @@ const FLOOR_SHADER = preload("res://scripts/floor.gdshader")
 	set(v): tunnel_color = v; _queue()
 
 var samples: Array[Dictionary] = []  ## see the top of this file
+var basin_rim := PackedVector2Array()  ## the basin's outline with its corners rounded; empty without a basin
 var toast_props: Array[MeshInstance3D] = []  ## the two toys bouncing in the launcher (toast in the Kitchen)
 var toaster := -1  ## sample of the first shortcut where its launcher's spring plate starts, or -1
 var launch_turn := "RIGHT"  ## which way that shortcut bends after the plate, for the landing-drift hint
@@ -117,6 +137,7 @@ func build() -> void:
 		old.queue_free()
 	if curve == null or curve.point_count < 3:
 		return
+	basin_rim = _outline(0.0) if basin.has_area() else PackedVector2Array()
 	var length := curve.get_baked_length()
 	var count := int(round(length / C.SAMPLE_SPACING))
 	if count < 8:
@@ -273,7 +294,8 @@ func point(s: Dictionary, lateral: float, up := 0.0) -> Vector3:
 
 
 ## Adds a strip that runs along the track between two edges, each given as [lateral, height above the road].
-## An edge with a third entry `true` has its height measured from the floor instead.
+## An edge with a third entry `true` is the foot of the slope beside a raised road: it lies on the floor, further out the
+## higher the road is, and its height is measured from the floor.
 ##   start, count - the stretch of samples it covers (count -1 = the whole lap)
 ##   dash         - 0 for a solid strip, or draw this many samples then skip as many
 func _ribbon(st: SurfaceTool, a: Array, b: Array, color: Color, start := 0, count := -1, dash := 0) -> void:
@@ -297,7 +319,9 @@ func _ribbon(st: SurfaceTool, a: Array, b: Array, color: Color, start := 0, coun
 func _edge(s: Dictionary, e: Array) -> Vector3:
 	var v := point(s, e[0], e[1])
 	if e.size() > 2:
-		v.y = e[1]
+		var reach := clampf((v.y - floor_at(v.x, v.z)) * C.BERM_RUN, C.BERM_LEAST, C.BERM_WIDTH)
+		v += Vector3(s.nx, 0.0, s.nz) * signf(e[0]) * reach
+		v.y = floor_at(v.x, v.z) + e[1]
 	return v
 
 
@@ -363,7 +387,7 @@ func _mesh() -> void:
 			_ribbon(st, [side * side0, 2.0], [side * (side0 + 0.5), 2.0], lamp_color)  # wall top
 			if road.lift == 0.0:
 				_mask = cuts.berm
-				_ribbon(st, [side * side0, 0.0], [side * (side0 + C.BERM_WIDTH), -0.02, true], shoulder_color)  # slope down to the floor
+				_ribbon(st, [side * side0, 0.0], [side * side0, -0.02, true], shoulder_color)  # slope down to the floor
 		_mask = road.skip
 	for b in branches:
 		_rs = b.samples
@@ -472,12 +496,13 @@ func _mesh() -> void:
 				continue
 			var leg := MeshInstance3D.new()
 			var post := BoxMesh.new()
-			post.size = Vector3(3.0, s.y - 2.0, 3.0)
+			var ground_level := floor_at(s.x, s.z)
+			post.size = Vector3(3.0, s.y - 2.0 - ground_level, 3.0)
 			var wood := StandardMaterial3D.new()
 			wood.albedo_color = shelf_color.darkened(0.25)
 			post.material = wood
 			leg.mesh = post
-			leg.position = Vector3(s.x, (s.y - 2.0) / 2.0, s.z)
+			leg.position = Vector3(s.x, (s.y - 2.0 + ground_level) / 2.0, s.z)
 			leg.rotation.y = atan2(s.tx, s.tz)
 			extras.append(leg)
 	_mask = []
@@ -501,10 +526,19 @@ func _mesh() -> void:
 	lo -= Vector2.ONE * ground_margin
 	hi += Vector2.ONE * ground_margin
 	var floor_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = hi - lo
-	floor_mesh.mesh = plane
-	floor_mesh.position = Vector3((lo.x + hi.x) / 2.0, -0.05, (lo.y + hi.y) / 2.0)
+	floor_mesh.name = "Floor"
+	var ground := SurfaceTool.new()
+	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cut := lo.y if basin_rim.is_empty() else basin.get_center().y  # the floor is laid in two halves that meet here, so the basin is a bay in each and not a hole
+	for half_floor in [Rect2(lo, Vector2(hi.x - lo.x, cut - lo.y)), Rect2(lo.x, cut, hi.x - lo.x, hi.y - cut)]:
+		if not half_floor.has_area():
+			continue
+		var tile := PackedVector2Array([half_floor.position, Vector2(half_floor.end.x, half_floor.position.y), half_floor.end, Vector2(half_floor.position.x, half_floor.end.y)])
+		for piece in ([tile] if basin_rim.is_empty() else Geometry2D.clip_polygons(tile, basin_rim)):
+			for k in Geometry2D.triangulate_polygon(piece):
+				ground.add_vertex(Vector3(piece[k].x, -0.05, piece[k].y))
+	floor_mesh.mesh = ground.commit()
+	_hollow(st, lo, hi)
 	var pattern := ShaderMaterial.new()
 	pattern.shader = FLOOR_SHADER
 	pattern.set_shader_parameter("a", ground_color)
@@ -608,6 +642,28 @@ func _mesh() -> void:
 				post.position = at
 				post.rotation.y = atan2(-side * s.nx, -side * s.nz)  # facing the road
 				built.add_child(post)
+
+
+## Draws the basin's sides and bottom, and the sides of whatever the course stands on. lo, hi: corners of the floor.
+func _hollow(st: SurfaceTool, lo: Vector2, hi: Vector2) -> void:
+	if basin_rim.size():
+		var foot := _outline(basin_depth * C.BASIN_LEAN)  # the sides slope in towards the bottom
+		for k in basin_rim.size():
+			var next := (k + 1) % basin_rim.size()
+			var away := (basin_rim[k] - basin.get_center()).normalized()
+			var tint := basin_color.darkened(.1 + .09 * away.dot(Vector2(.5, .8)))
+			Art.quad(st, Vector3(basin_rim[k].x, -.05, basin_rim[k].y), Vector3(basin_rim[next].x, -.05, basin_rim[next].y),
+				Vector3(foot[k].x, -basin_depth, foot[k].y), Vector3(foot[next].x, -basin_depth, foot[next].y), tint)
+		st.set_color(basin_color.darkened(.05))
+		for k in Geometry2D.triangulate_polygon(foot):
+			st.add_vertex(Vector3(foot[k].x, -basin_depth, foot[k].y))
+	if plinth_color.a > 0.0:
+		var drop: float = get_node("Room/WallNorth").position.y  # the room's own floor
+		var corners := [lo, Vector2(hi.x, lo.y), hi, Vector2(lo.x, hi.y)]
+		for k in 4:
+			var a: Vector2 = corners[k]
+			var b: Vector2 = corners[(k + 1) % 4]
+			Art.quad(st, Vector3(a.x, -.05, a.y), Vector3(b.x, -.05, b.y), Vector3(a.x, drop, a.y), Vector3(b.x, drop, b.y), plinth_color.darkened(.1 * (k % 2)))
 
 
 ## The clear lane drifts across a zone. Its position uses the same race clock as the active interval.
@@ -769,12 +825,50 @@ func _join_surfaces() -> void:
 		for i in range(maxi(0, first-14), mini(samples.size(), last+15)):
 			var distance := maxi(first-i, i-last)
 			_project(samples[i], origin, base, slope, 1.0 - smoothstep(4.0, 14.0, float(distance)))
+	_dive()
 	_grades(samples, true)
 	# Refit the launch pad and elevated path to any nearby changed banks.
 	for b in branches:
 		if b.lift > 0.0:
 			_fit_sky(b)
 		_grades(b.samples, false)
+
+
+## The basin's outline, drawn in by `inset` metres on every side.
+func _outline(inset: float) -> PackedVector2Array:
+	var box := basin.grow(-inset)
+	var turn := clampf(basin_corner - inset, 1.0, minf(box.size.x, box.size.y) * .5)  # corner radius here
+	var rim := PackedVector2Array()
+	for corner in 4:
+		var middle := Vector2(box.end.x - turn if corner in [0, 3] else box.position.x + turn, box.end.y - turn if corner < 2 else box.position.y + turn)
+		for k in C.BASIN_FACETS + 1:
+			rim.append(middle + Vector2.from_angle((corner + float(k) / C.BASIN_FACETS) * PI * .5) * turn)
+	return rim
+
+
+## Height of the bare floor at a point: 0, or the bottom of the basin.
+func floor_at(x: float, z: float) -> float:
+	return -basin_depth if basin_rim.size() and Geometry2D.is_point_in_polygon(Vector2(x, z), basin_rim) else 0.0
+
+
+## Sinks the main road to the bottom of the basin, with a slope at either end. Each sample's `sink` is how far it went down.
+func _dive() -> void:
+	if basin_rim.is_empty():
+		return
+	var start := -1  # first sample of the stretch inside the basin, or -1 while outside
+	for i in samples.size() + 1:
+		var inside := i < samples.size() and floor_at(samples[i].x, samples[i].z) < 0.0
+		if inside and start < 0:
+			start = i
+		elif not inside and start >= 0:
+			var ramp := minf(C.BASIN_RAMP, (i - start) * .5)  # length of each slope, in samples
+			for k in range(start, i):
+				var s := samples[k]
+				var share := smoothstep(0.0, ramp, float(mini(k - start, i - 1 - k)))
+				var bottom: float = C.BASIN_ROAD - basin_depth + (width * .5 + C.OFFROAD_MARGIN) * absf(s.slope)
+				s.sink = (s.y - bottom) * share
+				s.y -= s.sink
+			start = -1
 
 
 ## The furthest main-road sample past a junction (step -1 before the start of branch b, 1 beyond its end) whose
@@ -801,7 +895,8 @@ func _fit_sky(b: Dictionary) -> void:
 		var m := samples[loc[0]]
 		var along: float = (r.x-m.x)*m.tx + (r.z-m.z)*m.tz
 		r.slope = m.slope
-		r.y = m.y + along*m.grade - loc[1]*m.slope + (b.lift if r.get("high",false) else 0.0)
+		# Over a basin the upper deck stays level: it is measured from where the road would run without the dive.
+		r.y = m.y + along*m.grade - loc[1]*m.slope + (b.lift + m.get("sink",0.0) if r.get("high",false) else 0.0)
 	# Avoid following sharp changes in the nearest point where the upper deck cuts a corner.
 	for pass_index in 4:
 		var ys: Array = b.samples.map(func(r): return r.y)

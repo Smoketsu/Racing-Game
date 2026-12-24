@@ -193,25 +193,38 @@ gold hops 20 m, so two karts fit side by side with room to pass.
 `scripts/house.gd` furnishes the rooms. Furniture is fitted along the walls, where it would be
 in a real room, and each loop has one arrangement in the middle. Nothing else stands about.
 
-| Course | Along the walls | Inside the loop |
+The road also runs through each room's own things, not only between them:
+
+| Course | Along the walls | The road goes |
 |---|---|---|
-| Kitchen | Worktops, cooker, sink, fridge, plate racks | Tea tray |
-| Living room | Fireplace, bookcases, television, window seat | Sofa, coffee table, rug |
-| Bathroom | Basins and mirror, toilet, shower rail, towels | Bath water and ducks |
-| Bedroom | Headboard and pillows, desk, wardrobe, toy shelves | Teddy bear |
-| Attic | Rafters, storage boxes, bookcase, old armchair | Rocking horse |
-| Backyard | Fence, house, shed, trees, flower beds | Pond and kennel |
-| Cafe | Counter, menu, shopfront, benches | One laid table |
-| Vet | Reception, waiting seats, pharmacy, kennels | Examination table |
-| Laundry | Washers, folding counter, vending machines | Ironing board and baskets |
-| Pet store | Fish tanks, food shelves, bird cages, till | Cat tree and beds |
-| Salon | Mirrors, basins, dryers, reception | Barber chair |
-| Alley | Brick houses, shops, fire escapes, city skyline | Bins and boxes |
+| Kitchen | Worktops, cooker, fridge, plate racks | Down into the island sink and back out |
+| Living room | Fireplace, bookcases, television, window seat | Under the sofa and the coffee table |
+| Bathroom | Basins and mirror, toilet, shower rail, towels | Down into the bath, past the ducks |
+| Bedroom | Bed, desk, wardrobe, toy shelves | Under the bed |
+| Attic | Rafters, storage boxes, bookcase, old armchair | Through a hole in the floor, between the joists |
+| Backyard | Fence, house, trees, flower beds | Through the shed and under the picnic table |
+| Cafe | Counter, menu, shopfront, benches | Under two tables |
+| Vet | Reception, pharmacy, kennels | Through a pet carrier and under the waiting seats |
+| Laundry | Washers, vending machines | Through a washing machine drum and under the folding table |
+| Pet store | Fish tanks, food shelves, bird cages, till | Through a fish tank and under a display table |
+| Salon | Mirrors, basins, dryers, reception | Under the styling counter and the manicure table |
+| Alley | Brick houses, shops, fire escapes, city skyline | Down the storm drain |
 
 To change a room, edit its function, for example `_kitchen()`. `_face("N")` moves the frame to a
 wall and `_spot(x, z, turn)` to the floor. In a frame, `x` runs along the wall from its middle,
 `y` is up from the floor and `z` comes out into the room, all in metres. Every shape takes its
 position first, then its size (`w` wide, `h` high, `d` deep), then `col`, its colour.
+
+`_over(i)` moves the frame to road sample `i`, with `z` along the road. `_crest(i, reach)` is the
+highest road within `reach` samples of it; stand furniture `HEAD` metres above that so karts fit
+underneath. Pick a straight bit of road, and move the room's Tunnel marker there too: it shades the
+road. See-through pieces (glass, water) are drawn with `_pane()` and `_water()`.
+
+**Dives.** The track node's Basin settings dig a pit in the floor: `basin` is its rectangle seen
+from above (x, z, width, depth, in metres), `basin_depth` how far down it goes, `basin_corner` how
+round its corners are, `basin_color` its lining, and `plinth_color` the sides of a floor that stands
+above the ground. The main road sinks into the pit by itself over `BASIN_RAMP` road samples at the rim, and
+skyways cross it level. Keep spring pads and the starts of branches outside the rectangle.
 
 ### Things that move and change
 

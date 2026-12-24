@@ -4,11 +4,15 @@ extends RefCounted
 ## one arrangement inside the loop. Everything except a few models is a single mesh, so a room costs one draw call.
 ##
 ## Pieces are placed in a frame: x runs along the wall from its middle, y is up from the floor and z comes out
-## into the room. _face() moves the frame to a wall, _spot() to a place on the floor. Sizes are metres at the
-## karts' scale, where a door is about 280 high.
+## into the room. _face() moves the frame to a wall, _spot() to a place on the floor, _over() to a place on the
+## main road. Sizes are metres at the karts' scale, where a door is about 280 high.
 const Models = preload("res://scripts/models.gd")
 const Art = preload("res://scripts/circuit_art.gd")
 const Sway = preload("res://scripts/sway.gd")
+const C = preload("res://scripts/config.gd")
+## Rooms whose main road runs under or through furniture built here, in place of the tunnel in room_art.gd.
+const THROUGH := ["living","bedroom","cafe","backyard","laundry","petstore","vet","salon"]
+const HEAD := 14.0  ## headroom furniture leaves above the road (m)
 const INK := Color("2a2540")
 const CREAM := Color("fff3dc")
 const WHITE := Color("f7f8fb")
@@ -22,6 +26,9 @@ const RED := Color("e5535a")
 const MIXED := [Color("e5535a"),Color("ffc54d"),Color("3fb5a8"),Color("4776c9"),Color("fff3dc"),Color("a56cc9")]  ## goods, books and bottles
 
 var st: SurfaceTool
+var glass: SurfaceTool  ## see-through pieces: water, tank walls and the shade under furniture; one more draw call
+var road  ## the track (track.gd)
+var pit: Array[Dictionary] = []  ## the main road's samples in and around the basin
 var parent: Node3D  ## models and signs are added here
 var at := Transform3D.IDENTITY  ## the current frame
 var lo: Vector3  ## the room's low corner: west wall, floor, north wall
@@ -35,18 +42,32 @@ func build(track, under: Node3D, look: Material) -> void:
 	if not has_method("_"+track.room_id) or not track.has_node("Room/WallNorth"):
 		return
 	parent = under
+	road = track
+	for s in track.samples:
+		if track.basin_rim.size() and track.basin.grow(70).has_point(Vector2(s.x,s.z)):
+			pit.append(s)
 	var room: Node = track.get_node("Room")
 	lo = Vector3(room.get_node("WallWest").position.x,room.get_node("WallNorth").position.y,room.get_node("WallNorth").position.z)
 	tall = room.get_node("WallNorth/Mesh").mesh.size.y
 	hi = Vector3(room.get_node("WallEast").position.x,lo.y+tall,room.get_node("WallSouth").position.z)
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	glass = SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	call("_"+track.room_id)
 	var house := MeshInstance3D.new()
 	house.name = "House"
 	house.mesh = st.commit()
 	house.material_override = look
 	parent.add_child(house)
+	var panes: ArrayMesh = glass.commit()
+	if panes.get_surface_count():
+		var sheet := MeshInstance3D.new()
+		sheet.name = "Glass"
+		sheet.mesh = panes
+		sheet.material_override = look.duplicate()
+		sheet.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		parent.add_child(sheet)
 
 
 # ---- Frames ----
@@ -64,6 +85,30 @@ func _face(wall: String) -> void:
 ## Moves the frame to a place on the ground the road crosses, turned by `turn` radians.
 func _spot(x: float, z: float, turn := 0.0) -> void:
 	at = Transform3D(Basis(Vector3.UP,turn),Vector3(x,0,z))
+
+
+## Moves the frame to the floor under main-road sample i: z runs the way the race goes and x to the driver's left.
+func _over(i: int) -> void:
+	var s: Dictionary = road.samples[i]
+	at = Transform3D(Basis(Vector3.UP,atan2(s.tx,s.tz)),Vector3(s.x,road.floor_at(s.x,s.z),s.z))
+
+
+## The highest the road reaches within n samples of sample i, counting the raised side of a bend.
+func _crest(i: int, n: int) -> float:
+	var top := 0.0
+	for k in range(i-n,i+n+1):
+		var s: Dictionary = road.samples[posmod(k,road.samples.size())]
+		top = maxf(top,s.y+(road.width*.5+C.OFFROAD_MARGIN)*absf(s.slope))
+	return top
+
+
+## Whether something at p (in the room) leaves the road through the basin free: beside it, or high enough above it.
+func _free(p: Vector3) -> bool:
+	for s in pit:
+		var reach: float = road.width*.5+C.OFFROAD_MARGIN+2.0
+		if Vector2(p.x-s.x,p.z-s.z).length_squared() < reach*reach and p.y < s.y+reach*absf(s.slope)+HEAD:
+			return false
+	return true
 
 
 # ---- Shapes ----
@@ -169,6 +214,119 @@ func _sign(words: String, x: float, y: float, z: float, h: float, back: Color, i
 ## A repeatable number from 0 to 1, so shelves are filled the same way every time.
 func _vary(n: float) -> float:
 	return absf(fposmod(sin(n*12.9898)*43758.5,1.0))
+
+
+## A see-through panel; the alpha of col says how much shows.
+func _pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	Art.quad(glass,at*a,at*b,at*c,at*d,col)
+
+
+## Shade on the floor under a piece of furniture.
+func _shade(x: float, z: float, w: float, d: float) -> void:
+	_pane(Vector3(x-w*.5,.05,z-d*.5),Vector3(x+w*.5,.05,z-d*.5),Vector3(x-w*.5,.05,z+d*.5),Vector3(x+w*.5,.05,z+d*.5),Color(.08,.05,.16,.34))
+
+
+## Water filling the basin to `y` (below 0 is below the floor).
+func _water(y: float, col: Color) -> void:
+	var edge: PackedVector2Array = road._outline(-y*C.BASIN_LEAN+.2)
+	glass.set_color(col)
+	for k in Geometry2D.triangulate_polygon(edge):
+		glass.add_vertex(Vector3(edge[k].x,y,edge[k].y))
+
+
+## A raised lip round the basin, `w` wide and `h` high, left out where the road crosses it.
+func _lip(w: float, h: float, col: Color) -> void:
+	var inner: PackedVector2Array = road.basin_rim
+	var outer: PackedVector2Array = road._outline(-w)
+	at = Transform3D.IDENTITY
+	for k in inner.size():
+		var n := (k+1)%inner.size()
+		var steps := maxi(1,ceili(inner[k].distance_to(inner[n])/8.0))  # short pieces, so the gap fits the road
+		for j in steps:
+			var a := inner[k].lerp(inner[n],float(j)/steps)
+			var b := inner[k].lerp(inner[n],float(j+1)/steps)
+			var c := outer[k].lerp(outer[n],float(j)/steps)
+			var d := outer[k].lerp(outer[n],float(j+1)/steps)
+			if not _free(Vector3(a.x,0,a.y)) or not _free(Vector3(b.x,0,b.y)):
+				continue
+			_q(Vector3(a.x,h,a.y),Vector3(b.x,h,b.y),Vector3(c.x,h,c.y),Vector3(d.x,h,d.y),col)
+			_q(Vector3(a.x,-1,a.y),Vector3(b.x,-1,b.y),Vector3(a.x,h,a.y),Vector3(b.x,h,b.y),col.darkened(.1))
+			_q(Vector3(c.x,-1,c.y),Vector3(d.x,-1,d.y),Vector3(c.x,h,c.y),Vector3(d.x,h,d.y),col.darkened(.18))
+
+
+## Beams across the basin from north to south, every `gap` metres, wherever they leave room for the road.
+func _bars(gap: float, w: float, h: float, y: float, col: Color) -> void:
+	var box: Rect2 = road.basin
+	at = Transform3D.IDENTITY
+	for i in range(1,int(box.size.x/gap)+1):
+		var x := box.position.x+(i-.5)*gap
+		var steps := ceili(box.size.y/10.0)
+		var z := box.size.y/steps
+		for j in steps:
+			var mid := box.position.y+z*(j+.5)
+			if x < box.end.x-w and _free(Vector3(x,y,mid-z*.5)) and _free(Vector3(x,y,mid+z*.5)):
+				_b(x,y,mid-z*.5,w,h,z,col)
+
+
+## A wall facing -z with a round hole for the road: w by h, the hole's centre at cy and its radius r.
+func _holed(z: float, w: float, h: float, cy: float, r: float, col: Color, see_through := false) -> void:
+	var turns: Array[float] = []
+	for k in 32:
+		turns.append(TAU*k/32)
+	for corner in [Vector2(w*.5,h-cy),Vector2(-w*.5,h-cy),Vector2(-w*.5,-cy),Vector2(w*.5,-cy)]:
+		turns.append(fposmod(corner.angle(),TAU))
+	turns.sort()
+	var ends := []  # where the line at each angle meets the hole and the wall's edge
+	for a in turns:
+		var u := Vector2.from_angle(a)
+		var reach := minf(w*.5/maxf(.0001,absf(u.x)),((h-cy) if u.y > 0.0 else cy)/maxf(.0001,absf(u.y)))
+		ends.append([Vector3(u.x*r,cy+u.y*r,z),Vector3(u.x*reach,cy+u.y*reach,z)])
+	for k in ends.size():
+		var n: Array = ends[(k+1)%ends.size()]
+		if see_through:
+			_pane(ends[k][0],n[0],ends[k][1],n[1],col)
+		else:
+			_q(ends[k][0],n[0],ends[k][1],n[1],col)
+
+
+## The inside of a round passage from z0 to z1, striped with cols. Only the part above y = 0 is drawn.
+func _bore(z0: float, z1: float, cy: float, r: float, cols: Array, see_through := false) -> void:
+	for k in 24:
+		var a := Vector2.from_angle(TAU*k/24)*r+Vector2(0,cy)
+		var b := Vector2.from_angle(TAU*(k+1)/24)*r+Vector2(0,cy)
+		if maxf(a.y,b.y) < 0.0:
+			continue
+		var p := [Vector3(a.x,a.y,z0),Vector3(b.x,b.y,z0),Vector3(a.x,a.y,z1),Vector3(b.x,b.y,z1)]
+		if see_through:
+			_pane(p[0],p[1],p[2],p[3],cols[k%cols.size()])
+		else:
+			_q(p[0],p[1],p[2],p[3],cols[k%cols.size()])
+
+
+## A raised ring round a hole, facing -z.
+func _collar(z: float, cy: float, r: float, w: float, col: Color) -> void:
+	for k in 32:
+		var u := Vector2.from_angle(TAU*k/32)
+		var v := Vector2.from_angle(TAU*(k+1)/32)
+		var c := Vector3(0,cy,z)
+		var a := Vector3(u.x,u.y,0)
+		var b := Vector3(v.x,v.y,0)
+		var tint := col.darkened(.12-.12*u.y)
+		_q(c+a*r+Vector3(0,0,-4),c+b*r+Vector3(0,0,-4),c+a*(r+w),c+b*(r+w),tint)
+		_q(c+a*r+Vector3(0,0,-4),c+b*r+Vector3(0,0,-4),c+a*r,c+b*r,tint.darkened(.3))
+
+
+## A chair facing +z whose seat is h high.
+func _chair(x: float, z: float, turn: float, h: float, col: Color, wood := WALNUT) -> void:
+	var old := at
+	at = at*Transform3D(Basis(Vector3.UP,turn),Vector3(x,0,z))
+	var w := h*.95
+	for i in [-1,1]:
+		for j in [-1,1]:
+			_b(i*w*.42,0,j*w*.42-2.5,5,h if j > 0 else h*2.1,5,wood)
+	_b(0,h,-w*.5,w,7,w,col)
+	_b(0,h*1.35,-w*.5,w*.8,h*.7,5,col.lightened(.08))
+	at = old
 
 
 # ---- Fittings ----
@@ -451,6 +609,27 @@ func _kitchen() -> void:
 	_disc(-side*.32,430,3.6,40,CREAM,24)
 	_b(-side*.32,430,4,4,30,1,INK)
 	_b(-side*.32+10,428,4,22,4,1,INK)
+	# The road dives through the island's sink: suds, a tap that is left running, and plates in the corner.
+	_lip(9,3,STEEL.lightened(.25))
+	_water(2.4-road.basin_depth,Color(.45,.8,.95,.6))
+	var box: Rect2 = road.basin
+	at = Transform3D.IDENTITY
+	for k in 60:
+		var p: Vector2 = road._outline(14+8*_vary(k*2.3))[int(_vary(k)*road.basin_rim.size())]
+		var spot := Vector3(p.x+26*(_vary(k+5)-.5),1.5-road.basin_depth,p.y+26*(_vary(k+8)-.5))
+		var size := 3+5*_vary(k*3)
+		if _free(spot+Vector3(size,0,size)) and _free(spot-Vector3(size,0,size)):
+			_ball(spot.x,spot.y+size*.4,spot.z,size,WHITE.darkened(.05*(k%3)))
+	_spot(box.position.x+44,box.end.y-44)
+	at.origin.y = -road.basin_depth
+	for k in 7:
+		_round(k%2*2,k*3.4,k%3,[Vector2(13,0),Vector2(25,4),Vector2(22,4),Vector2(12,1.5),Vector2(0,1.5)],[CREAM,[RED,Color("3fb5a8")][k%2],CREAM,CREAM],16)
+	_spot(box.end.x+15,box.position.y+48,-PI*.5)
+	_round(0,0,0,[Vector2(16,0),Vector2(12,6),Vector2(8,8),Vector2(8,60),Vector2(0,64)],[STEEL,STEEL.lightened(.2)],14)
+	_b(0,54,0,11,10,62,STEEL.lightened(.12))
+	_b(0,44,52,11,12,11,STEEL)
+	_b(14,22,-4,26,6,8,STEEL.lightened(.2))
+	_pane(Vector3(-4,44,57),Vector3(4,44,57),Vector3(-6,-road.basin_depth,60),Vector3(6,-road.basin_depth,60),Color(.7,.92,1,.7))
 	# On the worktop, breakfast on a tray.
 	_spot(113,424,.25)
 	_b(0,0,-46,140,4,92,OAK)
@@ -506,13 +685,34 @@ func _living() -> void:
 	_model("lamp",140,170,0,44)
 	_shelves(320,190,290,46,5,"books",WALNUT)
 	_picture(60,190,150,100,WALNUT,Color("d98b56"))
-	# Sofa, rug and coffee table face the television.
-	_spot(-48,136)
-	_rug(0,0,250,170,Color("f4d6b6"),Color("c94f4a"))
-	_model("couch",176,0,0,-44,0.0,"x")
-	_table(0,40,104,46,30,OAK)
-	_b(-24,30,28,30,3,22,Color("4776c9"))
-	_model("yarnbasket",26,92,0,44)
+	# The road runs under the sofa and on under the coffee table.
+	var cloth := Color("2f8f8a")
+	_over(63)
+	var y := _crest(63,20)+HEAD  # underside of the seat
+	_shade(0,0,330,130)
+	for i in [-1,1]:
+		for j in [-1,1]:
+			_round(i*146,0,j*50,[Vector2(6,0),Vector2(9,y)],[WALNUT],8)
+		_b(i*150,y,-66,42,72,132,cloth.lightened(.05))
+		_b(i*150,y+72,-62,46,8,124,cloth.lightened(.16))
+	_b(0,y,-62,262,24,124,cloth.darkened(.12))
+	_b(0,y+20,-66,262,100,36,cloth)
+	for i in 3:
+		_b((i-1)*86,y+24,-30,83,20,94,Color("ffc75a").lightened(.12*(i%2)))
+		_b((i-1)*86,y+44,-32,80,62,18,Color("ffc75a").darkened(.08*(i%2)))
+	_model("teddy",62,-94,y+44,14)
+	_b(92,y+44,-12,46,44,14,RED)
+	_over(91)
+	y = _crest(91,11)+HEAD
+	_shade(0,0,210,80)
+	_table(0,0,210,80,y+7,OAK)
+	_model("mug",30,-62,y+7,10,.7)
+	for i in 3:
+		_b(44+i*2,y+7+i*6,-22+i*2,58,6,42,MIXED[i])
+	# A rug and the knitting inside the loop.
+	_spot(-30,142)
+	_rug(0,0,270,180,Color("f4d6b6"),Color("c94f4a"))
+	_model("yarnbasket",64,0,.1,0)
 
 
 func _bath() -> void:
@@ -575,36 +775,78 @@ func _bath() -> void:
 		_b(0,142+k*110,22,140,8,1,CREAM)
 	_round(260,0,60,[Vector2(44,0),Vector2(54,130),Vector2(56,138),Vector2(0,150)],[OAK,WALNUT,OAK.lightened(.15)],16)
 	_shelves(-300,200,260,54,3,"towels",WHITE)
-	# Ducks in the bath.
-	_spot(-60,-10,.5)
-	for duck in [[84.0,0.0,0.0,.1],[40.0,92.0,26.0,-.2]]:
-		var node := _model("rubberduck",duck[0],duck[1],-5,duck[2],duck[3])
+	# The road slides into the bath: ducks, foam, the taps at one end and the plug on its chain.
+	_lip(12,5,WHITE)
+	_water(2.4-road.basin_depth,Color(.25,.7,.96,.62))
+	var box: Rect2 = road.basin
+	for duck in [[50.0,.5,.17,2.6],[24.0,.72,.2,2.2],[24.0,.86,.86,-2.2]]:  # size, then how far across and along the bath it floats, then its turn
+		_spot(box.position.x+box.size.x*duck[1],box.position.y+box.size.y*duck[2],duck[3])
+		var node := _model("rubberduck",duck[0],0,-road.basin_depth,0)
 		node.set_script(Sway)
-		node.bob = 1.8
+		node.bob = 1.4
 		node.sway = .06
+	at = Transform3D.IDENTITY
+	for k in 70:  # foam gathers along the sides
+		var p: Vector2 = road._outline(15+7*_vary(k*2.3))[int(_vary(k)*road.basin_rim.size())]
+		var spot := Vector3(p.x+22*(_vary(k+5)-.5),1.5-road.basin_depth,p.y+22*(_vary(k+8)-.5))
+		var size := 3+6*_vary(k*3)
+		if _free(spot+Vector3(size,0,size)) and _free(spot-Vector3(size,0,size)):
+			_ball(spot.x,spot.y+size*.4,spot.z,size,WHITE.darkened(.05*(k%3)))
+	_spot(box.position.x-14,box.get_center().y+40,PI*.5)
+	_round(0,0,0,[Vector2(17,0),Vector2(13,5),Vector2(9,8),Vector2(9,52),Vector2(0,56)],[STEEL,STEEL.lightened(.2)],14)
+	_b(0,40,0,15,13,52,STEEL.lightened(.12))
+	_b(0,28,40,13,14,12,STEEL)
+	for s in [-1,1]:
+		_drum(s*42,0,0,9,16,STEEL,STEEL,10)
+		_round(s*42,16,0,[Vector2(15,0),Vector2(15,9),Vector2(0,11)],[WHITE,[RED,Color("4776c9")][(s+1)/2]],10)
+	_pane(Vector3(-5,28,46),Vector3(5,28,46),Vector3(-7,-road.basin_depth,50),Vector3(7,-road.basin_depth,50),Color(.6,.88,1,.7))
 
 
 func _bedroom() -> void:
 	var night := Color("26346f")
 	var cloth := Color("7d62c4")
 	_finish(Color("cfc6ea"),Color("303c86"),GOLD.lightened(.45))
-	# Headboard, pillows and bedside tables.
-	_face("S")
-	var bed := at.affine_inverse()*Vector3(-20,0,0)  # the pillows' place along this wall
-	_b(bed.x,0,0,780,300,26,WALNUT)
-	for k in 6:
-		_b(bed.x-325+k*130,60,26,122,220,8,cloth.lightened(.06*(k%2)))
-		_ball(bed.x-325+k*130,170,34,5,GOLD)
+	# The road runs under the bed, which stands out from the wall between two bedside tables.
+	_face("E")
+	var mid := 58.0  # the bed's middle along this wall
+	var long := 480.0  # and how far it reaches into the room
+	var under := 50.0  # height of the frame
+	_shade(mid,long*.5,250,long)
+	_b(mid,0,0,262,250,18,WALNUT)
+	for k in 3:
+		_b(mid-82+k*82,96,18,76,136,8,cloth.lightened(.08*(k%2)))
+		_ball(mid-82+k*82,164,27,5,GOLD)
 	for s in [-1,1]:
+		_ball(mid+s*124,256,9,13,GOLD)
+		_b(mid+s*118,0,long-16,16,132,16,WALNUT)
+		_ball(mid+s*118,138,long-8,12,GOLD)
+		_b(mid+s*118,under,18,12,18,long-30,WALNUT)
+		_b(mid+s*121,under+16,120,8,46,long-150,cloth.darkened(.08))  # the quilt hangs over the side
 		var slip := Color("ffb3c7") if s > 0 else Color("a9c6f2")  # this pillow's cover
-		for soft in [Vector3(136,46,24),Vector3(122,64,34),Vector3(98,76,28)]:  # stacked sizes round its corners
-			_b(bed.x+s*72,98-soft.y*.5,60,soft.x,soft.y,soft.z,slip)
-		_units(bed.x+s*480-60,bed.x+s*480+60,0,120,90,WALNUT,OAK,120,true)
-		_model("lamp",120,bed.x+s*480,120,44)
-		_picture(bed.x+s*250,350,120,100,GOLD,Color("5fa9c9") if s > 0 else Color("d98b9a"))
+		for soft in [Vector3(104,16,52),Vector3(94,26,62),Vector3(74,34,54)]:  # stacked sizes round its corners
+			_b(mid+s*56,under+72-soft.y*.5,66-soft.z*.5,soft.x,soft.y,soft.z,slip)
+		_units(mid+s*196-50,mid+s*196+50,0,96,80,WALNUT,OAK,100,true)
+		_model("lamp",96,mid+s*196,96,40)
+	_b(mid,under,long-14,232,60,10,WALNUT)
+	for k in 11:
+		_b(mid,under+4,44+k*40,228,5,14,OAK)  # the slats, seen from below
+	_b(mid,under+10,20,232,44,long-36,CREAM)
+	_b(mid,under+52,118,240,12,long-134,cloth)
+	for k in 5:
+		for q in 3:
+			_b(mid-76+q*76,under+63.5,142+k*64,70,1.5,58,[Color("ffd97a"),Color("8f78d8"),Color("f7a6c4")][(k+q)%3])
+	_model("teddy",104,mid+30,under+64,250,-.5)
+	# Things pushed under it, back by the wall.
+	for k in 3:
+		_crate(mid-66+k*60,44,40,k)
+	_ball(mid-30,14,92,14,RED)
+	for s in [-1,1]:
+		_b(mid+70+s*13,0,70,20,5,46,Color("4b9c95"))
+		_ball(mid+70+s*13,7,82,10,Color("4b9c95").lightened(.15),.8)
+	_picture(-330,240,150,120,GOLD,Color("5fa9c9"))
 	_star_string()
 	# The night outside, with a desk under the window.
-	_face("E")
+	_face("S")
 	_window(0,210,360,250,WHITE,cloth,night,Color("1a2450"))
 	_disc(90,390,3.7,34,CREAM,20)
 	_disc(104,400,3.9,29,night.darkened(.07),20)
@@ -618,6 +860,7 @@ func _bedroom() -> void:
 	_model("lamp",92,120,131,44)
 	_model("chair",150,60,0,150,PI)
 	_shelves(-360,190,340,60,4,"books",WHITE)
+	_shelves(400,190,340,60,4,"toys",WHITE)
 	# Wardrobe and chest of drawers.
 	_face("W")
 	_model("wardrobe",390,-190,0,80)
@@ -635,9 +878,16 @@ func _bedroom() -> void:
 	_shelves(400,180,330,60,4,"books",WHITE)
 	at.origin.y += .3
 	_rug(0,170,420,170,Color("f7a6c4"),CREAM)
-	# A bear waits on the quilt.
-	_spot(20,142,PI)
-	_model("teddy",120,0,0,0,PI*.8)
+	# A train of building blocks inside the loop.
+	_spot(20,142,.35)
+	_rug(0,0,230,0,Color("5a68b8"),GOLD)
+	for k in 4:
+		_b(-66+k*44,8,-17,36,30,34,MIXED[k])
+		_star(-66+k*44,24,17.4,11,CREAM)
+		for s in [-1,1]:
+			_disc(-66+k*44+s*10,8,18.5,8,INK,12)
+	_b(66,38,-14,30,22,28,MIXED[3].lightened(.15))
+	_drum(-66,38,0,6,18,RED,INK,10)
 
 
 ## Little lights on a string along the wall the frame is on.
@@ -697,6 +947,27 @@ func _cafe() -> void:
 			_drum(-190+k*190,62,70,6,7,WHITE,WALNUT,10)
 			_picture(-190+k*190,150,100,90,WALNUT,[Color("e5935a"),Color("7fb48f"),Color("8aa5d8")][k])
 			_pendant(-190+k*190,70,90,20,GOLD)
+	# The road runs between the chairs and under two laid tables.
+	for i in [64,214]:
+		_over(i)
+		var w := 170.0 if i == 64 else 230.0  # across the road
+		var y := _crest(i,14)+HEAD+3  # underside of the table
+		_shade(0,0,w,110)
+		_table(0,0,w,110,y+7,OAK)
+		for k in 9:
+			var x := w*((k+.5)/9-.5)
+			for e in [-1,1]:
+				_b(x,y-1-3*(k%2),e*55.6-.4,w/9,9+3*(k%2),.8,[rose,CREAM][k%2])  # the cloth's scalloped edge
+		_b(0,y+7,-55,w,.8,110,CREAM)
+		_b(0,y+7.8,-20,w,.5,40,rose)
+		for e in [-1,1]:
+			_chair(e*(w*.5+24),0,-e*PI*.5,y*.62,[rose,Color("4b9c95")][int(i > 100)])
+			_drum(e*w*.3,y+8,-24,17,1.6,WHITE,WHITE,16)
+		_model("coffeecup",34,-w*.3,y+9,-24)
+		_model("cupcake",32,w*.3,y+9,-24)
+		_drum(0,y+8,10,6,16,GLASS,GLASS,10)
+		_disc(0,y+33,10,9,RED,12)
+		_b(0,y+18,10,1.4,12,1.4,LEAF)
 	# One laid table inside the loop.
 	_spot(13,8)
 	_rug(0,0,250,0,Color("e9b48a"),Color("a5554f"))
@@ -759,11 +1030,54 @@ func _backyard() -> void:
 	_face("S")
 	_model("wateringcan",48,-span*.36,0,40)
 	_face("E")
-	_model("shed",190,span*.5-110,0,68)
+	_shelves(span*.5-110,150,70,34,3,"jars",wood)
 	_spot(-500,372)
 	_model("tree",300,0,0,0)
 	_spot(452,-452)
 	_model("tree",300,0,0,0,2.0)
+	# The road runs in at one end of the potting shed and out at the other.
+	_over(247)
+	var y := _crest(247,20)  # the road's height in the doorway
+	var red := Color("b5483f")
+	var high := y+46  # top of the walls
+	_shade(0,0,130,130)
+	for e in [-1,1]:
+		_b(e*58,0,-65,6,high,130,red)
+		for k in 9:
+			_b(e*61.4,0,-62+k*14.4,1,high,2,red.darkened(.22))
+			_b(e*54.6,0,-62+k*14.4,1.4,high,2.4,red.darkened(.3))
+		_b(e*62,y+16,-14,1.4,22,28,WHITE)
+		_b(e*62.4,y+18,-12,1.6,18,24,GLASS)
+		var z: float = e*65-2
+		_b(0,y+32,z,116,high-y-32,4,red)  # over the doors
+		_q(Vector3(-61,high,z+2),Vector3(61,high,z+2),Vector3(0,high+34,z+2),Vector3(0,high+34,z+2),red.lightened(.06))
+		_b(0,high+4,z-1,18,16,6,WHITE)
+		_b(0,high+6,z-1.6,14,12,7.2,INK)
+		_b(0,y+30,z-1.4,96,4,7,WHITE)
+		for d in [-1,1]:
+			_b(d*49,0,z-1.4,5,y+32,7,WHITE)
+			_b(d*78,2,z+e*6,38,y+28,3,red.lightened(.08))  # a door folded back against the shed's front
+			_b(d*78,y+8,z+e*7.8-.4,34,3,3,WHITE)
+		_q(Vector3(e*70,high-6,-74),Vector3(e*70,high-6,74),Vector3(0,high+38,-74),Vector3(0,high+38,74),Color("5b6b7a").darkened(.08*(e+1)))
+	for k in 4:  # tools hang along the walls
+		for e in [-1,1]:
+			_b(e*53,y+13,-42+k*28,1.6,22,1.6,OAK)
+			_b(e*53,y+8+27*(k%2),-45+k*28,1.6,6,8,STEEL)
+	# Then under a picnic table and its benches.
+	_over(758)
+	y = _crest(758,14)
+	_shade(0,0,190,130)
+	for e in [-1,1]:
+		_b(0,y+HEAD,e*56-9,180,4,18,wood)
+		_b(e*70,y+HEAD-4,-62,5,4,124,wood.darkened(.2))
+		for d in [-1,1]:
+			_q(Vector3(e*70,0,d*48),Vector3(e*70,0,d*42),Vector3(e*70,y+27,d*16),Vector3(e*70,y+27,d*10),wood.darkened(.25))
+	for k in 5:
+		_b(0,y+27,-37+k*15,190,4,13.5,wood.lightened(.05*(k%2)))
+	_model("wateringcan",34,-50,y+31,0)
+	_round(30,y+31,0,[Vector2(12,0),Vector2(22,8),Vector2(19,8),Vector2(0,4)],[CREAM,RED,CREAM],14)
+	for k in 5:
+		_ball(30+cos(k*1.26)*9,y+40,sin(k*1.26)*9,6,[RED,LEAF][k%2])
 	# A pond with stepping stones, and the dog's corner.
 	_spot(44,35)
 	_round(0,.02,0,[Vector2(104,0),Vector2(98,5),Vector2(84,5),Vector2(82,.6),Vector2(0,.6)],[Color("9a9fa8"),Color("c3c7cd"),Color("7f8792"),Color("4fb4dd")],24)
@@ -838,6 +1152,17 @@ func _attic() -> void:
 		for k in 7:
 			var px := -span*.42+k*span*.14
 			_b(px,0,6,44,16+6*_vary(k),30,OAK.darkened(.1*(k%3)))
+	# A stretch of floorboards is up, and the road runs down between the joists.
+	_bars(27,7,9,-9.5,beam.lightened(.06))
+	_lip(3,1.4,OAK)
+	var hole: Rect2 = road.basin
+	for k in 46:
+		var p := Vector3(lerpf(hole.position.x+14,hole.end.x-14,_vary(k*1.3)),-road.basin_depth,lerpf(hole.position.y+14,hole.end.y-14,_vary(k*4.1)))
+		if _free(p+Vector3(9,8,9)) and _free(p-Vector3(9,-8,9)):
+			_ball(p.x,p.y,p.z,8+4*_vary(k),Color("ef9fb4").darkened(.07*(k%3)),.6)  # lagging
+	_spot(hole.get_center().x,hole.position.y-26,.08)
+	for k in 5:  # the boards that came up, stacked beside the hole
+		_b(3*(k%2),k*3.2,-10+k%3,150,3,18,OAK.darkened(.08*(k%3)))
 	# The old nursery things inside the loop.
 	_spot(54,92,-.5)
 	_rug(0,0,190,0,Color("6d6fa8"),Color("d9a45a"))
@@ -882,6 +1207,36 @@ func _laundry() -> void:
 	_bench(80,330,blue)
 	_picture(-20,140,90,70,WHITE,Color("7fb48f"))
 	_picture(150,140,90,70,WHITE,Color("e5935a"))
+	# The road runs in through the door of a washing machine that stands between two others, and out at the back.
+	_over(64)
+	var hole := _crest(64,8)+16  # height of its middle
+	var body := Color("e9eff6")
+	_shade(0,0,150,68)
+	for e in [-1,1]:
+		_holed(e*32,134,156,hole,42,body)
+		_b(e*66,0,-32,2,156,64,body.darkened(.1))
+	_b(0,156,-32,134,4,64,body)
+	_bore(-32,32,hole,42,[STEEL,STEEL.darkened(.12),STEEL.lightened(.1),STEEL.darkened(.06)])
+	_collar(-32,hole,42,8,Color("5f6b80"))
+	at = at*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)  # the panel faces the drivers
+	_b(0,hole+54,32,134,18,2,blue)
+	_b(-38,hole+57,34,40,12,1,WHITE)
+	for k in 3:
+		_disc(12+k*14,hole+63,34.6,4.4,[GOLD,Color("7fe0a8"),RED][k],10)
+	var here := at
+	for e in [-1,1]:
+		at = here*Transform3D(Basis.IDENTITY,Vector3(e*138,0,-32))
+		_machine(0,0,134,156,64,WHITE,[RED,Color("3fb5a8")][(e+1)/2])
+	at = here
+	_goods(-190,-90,156,34,50,"towels",4)
+	# And under the folding table.
+	_over(482)
+	var y := _crest(482,14)+HEAD
+	_shade(0,0,220,100)
+	_table(0,0,220,100,y+7,WHITE)
+	_b(0,y,-51,220,7,2,blue)
+	at = at*Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,30))
+	_goods(-100,100,y+7,40,56,"towels",1)
 	# Ironing inside the loop.
 	_spot(-42,0)
 	_rug(0,0,250,190,Color("dcecf8"),blue)
@@ -948,6 +1303,49 @@ func _petstore() -> void:
 	for k in 3:
 		_model("birdcage",118,110+k*78,0,44)
 	_sign("BIRDS",188,190,8,30,LEAF.darkened(.2))
+	# The road runs through the big aquarium in a glass tunnel.
+	_over(277)
+	var y := _crest(277,11)-3
+	var hole := y+16  # height of the tunnel's middle
+	var sea := Color(.2,.68,.9,.3)
+	_shade(0,0,170,90)
+	for e in [-1,1]:
+		_holed(e*44,170,132,hole,45,sea,true)
+		_collar(-44 if e < 0 else 48,hole,45,4,teal)
+		_pane(Vector3(e*85,0,-44),Vector3(e*85,0,44),Vector3(e*85,132,-44),Vector3(e*85,132,44),sea)
+		for d in [-1,1]:
+			_b(e*85,0,d*44-2,5,138,4,teal)
+		_b(0,132,e*44-2,175,7,4,teal)
+		_b(e*85,132,-44,5,7,88,teal)
+		_b(e*64,0,-42,40,9,84,Color("e7cf8d"))  # gravel
+		for k in 5:
+			var px: float = e*(48+k*8)
+			var pz := -32+64*_vary(k*3+e)
+			for q in 4:  # water plants
+				_b(px+q*2.4-4,9,pz+q*2,2,30+34*_vary(k+q+e*4),1.4,LEAF.lightened(.08*q))
+			_ball(px+6,11,-pz,7+4*_vary(k),[Color("ff8b8b"),Color("b98cf0"),GOLD][k%3],.8)
+	_pane(Vector3(-85,126,-44),Vector3(85,126,-44),Vector3(-85,126,44),Vector3(85,126,44),Color(.75,.95,1,.4))
+	_bore(-44,44,hole,45,[Color(.6,.92,1,.22),Color(.6,.92,1,.12)],true)
+	for k in 26:  # fish, seen from both sides
+		var fx := -74+148*_vary(k*1.7)
+		var fy := 24+96*_vary(k*2.9)
+		if Vector2(fx,fy-hole).length() < 52:
+			fy = hole+54+_vary(k)*24
+		var fz := -32+64*_vary(k*5.3)
+		var tint: Color = [Color("ff8b3d"),GOLD,RED,CREAM,Color("b98cf0")][k%5]
+		var size := 5+4*_vary(k*7)
+		var way := -1 if k%2 else 1
+		_ball(fx,fy,fz,size,tint,.8)
+		_q(Vector3(fx+way*size*.8,fy,fz),Vector3(fx+way*size*.8,fy,fz),Vector3(fx+way*size*2,fy+size*.8,fz),Vector3(fx+way*size*2,fy-size*.8,fz),tint.darkened(.12))
+	# And under a display table of beds and cages.
+	_over(503)
+	y = _crest(503,14)+HEAD
+	_shade(0,0,200,100)
+	_table(0,0,200,100,y+7,Color("f0953a"))
+	for k in 3:
+		_round(-66+k*66,y+7,14,[Vector2(24,0),Vector2(28,10),Vector2(21,11),Vector2(19,4),Vector2(0,4)],[MIXED[k],MIXED[k].lightened(.15),CREAM,CREAM],14)
+	_model("birdcage",70,-40,y+7,-24)
+	_model("birdcage",70,40,y+7,-24)
 	# The cat tree is the shop's centrepiece, ringed by beds.
 	_spot(1,120)
 	_rug(0,0,250,0,Color("f4b860"),teal)
@@ -1016,6 +1414,46 @@ func _vet() -> void:
 	_b(0,238,0,14,46,5.2,RED)
 	for s in [-1,1]:
 		_shelves(s*200,130,190,42,4,"boxes" if s < 0 else "towels",WHITE)
+	# The road runs through a pet carrier with its door open.
+	_over(66)
+	var y := _crest(66,14)-3
+	var hole := y+15  # height of the way through
+	var shell := Color("3f7fd0")
+	_shade(0,0,120,130)
+	for e in [-1,1]:
+		_holed(e*62,122,hole+52,hole,40,shell.lightened(.2))
+		_b(e*61,0,-62,4,hole*.9,124,shell)
+		_b(e*61,hole*.9,-64,7,5,128,WHITE)
+		_b(e*61,hole*.9+5,-62,4,52+hole*.1-5,124,WHITE.darkened(.03))
+		for k in 6:  # air slits
+			_b(e*63.2,hole+12,-46+k*17,1,26,7,INK)
+			_b(e*58.8,hole+12,-46+k*17,1,26,7,GLASS)
+	_b(0,hole+52,-64,128,7,128,WHITE)
+	for k in 5:
+		_b(-46+k*23,hole+59,-56,6,2.4,112,STEEL.lightened(.3))
+	for e in [-1,1]:
+		_b(0,hole+59,e*30-4,12,15,8,shell)
+	_b(0,hole+72,-34,14,8,68,shell)
+	_bore(-62,62,hole,40,[Color("dfe9f5"),Color("cfdcec")])
+	_collar(-62,hole,40,5,shell)
+	for k in 8:  # the barred door, swung right back
+		_b(-104+k*11,hole-30,-68,2.2,64,2.2,STEEL)
+	for k in 3:
+		_b(-66,hole-30+k*31,-68.4,80,2.4,3,STEEL)
+	# Then under a row of waiting-room seats.
+	_over(262)
+	y = _crest(262,14)+HEAD
+	_shade(0,0,250,60)
+	_b(0,y-5,-4,250,5,8,STEEL)
+	for e in [-1,1]:
+		_b(e*96,0,-4,7,y-5,8,STEEL)
+		_b(e*96,0,-30,9,4,60,STEEL.darkened(.15))
+	for k in 5:
+		var x := (k-2)*50.0
+		var tint: Color = [mint,Color("4776c9")][k%2]
+		_b(x,y,-24,45,6,46,tint)
+		_b(x,y+10,-28,45,42,5,tint.lightened(.08))
+	_model("teddy",44,50,y+6,0)
 	# The examination table under its lamp.
 	_spot(38,59)
 	_rug(0,0,210,0,Color("e4f7f2"),mint)
@@ -1081,6 +1519,36 @@ func _salon() -> void:
 	for s in [-1,1]:
 		_window(s*310,90,230,160,WHITE,pink)
 		_plant(s*170,50,130)
+	# The road runs under a double-sided styling counter, between its drawers.
+	_over(350)
+	var y := _crest(350,14)+HEAD
+	_shade(0,0,270,90)
+	_b(0,y,-46,270,8,92,WHITE)
+	_b(0,y-3,-47,270,3,94,GOLD)
+	for e in [-1,1]:
+		_b(e*92,0,-40,76,y-3,80,plum)
+		for d in [-1,1]:
+			for k in 3:
+				_b(e*92,4+k*(y-6)/3,d*41-.8,68,(y-6)/3-3,1.6,plum.lightened(.12))
+				_ball(e*92,4+(k+.45)*(y-6)/3,d*43,2.4,GOLD)
+	for k in 3:
+		var x := (k-1)*88.0
+		_b(x,y+8,-3,76,86,6,GOLD)
+		for d in [-1,1]:
+			_b(x,y+14,d*3.4-.4,64,74,.8,Color("dff3fb"))
+			for b in 4:
+				for e in [-1,1]:
+					_ball(x+e*35,y+20+b*20,d*4,3.6,GOLD.lightened(.6))
+	at = at*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
+	_goods(-126,126,y+8,24,46,"bottles",4)
+	# And under the manicure table.
+	_over(584)
+	y = _crest(584,14)+HEAD
+	_shade(0,0,190,86)
+	_table(0,0,190,86,y+7,pink.lightened(.25))
+	at = at*Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,20))
+	_goods(-84,-10,y+7,28,40,"towels",3)
+	_goods(10,84,y+7,30,40,"bottles",8)
 	# The star's chair, on its own dais.
 	_spot(15,4)
 	_round(0,.05,0,[Vector2(124,0),Vector2(120,5),Vector2(104,5),Vector2(104,9),Vector2(0,9)],[GOLD,CREAM,GOLD,pink.lightened(.35)],28)
@@ -1165,6 +1633,19 @@ func _alley() -> void:
 				_ball(x,254,z,8,[RED,lit][k%2],.9)
 			else:
 				_b(x,232-6*(k%3),z-13,1.4,30+6*(k%3),26,MIXED[k%6])
+	# The road drops into the storm drain: a grating overhead, a stream along the bottom and pipes in the walls.
+	_bars(9,1.6,3,-3.4,iron.lightened(.12))
+	_lip(7,2.4,Color("7f8aa3"))
+	_water(2.2-road.basin_depth,Color(.25,.85,.62,.5))
+	var drain: Rect2 = road.basin
+	for wall in 2:
+		for k in 6:
+			at = Transform3D(Basis(Vector3.UP,PI*wall),Vector3(drain.position.x+drain.size.x*(k+.5)/6,-road.basin_depth,drain.position.y+7 if wall == 0 else drain.end.y-7))
+			if not _free(at*Vector3(9,12,12)) or not _free(at*Vector3(-9,12,12)):
+				continue
+			_disc(0,12,1.6,8,Color("8c96ad"),16)
+			_disc(0,12,2,6,INK,16)
+			_pane(Vector3(-4,10,2.4),Vector3(4,10,2.4),Vector3(-5,1,6),Vector3(5,1,6),Color(.35,.95,.7,.7))
 	# What the cats dragged together inside the loop.
 	_spot(94,86,.3)
 	_model("dumpster",76,-20,0,-26)
