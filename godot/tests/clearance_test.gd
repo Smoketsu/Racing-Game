@@ -30,9 +30,17 @@ func _run() -> void:
 		_index()
 		var hits := {}  # "road, stretch of ten samples" -> [triangles or models found, example]
 		var built: MeshInstance3D = track.get_node("_Built")
-		var arrays := built.mesh.surface_get_arrays(0)
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var house: MeshInstance3D = built.get_node_or_null("House")  # the furniture, see house.gd
+		if house == null:
+			failed += 1
+			print("FAIL %s has no furnished room" % id)
+		var vertices := PackedVector3Array()
+		var colours := PackedColorArray()
+		for mesh in [built,house]:
+			if mesh:
+				var arrays: Array = mesh.mesh.surface_get_arrays(0)
+				vertices.append_array(arrays[Mesh.ARRAY_VERTEX])
+				colours.append_array(arrays[Mesh.ARRAY_COLOR])
 		for i in range(0,vertices.size(),3):
 			var a := vertices[i]
 			var b := vertices[i+1]
@@ -41,7 +49,7 @@ func _run() -> void:
 				_note(hits,p,colours[i].to_html(false))
 		# Imported models: judge them by the box around them, near the ground.
 		for node in track.find_children("*","MeshInstance3D",true,false):
-			if node == built or node.name == "Asphalt" or node.mesh is TorusMesh or node.mesh is PlaneMesh or _moves(node):
+			if node == built or node == house or node.name == "Asphalt" or node.mesh is TorusMesh or node.mesh is PlaneMesh or _moves(node):
 				continue
 			var box: AABB = node.mesh.get_aabb()
 			var spots: Array[Vector3] = []

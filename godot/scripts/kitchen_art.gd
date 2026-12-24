@@ -153,8 +153,6 @@ func _dish_rack(b: Dictionary) -> void:
 		_ring(x,5.3,-.1,3.35,.19,CHROME)
 		for side in [-1,1]:
 			_box(x+side*3,2,-.65,.4,4,.6,ink)
-		if i%12 == 0:
-			_prop("faucet",9,_v(x,0,7),-b.side*across)
 
 
 func _gallery(g: Dictionary) -> void:

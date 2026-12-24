@@ -666,7 +666,7 @@ func _hung(a: Dictionary, d: Dictionary, step: int, x: float, side: int) -> void
 
 # ---- Skyway ----
 
-## A row of large pieces along the outer shelf, with one of the room's real models every so often.
+## A row of large pieces along the outer shelf.
 func _skyway(b: Dictionary) -> void:
 	for i in range(C.SKY_PAD_SAMPLES+C.SKY_GAP_SAMPLES+3,b.samples.size()-6,4):
 		var s: Dictionary = b.samples[i]
@@ -734,8 +734,6 @@ func _skyway(b: Dictionary) -> void:
 					_paw(x,5.8,-.3,2.2,trim)
 				else:
 					_bone(x,6,-1,4.4,trim)
-		if i%12 == 0:
-			_prop(theme[1],9,_v(x,0,7),-b.side*across)
 
 
 ## One panel of a parasol, k of 12.

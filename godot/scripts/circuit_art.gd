@@ -2,7 +2,6 @@
 extends RefCounted
 ## Course markings share one surface. Moving lights are independent of collision.
 const C = preload("res://scripts/config.gd")
-const Models = preload("res://scripts/models.gd")
 const INK := Color("242139")
 const MILK := Color("fff1d8")
 
@@ -265,46 +264,6 @@ static func runway(track, st: SurfaceTool, start: int, half: float) -> void:
 				quad(st, track.point(a,u,.08), track.point(a,u+side*.8,.08),
 					track.point(b,v,.08), track.point(b,v+side*.8,.08), Color("64f9d1"))
 
-
-## Fitted room props sit outside the guard rails, on plinths up to the road grade.
-static func dress(track, parent: Node3D, roads: Array) -> void:
-	if track.shelf_props.is_empty():
-		return
-	var n: int = track.samples.size()
-	var wall: float = track.width * .5 + C.OFFROAD_MARGIN
-	var slots: Array[Vector3] = []
-	for i in range(9,n,22):
-		if track.tunnels.any(func(g): return i >= g.index-12 and i <= g.index+g.length+9):
-			continue
-		if track.branches.any(func(b): return i >= b.from-12 and i <= b.from+8):
-			continue
-		var s: Dictionary = track.samples[i]
-		var side := 1.0 if i % 44 == 9 else -1.0
-		var p: Vector3 = track.point(s, side*(wall+18))
-		if roads.any(func(r): return r.samples.any(func(o):
-			return absf(o.x-p.x)<52 and absf(o.z-p.z)<52 and Vector2(o.x-p.x,o.z-p.z).length() < r.width*.5+r.margin+16)):
-			continue
-		if slots.any(func(o): return o.distance_to(p) < 39.0):
-			continue
-		slots.append(p)
-		var id: String = track.shelf_props[(i/22)%track.shelf_props.size()]
-		var size := 21.0 if i % 3 else 28.0
-		var prop := Models.fitted("prop-"+id, size)
-		prop.position = p
-		prop.rotation.y = atan2(-s.nx*side, -s.nz*side)
-		parent.add_child(prop)
-		var stand := MeshInstance3D.new()
-		var shape := CylinderMesh.new()
-		shape.radial_segments = 12
-		shape.top_radius = size*.58
-		shape.bottom_radius = size*.64
-		shape.height = maxf(.25,p.y+.2)
-		var glaze := StandardMaterial3D.new()
-		glaze.albedo_color = track.shoulder_color.darkened(.23)
-		shape.material = glaze
-		stand.mesh = shape
-		stand.position = p-Vector3.UP*shape.height*.5
-		parent.add_child(stand)
 
 ## Low striped fins that rise along both sides of a spring pad, so it reads as a ramp from a distance.
 static func kicker(track, st: SurfaceTool, pad: Dictionary) -> void:
