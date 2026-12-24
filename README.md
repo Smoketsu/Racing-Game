@@ -16,7 +16,8 @@ The original Three.js game remains playable under `/classic/`. Its setup, tuning
 One-time setup: on GitHub, open the repository's Settings > Pages and set Source to
 "GitHub Actions". Pages only serves files, so solo races work there but friend rooms
 need a game server running somewhere else (see "Multiplayer" below and in
-`godot/README.md`); in the Godot version you type that server's address into the menu.
+`godot/README.md`); the Godot version uses the one named in `GAME_SERVER` in
+`godot/scripts/config.gd`, and hides friend rooms while that is empty.
 
 ## Classic edition status
 

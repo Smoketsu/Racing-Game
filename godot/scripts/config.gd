@@ -206,6 +206,7 @@ const SPEED_PER_STAT := 0.04  ## top speed gained or lost per Speed point above 
 const ACCEL_PER_STAT := 0.15  ## acceleration gained or lost per Accel point above or below 3, as a share of ACCEL
 const HANDLING_PER_STAT := 0.1  ## turn rate gained or lost per Handling point above or below 3, as a share of TURN_RATE
 const ROULETTE_TIME := 0.8  ## how long a collected item's name spins through the items before it settles (s)
+const GAME_SERVER := ""  ## address the published web game uses for friend rooms, e.g. "wss://name.example.com"; empty hides them
 const RESULTS_DELAY := 2.5  ## after the player finishes, the standings wait this long while the camera circles the kart (s)
 const SHAKE := 0.5  ## how far the camera jolts when the player is hit or lands a jump (m)
 const GANTRY_HEIGHT := 15.0  ## height of the banner over the start / finish line (m)

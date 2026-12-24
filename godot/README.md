@@ -302,6 +302,7 @@ triangle continuity and low-speed landings.
 | `scripts/branch.gd` | A shortcut, alternate route or skyway path. |
 | `scripts/race.gd` | Race rules: grid, bots, items, Treat Bags, hazards, bumping, positions, multiplayer snapshots. |
 | `scripts/net.gd` | Multiplayer: the server's rooms and the phone side. |
+| `Dockerfile` | Packs the friend-room server for a container host. |
 | `scripts/sound.gd` | Engine, effects, music selection and final-lap transition. |
 | `scripts/sway.gd` | Motion for scenery. |
 | `scripts/minimap.gd` | The minimap. |
@@ -324,6 +325,7 @@ triangle continuity and low-speed landings.
 | `tests/kart_profiles_test.gd` | Checks Rush defaults, specialist handling, boost timing and network seat. |
 | `scripts/speed_feedback.gd` | Rush camera inputs, near misses, surfaces, and exhaust effects. |
 | `tests/speed_feedback_test.gd` | Tests passing clearance, burners, items and network effects. |
+| `tests/rooms_test.gd` | Runs a server and three phones: codes, the room limit, cat changes, two full races, a player who never finishes and one who leaves. |
 | `tests/boost_chain_test.gd` | Checks coasting, bonus limits, all six karts on the opening bend and local drafting in a simulated friend room. |
 | `tests/kitchen_moves_test.gd` | Checks course defaults, passes, landing inputs and the Toast Express rejoin at 20 and 60 fps. |
 | `tests/drift_lab_test.gd` | Compares drift exits at the Kitchen fork, boost cost, and three practice laps with every kart. |
@@ -365,9 +367,27 @@ Friend rooms, as in the web version. One machine runs the server:
 godot --headless --path godot -- --server
 ```
 
-It listens on port 8090. Each player types the server's address into the menu
-(`ws://<address>:8090`), one presses Create room and tells the others the four-letter code,
-the others Join, and the host presses Start race. Bots fill the empty seats.
+One player presses Create room and tells the others the four-letter code, the others press
+Join room and tap it in, and the host presses Start race. Bots fill the empty seats. Everyone can
+change cat and kart between races.
+
+A race ends when every kart is in, 20 seconds after the last player, 60 seconds after the
+first player, or after 10 minutes, whichever comes first. Everyone then sees the final standings.
+
+Settings:
+
+| Setting | Where | Meaning |
+|---|---|---|
+| `GAME_SERVER` | `scripts/config.gd` | The server the published web game uses, as `wss://<address>`. While it is empty, the menu hides friend rooms. |
+| `--address=ws://<address>:8090` | command line | The server a desktop copy uses instead of its own computer (`ws://localhost:8090`). |
+| `PORT` | server's environment | Port to listen on; 8090 if not set. |
+| `MAX_ROOMS` | server's environment | Most rooms open at once; 8 if not set. A running race uses about 5% of a processor core. |
+
+`Dockerfile` packs the server for any host that runs containers, and `render.yaml` in the
+repository root sets it up on Render from
+<https://render.com/deploy?repo=https://github.com/smoketsu/racing-game>. The host must provide
+a secure (`wss://`) address, because the website is served over https. Each player
+downloads about 40 kB a second, or 7 MB in a three-minute race.
 
 ## Building it for the web and for phones
 

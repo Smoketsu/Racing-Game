@@ -4,7 +4,8 @@ extends Node
 ## and sends everyone the whole race several times a second.
 ##
 ## Run the server with:  godot --headless --path godot -- --server
-## It listens for WebSocket connections on PORT; phones connect to ws://<its address>:PORT.
+## It listens for WebSocket connections on PORT, or on the PORT environment variable if a host sets one.
+## The MAX_ROOMS environment variable changes how many rooms may be open.
 
 const C = preload("res://scripts/config.gd")
 const Race = preload("res://scripts/race.gd")
@@ -12,6 +13,11 @@ const PORT := 8090  ## the port the server listens on
 const SNAPSHOT_EVERY := 4  ## the server sends the race to the phones every this many steps (60 / 4 = 15 times a second)
 const SEND_RATE := 20.0  ## how many times a second a phone sends its kart's state
 const FINISH_GRACE := 20.0  ## seconds the server keeps a race running after the last human finishes, so bots can finish
+const STRAGGLER_TIME := 60.0  ## seconds the others get once the first human has finished, so nobody can hold up the room
+const RACE_LIMIT := 600.0  ## longest a race can run (s), for when every player has walked away
+const STEP_RATE := 60  ## race steps the server runs per second; without this it would use a whole processor core
+const CONNECT_TIMEOUT := 90.0  ## seconds a phone waits for the server; a sleeping one takes about a minute to wake
+const PING_EVERY := 25.0  ## seconds between messages from a waiting phone, so hosts do not close a quiet connection
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"  ## letters used in 4-letter room codes; no I or O, which look like 1 and 0
 
 var main  ## the game (main.gd), told about rooms, race starts and errors; null on the server
@@ -20,22 +26,29 @@ var is_server := false
 var room := {}
 ## Server side: room code -> { peers (ids, in seat order), info (id -> { cat, kart }), race, track, steps, done_at }.
 var _rooms := {}
+var max_rooms := 8  ## server side: most rooms open at once; a running race uses about 5% of a processor core
 var _room_of := {}  ## server side: peer id -> room code
 var _pending: Callable  ## phone side: what to ask the server once connected
 var _send_timer := 0.0  ## phone side: seconds since this phone last sent its kart
+var _ping_timer := 0.0  ## phone side: seconds since the last ping
 
 
 ## Starts the server.
 func host() -> void:
 	is_server = true
+	Engine.max_fps = STEP_RATE
+	var port := int(OS.get_environment("PORT")) if OS.has_environment("PORT") else PORT  # where to listen
+	if OS.has_environment("MAX_ROOMS"):
+		max_rooms = int(OS.get_environment("MAX_ROOMS"))
 	var peer := WebSocketMultiplayerPeer.new()
-	var result := peer.create_server(PORT)
+	var result := peer.create_server(port)
 	if result != OK:
-		push_error("Could not listen on port %d" % PORT)
+		push_error("Could not listen on port %d" % port)
+		get_tree().quit(1)  # so the host notices and restarts it
 		return
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_disconnected.connect(_leave)
-	print("Nardy Racing server listening on port %d" % PORT)
+	print("Nardy Racing server listening on port %d, up to %d rooms" % [port, max_rooms])
 
 
 ## Phone side: creates a room (code "") or joins one, connecting to the server first if needed.
@@ -45,6 +58,7 @@ func enter(url: String, code: String, cat: String, kart: String) -> void:
 		_pending.call()
 		return
 	var peer := WebSocketMultiplayerPeer.new()
+	peer.handshake_timeout = CONNECT_TIMEOUT
 	if peer.create_client(url) != OK:
 		main.net_error("That server address does not look right.")
 		return
@@ -78,9 +92,16 @@ func leave() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func srv_enter(code: String, cat: String, kart: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not is_server or not C.CATS.has(cat) or not C.KARTS.has(kart) or _room_of.has(id):
+	if not is_server or not C.CATS.has(cat) or not C.KARTS.has(kart):
+		return
+	if _room_of.has(id):  # already in: they picked another cat or kart, which counts from the next race
+		_rooms[_room_of[id]].info[id] = { "cat": cat, "kart": kart }
+		_tell(_room_of[id])
 		return
 	if code == "":
+		if _rooms.size() >= max_rooms:
+			cl_error.rpc_id(id, "Every room is in use. Try again in a few minutes.")
+			return
 		while code == "" or _rooms.has(code):
 			code = ""
 			for i in 4:
@@ -96,6 +117,12 @@ func srv_enter(code: String, cat: String, kart: String) -> void:
 	_rooms[code].info[id] = { "cat": cat, "kart": kart }
 	_room_of[id] = code
 	_tell(code)
+
+
+## Does nothing: its arrival keeps a waiting phone's connection open.
+@rpc("any_peer", "call_remote", "reliable")
+func srv_ping() -> void:
+	pass
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -238,7 +265,14 @@ func _process(delta: float) -> void:
 			var humans: Array = r.race.karts.filter(func(k): return not k.is_bot)
 			if r.done_at < 0.0 and humans.all(func(k): return k.finish_time >= 0.0):
 				r.done_at = r.race.time
-			if r.race.karts.all(func(k): return k.finish_time >= 0.0) or (r.done_at >= 0.0 and r.race.time > r.done_at + FINISH_GRACE):
+			var home: Array = humans.map(func(k): return k.finish_time).filter(func(t): return t >= 0.0)  # finish times of the humans who are in
+			if (r.race.karts.all(func(k): return k.finish_time >= 0.0) or r.race.time > RACE_LIMIT
+					or (r.done_at >= 0.0 and r.race.time > r.done_at + FINISH_GRACE)
+					or (not home.is_empty() and r.race.time > home.min() + STRAGGLER_TIME)):
+				var last: Dictionary = r.race.snapshot()  # the final places and times
+				for p in r.peers:
+					if p != 0:
+						cl_finish.rpc_id(p, last)
 				_end_race(code)
 				_tell(code)
 	elif room.size() > 0 and main.race and not main.race.authority:
@@ -250,6 +284,11 @@ func _process(delta: float) -> void:
 		if main.race.item_requested:
 			main.race.item_requested = false
 			srv_item.rpc_id(1)
+	elif room.size() > 0:
+		_ping_timer += delta
+		if _ping_timer >= PING_EVERY:
+			_ping_timer = 0.0
+			srv_ping.rpc_id(1)
 
 
 # ---- Server to phone ----
@@ -277,6 +316,14 @@ func cl_start(track_id: String, drivers: Array, seat: int) -> void:
 func cl_snapshot(snap: Dictionary) -> void:
 	if main.race and not main.race.authority:
 		main.race.apply_snapshot(snap)
+
+
+## The race has ended: the last word on places and times.
+@rpc("authority", "call_remote", "reliable")
+func cl_finish(snap: Dictionary) -> void:
+	if main.race and not main.race.authority:
+		main.race.apply_snapshot(snap)
+		main.race.over = true
 
 
 @rpc("authority", "call_remote", "reliable")
