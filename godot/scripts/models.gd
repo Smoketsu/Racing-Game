@@ -2,6 +2,7 @@ extends RefCounted
 ## Loads the game's 3D models (res://models/<id>.glb) and fits them to a size.
 
 const C = preload("res://scripts/config.gd")
+const DECALS = preload("res://models/decals.png")  ## the sheet of kart badges, painted by tools/racer_paint.py
 
 
 ## Returns the model turned to face +Z, centred, standing on the ground, and scaled so that its
@@ -22,7 +23,8 @@ static func fitted(id: String, target: float, axis := "max") -> Node3D:
 		holder.add_child(stand_in)
 		return holder
 	var inner: Node3D = load(path).instantiate()
-	_toon(inner)
+	var skin := "res://models/%s.png" % id.replace("cat-", "skin-")  # a cat's painted head; anything else wears the shared decals
+	_toon(inner, load(skin) if id.begins_with("cat-") else DECALS)
 	if not (id.begins_with("kart-") or id.begins_with("cat-")):
 		inner.rotation.y = C.MODEL_YAW.get(id, C.MODEL_FACING)
 	var found := [null]  # the model's bounding box once turned, filled in by _bounds
@@ -48,8 +50,9 @@ static func _bounds(node: Node, xf: Transform3D, found: Array) -> void:
 		_bounds(child, xf, found)
 
 
-## Gives every mesh under a node the game's cartoon look: banded toon shading and a dark outline.
-static func _toon(node: Node) -> void:
+## Gives every mesh under a node the game's cartoon look: toon shading and a dark outline.
+## picture is what models painted by tools/tour_models.py wear on top of their colours.
+static func _toon(node: Node, picture: Texture2D = DECALS) -> void:
 	if node is MeshInstance3D and node.mesh:
 		for i in node.mesh.get_surface_count():
 			var base = node.mesh.surface_get_material(i)
@@ -59,31 +62,29 @@ static func _toon(node: Node) -> void:
 					look.vertex_color_use_as_albedo = true
 				look.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 				look.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				var rim := StandardMaterial3D.new()  # a slightly swollen copy drawn inside-out: shows as a dark rim round the shape
-				rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				rim.albedo_color = Color("3a2a1a")
-				rim.cull_mode = BaseMaterial3D.CULL_FRONT
-				rim.grow = true
-				rim.grow_amount = 0.019 if look.vertex_color_use_as_albedo else C.OUTLINE
 				if look.vertex_color_use_as_albedo:
 					var painted := ShaderMaterial.new()
 					painted.shader = preload("res://scripts/toy.gdshader")
-					rim.albedo_color = Color("271931")
-					painted.next_pass = rim
-					if node.name == &"Driver":
-						node.lod_bias = 1.3  # fur patches lie just above the head, and a simplified head pokes through them
+					painted.set_shader_parameter("picture", picture)
+					var outline := ShaderMaterial.new()
+					outline.shader = preload("res://scripts/toy_rim.gdshader")
+					painted.next_pass = outline
+					node.lod_bias = 1.5  # racers are what players look at: keep their curves round for longer
 					if node.name == &"Tail":
 						node.lod_bias = 8.0  # simplified tails smear their stripes, so keep them detailed for longer
-						var outline := ShaderMaterial.new()
-						outline.shader = preload("res://scripts/tail_rim.gdshader")
-						var phase := float(node.get_parent().name.hash() % 100) * .063
-						painted.set_shader_parameter("tail", true)
-						painted.set_shader_parameter("phase", phase)
-						outline.set_shader_parameter("phase", phase)
-						painted.next_pass = outline
+						var phase := float(node.get_parent().name.hash() % 100) * .063  # so that tails do not sway in step
+						for part in [painted, outline]:
+							part.set_shader_parameter("tail", true)
+							part.set_shader_parameter("phase", phase)
 					node.set_surface_override_material(i, painted)
 				else:
+					var rim := StandardMaterial3D.new()  # a slightly swollen copy drawn inside-out: shows as a dark rim round the shape
+					rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					rim.albedo_color = Color("3a2a1a")
+					rim.cull_mode = BaseMaterial3D.CULL_FRONT
+					rim.grow = true
+					rim.grow_amount = C.OUTLINE
 					look.next_pass = rim
 					node.set_surface_override_material(i, look)
 	for child in node.get_children():
-		_toon(child)
+		_toon(child, picture)
