@@ -32,6 +32,8 @@ html, body { -webkit-user-select: none; -moz-user-select: none; user-select: non
 	};
 	const ready = (async () => {
 		try {
+			// The SDK adds itself to <body>, which does not exist yet while this script runs.
+			if (!document.body) await new Promise((go) => document.addEventListener('DOMContentLoaded', go));
 			await window.CrazyGames.SDK.init();
 			sdk = window.CrazyGames.SDK;
 			live = sdk.environment !== 'disabled';
