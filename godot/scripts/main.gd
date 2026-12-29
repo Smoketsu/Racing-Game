@@ -25,8 +25,10 @@ const Sound = preload("res://scripts/sound.gd")
 const Net = preload("res://scripts/net.gd")
 const Minimap = preload("res://scripts/minimap.gd")
 const ItemIcon = preload("res://scripts/item_icon.gd")
+const Portal = preload("res://scripts/portal.gd")
 const UPRIGHT_FROM := 1.5  ## a touch screen at least this many times taller than wide is a phone held upright (tablets are about 1.33)
 const PHONE_DETAIL := 195.0  ## on touch screens a model may lose detail smaller than 1 part in this many of the screen's short side
+const RECORDS := "user://trial_records.cfg"  ## best Time Trial laps, and the best finishing place on each track
 const SAVE := "user://choices.cfg"  ## where the player's menu choices are remembered
 const PLACES := ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
 
@@ -74,6 +76,9 @@ var _pad_code: Label  ## the letters typed so far
 var _typed := ""  ## those letters
 var _preview  ## the kart shown on the start line behind the menu
 var _sound
+var _portal := Portal.new()  ## the website hosting the game, if it is one we work with (see portal.gd)
+var _next: Button  ## the results' button for the next track
+var _track_buttons := {}  ## track id -> its button in the menu, which shows the best place
 var _listen: Button
 var _music_level: Button
 var _master: Button
@@ -85,6 +90,7 @@ var _menu: Control  ## the menu panel
 var _results: Control  ## the standings panel
 var _standings: Label
 var _hud: Label  ## lap, time and held item
+var _hint: Label  ## the keys, shown on a computer until the first race is finished
 var _place: Label  ## the big position readout
 var _big: Label  ## countdown numbers, GO! and announcements
 var _touch_ui: Control  ## the on-screen slider and buttons, shown on touch screens during a race
@@ -144,6 +150,7 @@ var _nettest_step := 0  ## how far through it this machine is
 
 
 func _ready() -> void:
+	add_child(_portal)
 	net = Node.new()
 	net.name = "Net"
 	net.set_script(Net)
@@ -158,6 +165,8 @@ func _ready() -> void:
 	_sound = Node.new()
 	_sound.set_script(Sound)
 	add_child(_sound)
+	_sound.site_muted = _portal.muted()
+	_portal.site_muted.connect(func(on: bool) -> void: _sound.site_muted = on)
 	_cam = Camera3D.new()
 	_cam.far = 3000.0
 	add_child(_cam)
@@ -178,7 +187,12 @@ func _ready() -> void:
 	world.environment = _env
 	add_child(world)
 
-	_records.load("user://trial_records.cfg")
+	if _portal.active:
+		_wifi = false  # portals want one-tap public rooms, not room codes
+	for path in [RECORDS, SAVE]:
+		_portal.restore(path)
+	_records.load(RECORDS)
+	var newcomer := not FileAccess.file_exists(SAVE)  # nobody has played here before
 	var saved := ConfigFile.new()
 	if saved.load(SAVE) == OK:
 		for key in choice:
@@ -225,6 +239,9 @@ func _ready() -> void:
 	if straight_in != "":
 		choice.track = straight_in
 		start_race()
+	elif newcomer and _portal.active:
+		start_race()  # portals want new players driving at once
+		_save_choices()
 	else:
 		show_menu()
 
@@ -293,6 +310,13 @@ func _build_ui() -> void:
 	_big.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(_big)
+	_hint = _label(26, 8)
+	_hint.text = "Arrows or A / D: steer      Space: drift and trick      E: use item"
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_top = -56
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.hide()
+	layer.add_child(_hint)
 	_launch_meter = preload("res://scripts/launch_meter.gd").new()
 	_launch_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_launch_meter.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -363,7 +387,7 @@ func _build_ui() -> void:
 	_groove.add_child(_knob)
 	for spec in [["brake","BRAKE",122.0], ["item","ITEM",128.0], ["drift","DRIFT",162.0]]:
 		var b := Panel.new()
-		b.add_theme_stylebox_override("panel", _box(Color("ffb347") if spec[0] == "drift" else Color("fff4e0"), int(spec[2] / 2)))
+		b.add_theme_stylebox_override("panel", _box(Color("ffb347") if spec[0] == "drift" else Color("fff4e0"), int(spec[2] / 2) - 1))  # one less than half, or a seam shows down the middle
 		b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		b.size = Vector2.ONE * spec[2]
 		b.modulate.a = 0.8
@@ -409,6 +433,8 @@ func _build_ui() -> void:
 	_menu.offset_left = 12
 	_menu.offset_top = 12
 	_menu.offset_bottom = -12
+	_menu.theme = Theme.new()
+	_menu.theme.default_font_size = 18  # 11 px on the smallest portal window (800 x 450), the least they allow
 	_menu.custom_minimum_size.x = 700  # wide enough for each row of choices to fit on one or two lines, so the whole menu fits a phone held sideways
 	layer.add_child(_menu)
 	var column := VBoxContainer.new()
@@ -459,11 +485,11 @@ func _build_ui() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	route.add_child(info)
 	_route_title = _label(21, 0)
-	_route_tip = _label(17, 0)
+	_route_tip = _label(18, 0)
 	_route_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(_route_title)
 	info.add_child(_route_tip)
-	var key := _label(16, 0)
+	var key := _label(18, 0)
 	key.text = "Mint shortcut    /    Gold hop    /    Pink skyway    /    Aim for the rings"
 	key.add_theme_color_override("font_color", Color("9ce6da"))
 	info.add_child(key)
@@ -559,13 +585,23 @@ func _build_ui() -> void:
 	_again = _button("Race again", Color("ffb347"))
 	_again.pressed.connect(func() -> void:
 		if net.room.size() == 0:
-			start_race(race.trial)
+			_portal.ad_break(start_race.bind(race.trial))
 		else:
 			show_menu())  # in a room, the host starts the next race from the menu
+	_next = _button("Next track", Color("9ce6da"))
+	_next.pressed.connect(func() -> void:
+		var ids := track_ids()
+		choice.track = ids[(ids.find(choice.track) + 1) % ids.size()]
+		_track_buttons[choice.track].button_pressed = true
+		_save_choices()
+		_portal.ad_break(start_race.bind(race.trial)))
+	row.add_child(_next)
 	row.add_child(_again)
 	_back = _button("Menu")
 	_back.pressed.connect(show_menu)
 	row.add_child(_back)
+	for b in [_next, _again, _back]:
+		b.add_theme_font_size_override("font_size", 24)
 	_build_pause(layer)
 	_build_pad(layer)
 	_turn_phone = _cover(layer, Color("282338"))
@@ -675,6 +711,7 @@ func _set_paused(on: bool) -> void:
 	_pause_title.text = "Race still running" if online else "Paused"
 	_pause_restart.visible = not online
 	_pause_quit.text = "Leave room" if online else "Menu"
+	_portal.set_playing(race != null and not on)
 	_reset_touch()  # a finger lifted while paused is never reported
 
 
@@ -737,6 +774,12 @@ func _save_choices() -> void:
 	for key in _controls:
 		saved.set_value("controls", key, _controls[key])
 	saved.save(SAVE)
+	_portal.store(SAVE)
+
+
+func _save_records() -> void:
+	_records.save(RECORDS)
+	_portal.store(RECORDS)
 
 
 ## One row of the menu: a heading and a button per option; pressing one records it in `choice` and updates the preview.
@@ -762,6 +805,8 @@ func _choice_row(parent: Control, heading: String, key: String, ids: Array, desc
 			_save_choices()
 			show_menu())
 		flow.add_child(b)
+		if key == "track":
+			_track_buttons[id] = b
 
 
 ## The multiplayer self-test (see --nettest above), advanced a step at a time from _process.
@@ -935,6 +980,9 @@ func _clear_race(keep_preview := false) -> void:
 ## The menu, with the chosen cat and kart idling on the start line of the chosen track.
 func show_menu() -> void:
 	_clear_race(_listening)
+	for id in _track_buttons:
+		var place: int = _records.get_value("places", id, 0)  # best finish there, or 0 for none
+		_track_buttons[id].text = id.capitalize() + (" " + PLACES[place - 1] if place > 0 else "")
 	_update_music()
 	_show_track()
 	var detail: Array = COURSES.get(choice.track, [choice.track.capitalize(), "Look for the pink skyway launch pad."])
@@ -954,6 +1002,17 @@ func show_menu() -> void:
 	_hud.text = ""
 	_place.text = ""
 	_big.text = ""
+	_hint.hide()
+
+
+## Remembers the finishing place on this track (1 is first) if it is the best yet.
+func _save_place(place: int) -> void:
+	if place == 1:
+		_portal.cheer()
+	var before: int = _records.get_value("places", choice.track, 0)
+	if before == 0 or place < before:
+		_records.set_value("places", choice.track, place)
+		_save_records()
 
 
 static func lap_stamp(seconds: float) -> String:
@@ -967,7 +1026,7 @@ func _save_split() -> void:
 		_best = elapsed
 		_new_best = true
 		_records.set_value(choice.track,choice.kart,_best)
-		_records.save("user://trial_records.cfg")
+		_save_records()
 		_meter.flash("NEW BEST")
 	else:
 		_meter.flash("+%.2f s" % (elapsed-_best))
@@ -1260,9 +1319,12 @@ func _race_frame(dt: float) -> void:
 	# Results appear a moment after the finish, once the celebration has been seen.
 	_results.visible = finished and since > C.RESULTS_DELAY
 	_touch_ui.visible = _touch and not _results.visible
+	_portal.set_playing(not finished)
+	_hint.visible = not _touch and not finished and not _records.has_section("places")
 	if _results.visible:
 		var hold: bool = net.is_server and not race.over  # on the host's phone, leaving now would end the race for the others
 		_again.disabled = hold
+		_next.visible = net.room.is_empty()
 		_back.disabled = hold
 		_again.text = "Waiting for the others" if hold else "Race again"
 		var lines := ["Finish!" if home else "Race over", ""]
@@ -1373,7 +1435,9 @@ func _race_frame(dt: float) -> void:
 	_when("finished", finished, func(_b, now) -> void:
 		if now:
 			_sound.play("finish")
-			_sound.stop_music())
+			_sound.stop_music()
+			if home and not race.trial and net.room.is_empty():
+				_save_place(kart.place))
 
 
 func _reset_touch() -> void:

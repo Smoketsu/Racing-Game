@@ -90,7 +90,7 @@ func _draw() -> void:
 	var w := 146.0 if message.is_empty() else 288.0
 	draw_colored_polygon(PackedVector2Array([Vector2(0,0), Vector2(w,0), Vector2(w-13,53), Vector2(0,53)]), INK)
 	draw_string(font, Vector2(7,32), str(speed), HORIZONTAL_ALIGNMENT_RIGHT, 62, 30, Color.WHITE)
-	draw_string(font, Vector2(76,30), "km/h", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffdca4"))
+	draw_string(font, Vector2(76,30), "km/h", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffdca4"))
 	if message != "":
 		draw_string(font, Vector2(139,30), message, HORIZONTAL_ALIGNMENT_CENTER, 132, 19, tint)
 	var span := w-28.0

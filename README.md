@@ -55,6 +55,24 @@ npm test        # physics, race rules, items and multiplayer sync checks
 npm run dev     # solo-only development server with live reload (no multiplayer)
 ```
 
+## CrazyGames version
+
+`python3 tools/portal/build.py` makes `build/crazygames/nardy-racing-crazygames.zip`, ready to upload at
+[developer.crazygames.com](https://developer.crazygames.com/). It needs Godot 4.4.1 with the web export templates.
+To try it, serve `build/crazygames/site` over HTTP and open it on localhost.
+
+| File | What |
+|---|---|
+| `tools/portal/build.py` | Exports the game, adds the page below, shrinks scenery textures, leaves out unused scenery and gzips the big files. It fails above 20 MB, the most CrazyGames allows for a place on its phone home page. |
+| `tools/portal/crazygames.html` | Loads the CrazyGames SDK and defines `window.nardyPortal`, which the game talks to. |
+| `tools/portal/loading.jpg` | The picture shown while the game downloads. |
+| `tools/portal/capture.gd` | Films computer-driven races for covers and preview videos. |
+| `godot/scripts/portal.gd` | The game's side. Without `window.nardyPortal`, as on GitHub Pages, it does nothing. |
+
+On CrazyGames, a new player starts in a kitchen race instead of the menu, Wi-Fi rooms are hidden, saves are copied to the
+player's CrazyGames account, and an advert may show between races, never during one. CrazyGames keeps adverts off
+until it promotes the game from its trial ("Basic Launch") to a full launch.
+
 ## Multiplayer hosting
 
 Multiplayer needs `server.js` running somewhere your friends' phones can reach.
