@@ -20,7 +20,11 @@ const RATE := 22050  ## samples per second of everything generated here
 var muted := false:
 	set(v):
 		muted = v
-		AudioServer.set_bus_mute(0, v)
+		AudioServer.set_bus_mute(0, muted or site_muted)
+var site_muted := false:  ## the hosting website wants silence, whatever the player chose in the game
+	set(v):
+		site_muted = v
+		AudioServer.set_bus_mute(0, muted or site_muted)
 var _effects := {}  ## effect name -> its AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []  ## a few players shared by the effects, used in turn
 var _next := 0  ## which of them plays the next effect

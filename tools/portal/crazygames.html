@@ -1,0 +1,55 @@
+<!-- Put into index.html by tools/portal/build.py. The game finds window.nardyPortal and switches to portal mode. -->
+<style>
+html, body { -webkit-user-select: none; -moz-user-select: none; user-select: none; }
+#status { background-color: #282338 !important; }
+</style>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>
+(() => {
+	let live = false; // whether the SDK works here; every call below is safe when it does not
+	let sdk = null; // the SDK's root object, once it is ready
+	const attempt = (call, otherwise) => { // call: SDK use that may throw; otherwise: the answer if it does
+		if (!live) return otherwise;
+		try { return call() ?? otherwise; } catch (error) { console.warn('CrazyGames SDK:', error); return otherwise; }
+	};
+	const portal = window.nardyPortal = {
+		onMute: null, // set by the game; called with true or false when the site mutes or unmutes it
+		muted: () => attempt(() => sdk.game.settings.muteAudio, false),
+		playing: (on) => { attempt(() => { on ? sdk.game.gameplayStart() : sdk.game.gameplayStop(); }); },
+		cheer: () => { attempt(() => { sdk.game.happytime(); }); },
+		load: (key) => attempt(() => sdk.data.getItem(key), ''),
+		save: (key, text) => { attempt(() => { sdk.data.setItem(key, text); }); },
+		ad: (report) => { // report: called with "started", then "done"; or only with "done" when no ad is shown
+			if (!live) return report('done');
+			try {
+				sdk.ad.requestAd('midgame', {
+					adStarted: () => report('started'),
+					adFinished: () => report('done'),
+					adError: () => report('done'),
+				});
+			} catch (error) { report('done'); }
+		},
+	};
+	const ready = (async () => {
+		try {
+			await window.CrazyGames.SDK.init();
+			sdk = window.CrazyGames.SDK;
+			live = sdk.environment !== 'disabled';
+			attempt(() => { sdk.game.addSettingsChangeListener((settings) => portal.onMute?.(!!settings.muteAudio)); });
+		} catch (error) { console.warn('CrazyGames SDK is unavailable:', error); }
+	})();
+	// The big files are stored gzipped, so the download is small on any host. They are unpacked here.
+	// The .pck also waits for the SDK (8 s at most), so saves are readable when the game starts.
+	const plainFetch = window.fetch.bind(window); // the browser's own fetch
+	window.fetch = async (resource, options) => {
+		const url = String(resource?.url ?? resource); // address being downloaded
+		if (!/^[^:]*index\.(wasm|pck)$/.test(url)) return plainFetch(resource, options);
+		const waits = url.endsWith('.pck') ? Promise.race([ready, new Promise((go) => setTimeout(go, 8000))]) : null;
+		const [response] = await Promise.all([plainFetch(url + '.gz', options), waits]);
+		if (!response.ok) return response;
+		return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {
+			headers: { 'Content-Type': url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' },
+		});
+	};
+})();
+</script>
